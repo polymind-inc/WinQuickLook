@@ -1,15 +1,14 @@
 #Requires -Version 7.0
 param(
     [Parameter(Mandatory)]
-    [ValidatePattern('^v[1-9][0-9]*\.[0-9]+\.[0-9]+-preview[1-9][0-9]*$')]
-    [string]$Tag
+    [string]$Tag,
+
+    [ValidateRange(0, 65535)]
+    [int]$Revision = 0
 )
 
 $ErrorActionPreference = 'Stop'
-$version = [version]($Tag.Substring(1) -replace '-preview', '.')
-if ($version.ToString(4).Split('.') | Where-Object { [int]$_ -gt 65535 }) {
-    throw 'Each MSIX version component must fit in 16 bits.'
-}
+$version = & "$PSScriptRoot/Get-PreviewVersion.ps1" -Tag $Tag -Revision $Revision
 
 $root = Split-Path $PSScriptRoot
 $project = Join-Path $root 'src/WinQuickLook'

@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+-preview[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
 
 permissions:
   contents: read
@@ -26,7 +26,7 @@ jobs:
 
   attach:
     needs: publish
-    if: contains(github.ref_name, '-preview')
+    if: contains(github.ref_name, '-')
     runs-on: ubuntu-latest
     permissions:
       actions: read

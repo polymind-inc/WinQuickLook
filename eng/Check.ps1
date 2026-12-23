@@ -29,6 +29,8 @@ try {
     Invoke-DotNet @('test', $solution, '-c', $Configuration, '-p:Platform=x64', '--no-build')
     Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
 
+    & ./tests/PreviewVersion.ps1
+
     if ($Explorer) {
         Invoke-DotNet @('build', 'src/WinQuickLook', '-c', 'Debug', '-p:Platform=x64', '-o', 'artifacts/Explorer',
             '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
