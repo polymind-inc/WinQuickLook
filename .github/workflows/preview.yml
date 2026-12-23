@@ -29,11 +29,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $draft = gh release view $tag --json isDraft --jq .isDraft
+          $release = gh release view $tag --json isDraft,isPrerelease | ConvertFrom-Json
           if ($LASTEXITCODE) {
               gh release create $tag --verify-tag --draft --prerelease --title $tag --generate-notes
               if ($LASTEXITCODE) { throw 'Could not create draft release.' }
-          } elseif ($draft -ne 'true') {
-              throw 'Release has already been published.'
+          } elseif (!$release.isDraft -or !$release.isPrerelease) {
+              throw 'Expected a draft pre-release.'
           }
           gh release upload $tag "artifacts/Preview/$tag/WinQuickLook-$tag-x64.msix" "artifacts/Preview/$tag/WinQuickLook-$tag-arm64.msix" --clobber
