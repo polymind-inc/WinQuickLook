@@ -1,0 +1,42 @@
+#Requires -Version 7.0
+param(
+    [ValidateSet('Debug', 'Release')]
+    [string]$Configuration = 'Release',
+    [switch]$Explorer
+)
+
+$ErrorActionPreference = 'Stop'
+
+if ($Explorer -and (Get-Process -Name WinQuickLook -ErrorAction SilentlyContinue)) {
+    throw 'Exit WinQuickLook from the tray before running the Explorer smoke test.'
+}
+
+function Invoke-DotNet([string[]]$Arguments) {
+    Write-Host "dotnet $Arguments"
+    & dotnet @Arguments
+    if ($LASTEXITCODE) { throw "dotnet $($Arguments[0]) failed (exit $LASTEXITCODE)." }
+}
+
+$previousPlatform = $env:Platform
+$previousConfiguration = $env:Configuration
+Push-Location (Split-Path $PSScriptRoot)
+try {
+    $solution = 'WinQuickLook.slnx'
+    $env:Platform = 'x64'
+    $env:Configuration = $Configuration
+    Invoke-DotNet @('restore', $solution, '-p:Platform=x64', '--locked-mode')
+    Invoke-DotNet @('build', $solution, '-c', $Configuration, '-p:Platform=x64', '--no-restore')
+    Invoke-DotNet @('test', $solution, '-c', $Configuration, '-p:Platform=x64', '--no-build')
+    Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
+
+    if ($Explorer) {
+        Invoke-DotNet @('build', 'src/WinQuickLook', '-c', 'Debug', '-p:Platform=x64', '-o', 'artifacts/Explorer',
+            '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
+        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path './artifacts/Explorer/WinQuickLook.exe').Path
+    }
+}
+finally {
+    $env:Platform = $previousPlatform
+    $env:Configuration = $previousConfiguration
+    Pop-Location
+}

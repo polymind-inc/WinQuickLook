@@ -261,6 +261,65 @@ public sealed class PreviewServiceTests
     }
 
     [Fact]
+    public async Task ThrowingCancellationCallbackCannotBlockNewSelection()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = false;
+        var released = 0;
+        var service = new PreviewService(new Handler(async (context, token) =>
+        {
+            if (context.IsDirectory)
+            {
+                return Session(context);
+            }
+
+            using var registration = token.Register(() =>
+            {
+                cancelled = true;
+                throw new InvalidOperationException();
+            });
+            started.SetResult();
+            await finish.Task;
+            return Session(context, () => released++);
+        }));
+
+        var pending = service.ShowAsync(s_file);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await service.FollowSelectionAsync(AppContext.BaseDirectory);
+        Assert.True(cancelled);
+        var current = Assert.IsType<PreviewSession>(service.Session);
+        Assert.True(current.Context.IsDirectory);
+
+        finish.SetResult();
+        await pending;
+        Assert.Same(current, service.Session);
+        Assert.Equal(1, released);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task CleanupFailureDoesNotPreventReplacementOrClose()
+    {
+        var attempts = 0;
+        var service = new PreviewService(new Handler((context, _) =>
+            ValueTask.FromResult(Session(context, () =>
+            {
+                attempts++;
+                throw new IOException();
+            }))));
+
+        await service.ShowAsync(s_file);
+        await service.ShowAsync(AppContext.BaseDirectory);
+        Assert.True(service.Session?.Context.IsDirectory);
+        Assert.False(service.Failed);
+        await service.CloseAsync();
+        await service.CloseAsync();
+        Assert.Null(service.Session);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
     public async Task ReleasesSessionOnceOnReplacementAndClose()
     {
         var disposed = 0;
