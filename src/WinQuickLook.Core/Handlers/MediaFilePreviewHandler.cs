@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 
 using Windows.Win32;
@@ -8,6 +7,7 @@ using Windows.Win32.Media.MediaFoundation;
 
 using WinQuickLook.Controls;
 using WinQuickLook.Extensions;
+using WinQuickLook.Interop;
 
 namespace WinQuickLook.Handlers;
 
@@ -17,42 +17,32 @@ public class MediaFilePreviewHandler : FilePreviewHandler
 
     protected override bool TryCreateViewer(FileInfo fileInfo, out HandlerResult? handlerResult)
     {
-        if (PInvoke.MFCreateSourceReaderFromURL(fileInfo.FullName, null, out var sourceReader).Failed)
+        var hr = PInvoke.MFCreateSourceReaderFromURL(fileInfo.FullName, null, out var sourceReader);
+
+        using var readerScope = new ComScope(sourceReader);
+
+        if (hr.Failed || sourceReader is null)
         {
             handlerResult = default;
 
             return false;
         }
 
-        try
-        {
-            if (sourceReader.GetCurrentMediaType(PInvoke.MF_SOURCE_READER_FIRST_VIDEO_STREAM, out var videoMediaType).Succeeded)
-            {
-                try
-                {
-                    return TryCreateVideoViewer(fileInfo, videoMediaType, out handlerResult);
-                }
-                finally
-                {
-                    Marshal.ReleaseComObject(videoMediaType);
-                }
-            }
+        const uint videoStream = unchecked((uint)MF_SOURCE_READER_CONSTANTS.MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+        const uint audioStream = unchecked((uint)MF_SOURCE_READER_CONSTANTS.MF_SOURCE_READER_FIRST_AUDIO_STREAM);
 
-            if (sourceReader.GetCurrentMediaType(PInvoke.MF_SOURCE_READER_FIRST_AUDIO_STREAM, out var audioMediaType).Succeeded)
-            {
-                try
-                {
-                    return TryCreateAudioViewer(fileInfo, audioMediaType, out handlerResult);
-                }
-                finally
-                {
-                    Marshal.ReleaseComObject(audioMediaType);
-                }
-            }
-        }
-        finally
+        if (sourceReader.GetCurrentMediaType(videoStream, out var videoMediaType).Succeeded)
         {
-            Marshal.ReleaseComObject(sourceReader);
+            using var videoScope = new ComScope(videoMediaType);
+
+            return TryCreateVideoViewer(fileInfo, videoMediaType, out handlerResult);
+        }
+
+        if (sourceReader.GetCurrentMediaType(audioStream, out var audioMediaType).Succeeded)
+        {
+            using var audioScope = new ComScope(audioMediaType);
+
+            return TryCreateAudioViewer(fileInfo, audioMediaType, out handlerResult);
         }
 
         handlerResult = default;

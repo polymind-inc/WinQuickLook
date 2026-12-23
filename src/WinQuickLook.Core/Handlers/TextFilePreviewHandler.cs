@@ -1,5 +1,4 @@
 ﻿using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Media;
 
@@ -7,7 +6,6 @@ using ICSharpCode.AvalonEdit;
 
 using Windows.Win32;
 using Windows.Win32.Globalization;
-using Windows.Win32.System.Com;
 
 using WinQuickLook.Extensions;
 using WinQuickLook.Interop;
@@ -22,12 +20,13 @@ public class TextFilePreviewHandler : FilePreviewHandler
     {
         // ReSharper disable once SuspiciousTypeConversion.Global
         var multiLanguage = (IMultiLanguage2)new CMultiLanguage();
+        using var languageScope = new ComScope(multiLanguage);
 
         Encoding encoding;
 
         try
         {
-            var hr = PInvoke.SHCreateStreamOnFileEx(fileInfo.FullName, (uint)(STGM.STGM_READ | STGM.STGM_SHARE_DENY_NONE), 0, false, null, out var nativeStream);
+            var hr = fileInfo.OpenReadComStream(out var nativeStream);
 
             using var streamScope = new ComScope(nativeStream);
 
@@ -56,10 +55,6 @@ public class TextFilePreviewHandler : FilePreviewHandler
             handlerResult = default;
 
             return false;
-        }
-        finally
-        {
-            Marshal.ReleaseComObject(multiLanguage);
         }
 
         using var fileStream = fileInfo.OpenReadNoLock();

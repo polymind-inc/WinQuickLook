@@ -1,11 +1,11 @@
 ﻿using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 
 using Windows.Win32;
 using Windows.Win32.UI.Shell.PropertiesSystem;
 
 using WinQuickLook.Extensions;
+using WinQuickLook.Interop;
 
 namespace WinQuickLook.Providers;
 
@@ -20,24 +20,20 @@ public class ShellPropertyProvider
 
     public AudioProperties? GetAudioProperties(FileInfo fileInfo)
     {
-        if (PInvoke.SHGetPropertyStoreFromParsingName(fileInfo.FullName, null, GETPROPERTYSTOREFLAGS.GPS_DEFAULT, out IPropertyStore propertyStore).Failed)
+        var hr = PInvoke.SHGetPropertyStoreFromParsingName(fileInfo.FullName, null, GETPROPERTYSTOREFLAGS.GPS_DEFAULT, out IPropertyStore propertyStore);
+
+        using var storeScope = new ComScope(propertyStore);
+
+        if (hr.Failed || propertyStore is null)
         {
             return null;
         }
 
-        try
+        return new AudioProperties
         {
-            return new AudioProperties
-            {
-                Title = propertyStore.GetString(PInvoke.PKEY_Title),
-                Artist = propertyStore.GetStringArray(PInvoke.PKEY_Music_Artist).FirstOrDefault(),
-                Album = propertyStore.GetString(PInvoke.PKEY_Music_AlbumTitle)
-            };
-        }
-        finally
-        {
-            Marshal.ReleaseComObject(propertyStore);
-        }
-
+            Title = propertyStore.GetString(PInvoke.PKEY_Title),
+            Artist = propertyStore.GetStringArray(PInvoke.PKEY_Music_Artist).FirstOrDefault(),
+            Album = propertyStore.GetString(PInvoke.PKEY_Music_AlbumTitle)
+        };
     }
 }

@@ -127,7 +127,7 @@ public class ShellFileControlTests
     public unsafe void Initialize_StreamHandler_KeepsStreamOpenUntilUnload(bool initializeSucceeds)
     {
         var path = Path.GetTempFileName();
-        Stream? previewStream = null;
+        IStream? previewStream = null;
         IStream? capturedStream = null;
         var handler = new Mock<IPreviewHandler>();
 
@@ -145,7 +145,7 @@ public class ShellFileControlTests
             Assert.Equal(initializeSucceeds, actual);
             Assert.NotNull(previewStream);
             Assert.NotNull(capturedStream);
-            Assert.True(previewStream.CanRead);
+            Assert.Same(previewStream, capturedStream);
 
             byte value;
             uint bytesRead;
@@ -157,20 +157,25 @@ public class ShellFileControlTests
 
             handler.Setup(x => x.Unload()).Callback(() =>
             {
-                Assert.True(previewStream.CanRead);
-                Assert.Equal(2, previewStream.ReadByte());
+                byte next;
+                Assert.True(capturedStream.Read(&next, 1, null).Succeeded);
+                Assert.Equal(2, next);
             });
 
             ShellFileControl.UnloadPreviewHandler(handler.Object, previewStream);
 
             handler.Verify(x => x.Unload(), Times.Once);
-            Assert.False(previewStream.CanRead);
+            previewStream = null;
 
             using var exclusiveStream = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         finally
         {
-            previewStream?.Dispose();
+            if (previewStream is not null)
+            {
+                ShellFileControl.UnloadPreviewHandler(handler.Object, previewStream);
+            }
+
             File.Delete(path);
         }
     }
@@ -179,7 +184,7 @@ public class ShellFileControlTests
     public void Initialize_Exception_PreservesStreamForCleanup()
     {
         var path = Path.GetTempFileName();
-        Stream? previewStream = null;
+        IStream? previewStream = null;
         var handler = new Mock<IPreviewHandler>();
 
         handler.As<IInitializeWithStream>()
@@ -193,25 +198,69 @@ public class ShellFileControlTests
 
             ShellFileControl.UnloadPreviewHandler(handler.Object, previewStream);
 
-            Assert.False(previewStream.CanRead);
+            previewStream = null;
+            using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         }
         finally
         {
-            previewStream?.Dispose();
+            if (previewStream is not null)
+            {
+                ShellFileControl.UnloadPreviewHandler(handler.Object, previewStream);
+            }
+
             File.Delete(path);
         }
     }
 
     [Fact]
-    public void Unload_Exception_DisposesStream()
+    public void Unload_Exception_ReleasesFile()
     {
-        using var previewStream = new MemoryStream([1]);
+        var path = Path.GetTempFileName();
         var handler = new Mock<IPreviewHandler>();
-
+        handler.As<IInitializeWithStream>();
         handler.Setup(x => x.Unload()).Throws<InvalidOperationException>();
 
-        Assert.Throws<InvalidOperationException>(() => ShellFileControl.UnloadPreviewHandler(handler.Object, previewStream));
+        try
+        {
+            Assert.True(ShellFileControl.TryInitializePreviewHandler(handler.Object, new FileInfo(path), out var stream));
+            Assert.Throws<InvalidOperationException>(() => ShellFileControl.UnloadPreviewHandler(handler.Object, stream));
 
-        Assert.False(previewStream.CanRead);
+            using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public unsafe void Initialize_StreamAllowsRenameAndDeleteWhileReading()
+    {
+        var path = Path.GetTempFileName();
+        var handler = CreateStreamHandler();
+        IStream? stream = null;
+
+        try
+        {
+            File.WriteAllBytes(path, [1, 2]);
+            Assert.True(ShellFileControl.TryInitializePreviewHandler(handler, new FileInfo(path), out stream));
+            Assert.NotNull(stream);
+
+            byte value;
+            Assert.Equal(0, stream.Read(&value, 1, null).Value);
+            Assert.Equal(1, value);
+
+            File.Move(path, path + ".renamed");
+            path += ".renamed";
+            File.Delete(path);
+
+            Assert.Equal(0, stream.Read(&value, 1, null).Value);
+            Assert.Equal(2, value);
+        }
+        finally
+        {
+            ShellFileControl.UnloadPreviewHandler(handler, stream);
+            File.Delete(path);
+        }
     }
 }

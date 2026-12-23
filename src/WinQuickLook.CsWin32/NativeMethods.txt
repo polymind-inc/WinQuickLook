@@ -1,11 +1,13 @@
 ﻿// COM Interface
+IShellWindows
+IWebBrowserApp
+IPropertyStore
 IShellItem
 IShellItemImageFactory
 IServiceProvider
 IShellBrowser
 IShellView
 IFolderView
-IPersistFolder2
 IShellFolder
 IPreviewHandler
 IInitializeWithFile
@@ -37,7 +39,6 @@ GetWindowThreadProcessId
 GetGUIThreadInfo
 GetClassName
 FindWindowEx
-GetAsyncKeyState
 MonitorFromWindow
 GetMonitorInfo
 SetWindowPos
@@ -52,9 +53,9 @@ SHGetPropertyStoreFromParsingName
 
 // ole32
 CoCreateInstance
+PropVariantClear
 
 // shlwapi
-StrRetToBuf
 SHLoadIndirectString
 AssocQueryString
 SHCreateStreamOnFileEx
@@ -72,7 +73,6 @@ DwmSetWindowAttribute
 
 // Structs
 KBDLLHOOKSTRUCT
-SHANDLE_PTR
 
 // Constants
 HC_ACTION
@@ -81,6 +81,8 @@ WM_KEYDOWN
 WM_LBUTTONDOWN
 WM_SYSKEYDOWN
 WM_NCRBUTTONUP
+MF_VERSION
+MF_SOURCE_READER_CONSTANTS
 MF_MT_FRAME_SIZE
 MF_MT_AUDIO_NUM_CHANNELS
 
@@ -93,8 +95,6 @@ PKEY_Music_Artist
 PKEY_Music_AlbumTitle
 
 SID_STopLevelBrowser
-
-MAX_PATH
 
 ShellWindowTypeConstants
 ShellWindowFindWindowOptions

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 
@@ -46,9 +47,9 @@ public class WindowingBehavior
         static void SourceInitialized(object? sender, EventArgs e)
         {
             var hwnd = new HWND(new WindowInteropHelper((Window)sender!).Handle);
-            var flags = 0x02;
+            ReadOnlySpan<int> flags = [0x02];
 
-            PInvoke.DwmSetWindowAttribute(hwnd, (DWMWINDOWATTRIBUTE)38, ref flags);
+            PInvoke.DwmSetWindowAttribute(hwnd, DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, MemoryMarshal.AsBytes(flags));
         }
     }
 

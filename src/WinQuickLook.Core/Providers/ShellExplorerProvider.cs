@@ -45,7 +45,7 @@ public class ShellExplorerProvider
         if (IsDesktopWindow(foregroundHwnd))
         {
             object empty = null!;
-            var hr = shellWindows.FindWindowSW(empty, empty, (int)ShellWindowTypeConstants.SWC_DESKTOP, out var desktopHwnd, (int)ShellWindowFindWindowOptions.SWFO_NEEDDISPATCH, out IWebBrowserApp? webBrowserApp);
+            var hr = shellWindows.FindWindowSW(empty, empty, ShellWindowTypeConstants.SWC_DESKTOP, out var desktopHwnd, ShellWindowFindWindowOptions.SWFO_NEEDDISPATCH, out IWebBrowserApp? webBrowserApp);
 
             using var browserScope = new ComScope(webBrowserApp);
 
@@ -63,10 +63,12 @@ public class ShellExplorerProvider
 
             using var browserScope = new ComScope(webBrowserApp);
 
-            if (hr.Value != 0 || webBrowserApp is null || webBrowserApp.get_HWND(out var hwnd).Failed)
+            if (hr.Value != 0 || webBrowserApp is null || webBrowserApp.get_HWND(out var handle).Failed)
             {
                 continue;
             }
+
+            var hwnd = new HWND(handle.Value);
 
             if (hwnd == foregroundHwnd && !IsCaretActive(hwnd))
             {
