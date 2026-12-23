@@ -96,21 +96,22 @@ and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs
 ### Build and test
 
 Use Windows with the .NET 10 SDK, the Windows 11 SDK (26100) and PowerShell 7.
-Close other running copies of WinQuickLook before testing the tray application.
+Run the same x64 Release checks as CI from the repository root. This restores
+locked dependencies, builds the solution, runs tests and verifies formatting.
+Use `-Configuration Debug` for a Debug build. See [AGENTS.md](AGENTS.md) for
+regression checks by area.
 
 ```powershell
-dotnet restore WinQuickLook.slnx -p:Platform=x64 --locked-mode
-dotnet build WinQuickLook.slnx -c Release -p:Platform=x64 --no-restore
-dotnet test WinQuickLook.slnx -c Release -p:Platform=x64 --no-build
-& { $env:Platform = 'x64'; $env:Configuration = 'Release'; dotnet format WinQuickLook.slnx --verify-no-changes --no-restore }
+./eng/Check.ps1
 ```
 
-For an interactive Explorer smoke test on an unlocked x64 desktop, run the following
-commands and leave the keyboard and mouse idle until the test finishes.
+To include the Explorer smoke test, exit WinQuickLook from the tray first.
+The script builds an unpackaged Debug app under `artifacts/Explorer` and sends
+keystrokes to a temporary Explorer window. Leave the x64 desktop unlocked and
+the keyboard and mouse idle until the test finishes.
 
 ```powershell
-dotnet build src/WinQuickLook -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
-./tests/ExplorerPreview.ps1
+./eng/Check.ps1 -Explorer
 ```
 
 ### Microsoft Store packaging
