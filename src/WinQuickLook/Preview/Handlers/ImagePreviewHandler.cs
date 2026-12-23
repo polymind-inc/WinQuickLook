@@ -26,23 +26,28 @@ internal sealed class ImagePreviewHandler : IPreviewHandler
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(cancellationToken);
         var width = decoder.OrientedPixelWidth;
         var height = decoder.OrientedPixelHeight;
-        var image = new BitmapImage();
-
-        if (Math.Max(width, height) > MaxDecodeSize)
-        {
-            if (width >= height)
-            {
-                image.DecodePixelWidth = MaxDecodeSize;
-            }
-            else
-            {
-                image.DecodePixelHeight = MaxDecodeSize;
-            }
-        }
+        var image = CreateBitmap(width, height, MaxDecodeSize);
 
         input.Seek(0);
         await image.SetSourceAsync(input).AsTask(cancellationToken);
 
         return ImagePreview.Create(context, image, width, height);
+    }
+
+    internal static BitmapImage CreateBitmap(uint width, uint height, int limit)
+    {
+        var size = DecodeSize(width, height, limit);
+        return new BitmapImage { DecodePixelWidth = size.Width, DecodePixelHeight = size.Height };
+    }
+
+    internal static (int Width, int Height) DecodeSize(uint width, uint height, int limit)
+    {
+        // Leave the shorter side unspecified so the decoder preserves the aspect ratio.
+        if (Math.Max(width, height) <= limit)
+        {
+            return (0, 0);
+        }
+
+        return width >= height ? (limit, 0) : (0, limit);
     }
 }

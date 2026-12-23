@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 
+using Windows.Graphics.Imaging;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.Storage;
@@ -149,7 +150,9 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             {
                 using var stream = new MemoryStream(data.Array!, data.Offset, data.Count, writable: false);
                 using var input = stream.AsRandomAccessStream();
-                var bitmap = new BitmapImage { DecodePixelWidth = 512 };
+                var decoder = await BitmapDecoder.CreateAsync(input).AsTask(token);
+                var bitmap = ImagePreviewHandler.CreateBitmap(decoder.OrientedPixelWidth, decoder.OrientedPixelHeight, 512);
+                input.Seek(0);
                 await bitmap.SetSourceAsync(input).AsTask(token);
                 return bitmap;
             }

@@ -16,6 +16,17 @@ public sealed class BasicPreviewTests : IDisposable
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-");
 
     [Theory]
+    [InlineData(1024, 32768, 0, 512)]
+    [InlineData(32768, 1024, 512, 0)]
+    [InlineData(1024, 1024, 512, 0)]
+    [InlineData(512, 512, 0, 0)]
+    [InlineData(128, 256, 0, 0)]
+    public void LimitsArtworkDecodeToLongerSideWithoutUpscaling(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        Assert.Equal((expectedWidth, expectedHeight), ImagePreviewHandler.DecodeSize((uint)width, (uint)height, 512));
+    }
+
+    [Theory]
     [InlineData(3, false)]
     [InlineData(4, false)]
     [InlineData(4, true)]
