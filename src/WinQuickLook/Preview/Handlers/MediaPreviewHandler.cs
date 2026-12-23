@@ -105,12 +105,23 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                     media.Height(100).Flex(shrink: 0));
             }
 
+            Action? SuspendPlayback()
+            {
+                if (player.PlaybackSession.PlaybackState is not (MediaPlaybackState.Playing or MediaPlaybackState.Buffering))
+                {
+                    return null;
+                }
+
+                player.Pause();
+                return player.Play;
+            }
+
             return new PreviewSession(context, Render, () =>
             {
                 Release();
                 return ValueTask.CompletedTask;
             })
-            { Glyph = audio ? "\uE8D6" : "\uE714", Detail = detail, Pause = player.Pause };
+            { Glyph = audio ? "\uE8D6" : "\uE714", Detail = detail, SuspendPlayback = SuspendPlayback };
         }
         catch
         {

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -17,10 +18,54 @@ namespace WinQuickLook.Components;
 
 internal static class WebPreview
 {
-    private const string Header = """
-        <!doctype html><meta charset="utf-8">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
-        """;
+    private static string Header(HtmlAssets? assets)
+    {
+        var origin = assets?.BaseUri.GetLeftPart(UriPartial.Authority);
+        var baseTag = assets is null ? "" : $"<base href=\"{assets.BaseUri}\">";
+        return $"""
+            <!doctype html><meta charset="utf-8">
+            <meta http-equiv="x-dns-prefetch-control" content="off">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' {origin}; img-src data: {origin}; base-uri {origin ?? "'none'"}; form-action 'none'">
+            {baseTag}
+            """;
+    }
+
+    private static void EnableAssets(CoreWebView2 core, HtmlAssets assets)
+    {
+        var environment = core.Environment;
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += async (_, args) =>
+        {
+            var deferral = args.GetDeferral();
+            try
+            {
+                // Deny by default, including requests that fail while the view is closing.
+                args.Response = environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+                if (args.Request.Method != "GET" || args.ResourceContext is not
+                    (CoreWebView2WebResourceContext.Image or CoreWebView2WebResourceContext.Stylesheet))
+                {
+                    return;
+                }
+
+                var url = args.Request.Uri;
+                var stylesheet = args.ResourceContext == CoreWebView2WebResourceContext.Stylesheet;
+                if (await Task.Run(() => assets.Read(url, stylesheet)) is { } asset)
+                {
+                    args.Response = environment.CreateWebResourceResponse(
+                        new MemoryStream(asset.Bytes).AsRandomAccessStream(), 200, "OK",
+                        $"Content-Type: {asset.Mime}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff");
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+    }
 
     public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, CancellationToken token)
     {
@@ -47,6 +92,14 @@ internal static class WebPreview
             core.NewWindowRequested += (_, args) => args.Handled = true;
             core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
             core.DownloadStarting += (_, args) => args.Cancel = true;
+            HtmlAssets? assets = null;
+            if (context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml" &&
+                Path.GetDirectoryName(context.Path) is { } directory)
+            {
+                assets = new HtmlAssets(directory);
+                EnableAssets(core, assets);
+            }
+
             var initial = true;
             core.NavigationStarting += (_, args) =>
             {
@@ -75,7 +128,7 @@ internal static class WebPreview
             core.NavigationCompleted += OnNavigationCompleted;
             try
             {
-                core.NavigateToString(Header + html);
+                core.NavigateToString(Header(assets) + html);
                 if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10), token))
                 {
                     throw new InvalidDataException("Unable to load the preview document.");

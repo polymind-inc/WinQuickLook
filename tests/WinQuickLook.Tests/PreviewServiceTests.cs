@@ -14,6 +14,67 @@ public sealed class PreviewServiceTests
     private static readonly string s_file = typeof(PreviewServiceTests).Assembly.Location;
 
     [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task RestoresOnlyInterruptedPlaybackWhenReusingSession(bool playing, bool returnToMedia)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumeCount = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.TrySetResult();
+                await finish.Task;
+                return Session(context);
+            }
+
+            return new PreviewSession(context, () => throw new NotSupportedException())
+            {
+                SuspendPlayback = () =>
+                {
+                    if (!playing)
+                    {
+                        return null;
+                    }
+
+                    playing = false;
+                    return () =>
+                    {
+                        resumeCount++;
+                        playing = true;
+                    };
+                }
+            };
+        }));
+
+        await service.ShowAsync(s_file);
+        var shouldResume = playing && returnToMedia;
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(playing);
+        if (returnToMedia)
+        {
+            var another = service.FollowSelectionAsync(Path.GetTempPath());
+            await service.FollowSelectionAsync(s_file);
+            await service.FollowSelectionAsync(s_file);
+            finish.SetResult();
+            await another;
+        }
+        else
+        {
+            finish.SetResult();
+        }
+
+        await pending;
+        Assert.Equal(shouldResume, playing);
+        Assert.Equal(shouldResume ? 1 : 0, resumeCount);
+        await service.CloseAsync();
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task CancelsPendingSelectionWithoutReloading(bool deselect)

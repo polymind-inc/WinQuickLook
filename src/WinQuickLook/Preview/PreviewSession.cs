@@ -15,7 +15,8 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
     // Selecting A again before B loads must not reuse A's disposed XamlHost.
     public string RenderKey { get; } = Guid.NewGuid().ToString("N");
 
-    public Action? Pause { get; init; }
+    // Return a continuation only if playback was interrupted by a selection change.
+    public Func<Action?>? SuspendPlayback { get; init; }
 
     public string Glyph { get; init; } = context.IsDirectory ? "\uE8B7" : "\uE7C3";
 
