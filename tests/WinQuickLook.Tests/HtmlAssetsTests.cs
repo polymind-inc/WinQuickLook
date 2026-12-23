@@ -46,6 +46,19 @@ public sealed class HtmlAssetsTests : IDisposable
         Assert.Null(_assets.Read(new Uri(_assets.BaseUri, path).AbsoluteUri, false));
     }
 
+    [Theory]
+    [InlineData("style.css", true)]
+    [InlineData("img/a b.PNG", false)]
+    public void ReadsAssetsWhileAnEditorHasWriteAccess(string relativePath, bool stylesheet)
+    {
+        var path = Path.Combine(_root.FullName, "page", relativePath);
+        using var editor = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        var asset = _assets.Read(new Uri(_assets.BaseUri, relativePath).AbsoluteUri, stylesheet);
+
+        Assert.NotNull(asset);
+        Assert.Equal(editor.Length, asset.Value.Bytes.LongLength);
+    }
+
     [Fact]
     public void RejectsOtherPreviewOriginsAndOversizedFiles()
     {

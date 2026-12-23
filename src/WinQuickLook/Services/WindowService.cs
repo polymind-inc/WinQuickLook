@@ -112,10 +112,17 @@ internal sealed class WindowService
         // The preview must stay above its Explorer window without taking its keyboard focus.
         if (_window?.AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            var aboveExplorer = !_source.IsNull && _source == PInvoke.GetForegroundWindow();
+            var foreground = PInvoke.GetForegroundWindow();
+            var aboveExplorer = !_source.IsNull && _source == foreground;
             if (presenter.IsAlwaysOnTop != aboveExplorer)
             {
                 presenter.IsAlwaysOnTop = aboveExplorer;
+                if (!aboveExplorer && IsVisible && !foreground.IsNull && foreground != Handle)
+                {
+                    // Demotion alone leaves us first among ordinary windows. Never
+                    // use a potentially topmost foreground HWND as the insert target.
+                    _window.AppWindow.MoveInZOrderAtBottom();
+                }
             }
         }
     }

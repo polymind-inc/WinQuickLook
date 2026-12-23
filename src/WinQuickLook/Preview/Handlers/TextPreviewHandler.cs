@@ -80,7 +80,8 @@ internal sealed class TextPreviewHandler : IPreviewHandler
     {
         var encoding = DetectBom(bytes);
         var offset = encoding?.GetPreamble().Length ?? 0;
-        encoding ??= s_strictUtf8;
+        // ASCII in BOM-less UTF-16 also decodes as UTF-8 with embedded NULs.
+        encoding ??= DetectUtf16(bytes) ?? s_strictUtf8;
 
         string text;
 
@@ -88,11 +89,9 @@ internal sealed class TextPreviewHandler : IPreviewHandler
         {
             text = Decode(bytes[offset..], encoding, truncated);
         }
-        catch (DecoderFallbackException) when (offset == 0)
+        catch (DecoderFallbackException) when (ReferenceEquals(encoding, s_strictUtf8))
         {
-            var codePage = DetectLegacyCodePage(bytes);
-            encoding = CodePagesEncodingProvider.Instance.GetEncoding(codePage, EncoderFallback.ExceptionFallback,
-                DecoderFallback.ExceptionFallback) ?? throw new InvalidDataException($"Unsupported code page: {codePage}.");
+            encoding = GetDetectedEncoding(DetectCodePage(bytes));
             text = Decode(bytes, encoding, truncated);
         }
 
@@ -107,7 +106,40 @@ internal sealed class TextPreviewHandler : IPreviewHandler
         return (text, encoding.WebName.ToUpperInvariant(), truncated);
     }
 
-    private static unsafe int DetectLegacyCodePage(ReadOnlySpan<byte> bytes)
+    private static Encoding? DetectUtf16(ReadOnlySpan<byte> bytes)
+    {
+        var pairs = Math.Min(bytes.Length / 2, 512);
+        if (pairs < 4 || !bytes[..(pairs * 2)].Contains((byte)0))
+        {
+            return null;
+        }
+
+        var even = 0;
+        var odd = 0;
+        for (var i = 0; i < pairs * 2; i += 2)
+        {
+            even += bytes[i] == 0 ? 1 : 0;
+            odd += bytes[i + 1] == 0 ? 1 : 0;
+        }
+
+        // Require a strong one-sided pattern so isolated NULs still fail the binary check.
+        if (odd * 2 >= pairs && even * 8 < pairs)
+        {
+            return GetDetectedEncoding(1200);
+        }
+
+        return even * 2 >= pairs && odd * 8 < pairs ? GetDetectedEncoding(1201) : null;
+    }
+
+    internal static Encoding GetDetectedEncoding(int codePage)
+    {
+        var encoder = EncoderFallback.ExceptionFallback;
+        var decoder = DecoderFallback.ExceptionFallback;
+        return CodePagesEncodingProvider.Instance.GetEncoding(codePage, encoder, decoder)
+            ?? Encoding.GetEncoding(codePage, encoder, decoder);
+    }
+
+    private static unsafe int DetectCodePage(ReadOnlySpan<byte> bytes)
     {
         var detector = (IMultiLanguage2)new CMultiLanguage();
         try

@@ -37,6 +37,31 @@ public sealed class BasicPreviewTests : IDisposable
         Assert.Equal(path, new PreviewContext(path, null, default, default).Name);
     }
 
+    [Theory]
+    [InlineData(1200)]
+    [InlineData(1201)]
+    [InlineData(65001)]
+    [InlineData(932)]
+    public void ResolvesDetectedCodePagesWithStrictFallbacks(int codePage)
+    {
+        var encoding = TextPreviewHandler.GetDetectedEncoding(codePage);
+        Assert.Equal(codePage, encoding.CodePage);
+        Assert.Equal(EncoderFallback.ExceptionFallback, encoding.EncoderFallback);
+        Assert.Equal(DecoderFallback.ExceptionFallback, encoding.DecoderFallback);
+    }
+
+    [Theory]
+    [InlineData(1200, "WinQuickLook text preview without a byte order mark.")]
+    [InlineData(1200, "WinQuickLook text preview without a byte order mark. 日本語")]
+    [InlineData(1201, "WinQuickLook text preview without a byte order mark. 日本語")]
+    public void DetectsUtf16WithoutBom(int codePage, string text)
+    {
+        var encoding = Encoding.GetEncoding(codePage);
+        var result = TextPreviewHandler.DecodeText(encoding.GetBytes(text), false);
+        Assert.Equal(text, result.Text);
+        Assert.Equal(encoding.WebName.ToUpperInvariant(), result.EncodingName);
+    }
+
     [Fact]
     public void DetectsWesternTextWithoutBom()
     {

@@ -65,7 +65,7 @@ internal sealed class HtmlAssets(string directory)
                 }
             }
 
-            using var stream = File.OpenRead(path);
+            using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             var length = stream.Length;
             if (length > 8 * 1024 * 1024 || Interlocked.Add(ref _remaining, -length) < 0)
             {

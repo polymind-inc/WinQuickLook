@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Diagnostics;
 using System.IO;
+using System.Threading.Tasks;
 
 using Microsoft.UI;
 using Microsoft.UI.Reactor;
@@ -57,8 +59,7 @@ internal sealed class App : IDisposable
         {
             tray.HideFlyout();
             Dispose();
-            await preview.CloseAsync();
-            ReactorApp.Exit();
+            await ExitAsync(preview.CloseAsync, () => ReactorApp.Exit(), TimeSpan.FromSeconds(2));
         };
 
         var menu = new MenuFlyoutPresenter
@@ -74,6 +75,23 @@ internal sealed class App : IDisposable
             toggle.Focus(FocusState.Programmatic);
         };
         return menu;
+    }
+
+    internal static async Task ExitAsync(Func<ValueTask> close, Action exit, TimeSpan timeout)
+    {
+        try
+        {
+            // A third-party Shell handler may never return from Unload.
+            await close().AsTask().WaitAsync(timeout);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        finally
+        {
+            exit();
+        }
     }
 
     private static void FitTrayWindow(MenuFlyoutPresenter menu)
