@@ -1,0 +1,321 @@
+﻿using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+using WinQuickLook.Preview;
+
+using Xunit;
+
+namespace WinQuickLook.Tests;
+
+public sealed class PreviewServiceTests
+{
+    private static readonly string s_file = typeof(PreviewServiceTests).Assembly.Location;
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task RestoresOnlyInterruptedPlaybackWhenReusingSession(bool playing, bool returnToMedia)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resumeCount = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.TrySetResult();
+                await finish.Task;
+                return Session(context);
+            }
+
+            return new PreviewSession(context, () => throw new NotSupportedException())
+            {
+                SuspendPlayback = () =>
+                {
+                    if (!playing)
+                    {
+                        return null;
+                    }
+
+                    playing = false;
+                    return () =>
+                    {
+                        resumeCount++;
+                        playing = true;
+                    };
+                }
+            };
+        }));
+
+        await service.ShowAsync(s_file);
+        var shouldResume = playing && returnToMedia;
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.False(playing);
+        if (returnToMedia)
+        {
+            var another = service.FollowSelectionAsync(Path.GetTempPath());
+            await service.FollowSelectionAsync(s_file);
+            await service.FollowSelectionAsync(s_file);
+            finish.SetResult();
+            await another;
+        }
+        else
+        {
+            finish.SetResult();
+        }
+
+        await pending;
+        Assert.Equal(shouldResume, playing);
+        Assert.Equal(shouldResume ? 1 : 0, resumeCount);
+        await service.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelsPendingSelectionWithoutReloading(bool deselect)
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var released = 0;
+        var handler = new Handler(async (context, token) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.SetResult(token);
+                await finish.Task;
+            }
+
+            return Session(context, () => released++);
+        });
+        var service = new PreviewService(handler);
+        await service.ShowAsync(s_file);
+        var visible = Assert.IsType<PreviewSession>(service.Session);
+
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await service.FollowSelectionAsync(deselect ? null : s_file);
+        await service.FollowSelectionAsync(s_file);
+        Assert.True(token.IsCancellationRequested);
+        Assert.False(service.IsLoading);
+        Assert.Equal(s_file, service.SelectedPath);
+        Assert.Equal(0, released);
+
+        finish.SetResult();
+        await pending;
+        Assert.Same(visible, service.Session);
+        Assert.Equal(2, handler.Calls);
+        Assert.Equal(1, released);
+        await service.CloseAsync();
+        Assert.Equal(2, released);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KeepsPreviousSessionUntilReplacementIsReady(bool fail)
+    {
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposed = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (!context.IsDirectory)
+            {
+                return Session(context, () => disposed++);
+            }
+
+            await finish.Task;
+            return fail ? throw new IOException() : Session(context);
+        }));
+
+        await service.ShowAsync(s_file);
+        var previous = Assert.IsType<PreviewSession>(service.Session);
+        var emptyFrames = 0;
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.IsLoading)
+            {
+                loading.TrySetResult();
+            }
+
+            if (service.SelectedPath is not null && service.Session is null && !service.Failed)
+            {
+                emptyFrames++;
+            }
+        };
+
+        var replacement = service.ShowAsync(AppContext.BaseDirectory);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(AppContext.BaseDirectory, service.SelectedPath);
+        Assert.Same(previous, service.Session);
+        Assert.Equal(0, disposed);
+
+        finish.SetResult();
+        await replacement;
+        Assert.Equal(0, emptyFrames);
+        Assert.Equal(1, disposed);
+        Assert.False(service.IsLoading);
+        Assert.Equal(fail, service.Failed);
+        Assert.Equal(!fail, service.Session?.Context.IsDirectory == true);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task ClosingDuringReplacementReleasesBothSessionsWithoutReopening()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposed = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.SetResult();
+                await finish.Task;
+            }
+
+            return Session(context, () => disposed++);
+        }));
+
+        await service.ShowAsync(s_file);
+        var replacement = service.ShowAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await service.CloseAsync();
+        Assert.Equal(1, disposed);
+        finish.SetResult();
+        await replacement;
+        Assert.Equal(2, disposed);
+        Assert.Null(service.Session);
+        Assert.Null(service.SelectedPath);
+        Assert.False(service.IsLoading);
+    }
+
+    [Fact]
+    public async Task UsesFirstSuccessfulHandlerInRegistrationOrder()
+    {
+        var skipped = new Handler((_, _) => throw new InvalidOperationException(), false);
+        var broken = new Handler((_, _) => throw new IOException());
+        var fallback = new Handler((context, _) => ValueTask.FromResult(Session(context)));
+        var unused = new Handler((_, _) => throw new InvalidOperationException());
+        var service = new PreviewService(skipped, broken, fallback, unused);
+
+        await service.ShowAsync(s_file);
+
+        Assert.Equal(0, skipped.Calls);
+        Assert.Equal(1, broken.Calls);
+        Assert.Equal(1, fallback.Calls);
+        Assert.Equal(0, unused.Calls);
+        Assert.Equal(new FileInfo(s_file).Length, service.Session?.Context.Size);
+        Assert.False(service.Failed);
+        await service.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateCompletionCannotReplaceOrResurrectPreview(bool reopen)
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var disposed = 0;
+        var handler = new Handler(async (context, token) =>
+        {
+            if (started.TrySetResult(token))
+            {
+                await finish.Task;
+                return Session(context, () => disposed++);
+            }
+
+            return Session(context);
+        });
+        var service = new PreviewService(handler);
+
+        var first = service.ShowAsync(s_file);
+        var cancellation = await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        if (reopen)
+        {
+            // The same path can be selected twice. Comparing paths would accept the stale result.
+            await service.ShowAsync(s_file);
+        }
+        else
+        {
+            await service.CloseAsync();
+        }
+
+        var expected = service.Session;
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Equal(reopen, expected is not null);
+        finish.SetResult();
+        await first;
+
+        Assert.Same(expected, service.Session);
+        Assert.False(service.Failed);
+        Assert.Equal(1, disposed);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task ReleasesSessionOnceOnReplacementAndClose()
+    {
+        var disposed = 0;
+        var service = new PreviewService(new Handler((context, _) =>
+            ValueTask.FromResult(Session(context, () => disposed++))));
+
+        await service.ShowAsync(s_file);
+        var previous = Assert.IsType<PreviewSession>(service.Session);
+        await service.ShowAsync(AppContext.BaseDirectory);
+        Assert.True(service.Session?.Context.IsDirectory);
+        await previous.DisposeAsync();
+        Assert.Equal(1, disposed);
+
+        await service.CloseAsync();
+        await service.CloseAsync();
+        Assert.Equal(2, disposed);
+        Assert.Null(service.Session);
+        Assert.Null(service.SelectedPath);
+    }
+
+    [Fact]
+    public async Task FailureClearsOnNextSelection()
+    {
+        var service = new PreviewService(new Handler((context, _) => context.IsDirectory
+            ? ValueTask.FromResult(Session(context))
+            : throw new IOException()));
+
+        await service.ShowAsync(s_file);
+        Assert.True(service.Failed);
+        Assert.Null(service.Session);
+
+        await service.ShowAsync(AppContext.BaseDirectory);
+        Assert.False(service.Failed);
+        Assert.NotNull(service.Session);
+        await service.CloseAsync();
+    }
+
+    private static PreviewSession Session(PreviewContext context, Action? release = null) =>
+        new(context, () => throw new NotSupportedException(), () =>
+        {
+            release?.Invoke();
+            return ValueTask.CompletedTask;
+        });
+
+    private sealed class Handler(Func<PreviewContext, CancellationToken, ValueTask<PreviewSession>> create,
+        bool accepts = true) : IPreviewHandler
+    {
+        public int Calls { get; private set; }
+
+        public bool CanHandle(PreviewContext context) => accepts;
+
+        public ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return create(context, cancellationToken);
+        }
+    }
+}

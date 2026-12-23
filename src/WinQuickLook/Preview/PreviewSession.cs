@@ -1,0 +1,30 @@
+﻿using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Microsoft.UI.Reactor.Core;
+
+namespace WinQuickLook.Preview;
+
+internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
+{
+    private Func<ValueTask>? _cleanup = cleanup;
+
+    public PreviewContext Context { get; } = context;
+
+    // Selecting A again before B loads must not reuse A's disposed XamlHost.
+    public string RenderKey { get; } = Guid.NewGuid().ToString("N");
+
+    // Return a continuation only if playback was interrupted by a selection change.
+    public Func<Action?>? SuspendPlayback { get; init; }
+
+    public string Glyph { get; init; } = context.IsDirectory ? "\uE8B7" : "\uE7C3";
+
+    public string? Detail { get; init; }
+
+    public Func<Element>? Commands { get; init; }
+
+    public Element Render() => render();
+
+    public ValueTask DisposeAsync() => Interlocked.Exchange(ref _cleanup, null)?.Invoke() ?? ValueTask.CompletedTask;
+}
