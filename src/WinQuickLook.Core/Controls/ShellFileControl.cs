@@ -51,14 +51,12 @@ public class ShellFileControl : HwndHost
 
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
     {
-        var hwndHost = PInvoke.CreateWindowEx2(0,
+        var hwndHost = PInvoke.CreateWindowEx(0,
             "static", "",
             WINDOW_STYLE.WS_CHILD | WINDOW_STYLE.WS_VISIBLE | WINDOW_STYLE.WS_CLIPCHILDREN,
             0, 0,
             (int)ActualWidth, (int)ActualHeight,
-            new HWND(hwndParent.Handle),
-            null,
-            null);
+            new HWND(hwndParent.Handle));
 
         return new HandleRef(this, hwndHost);
     }
@@ -76,7 +74,7 @@ public class ShellFileControl : HwndHost
     }
 
     private IPreviewHandler? _previewHandler;
-    private Stream? _previewStream;
+    private IStream? _previewStream;
 
     public bool Open(FileInfo fileInfo)
     {
@@ -95,7 +93,7 @@ public class ShellFileControl : HwndHost
 
     internal bool Open(FileInfo fileInfo, IPreviewHandler previewHandler)
     {
-        Stream? previewStream = null;
+        IStream? previewStream = null;
         var keepHandler = false;
 
         try
@@ -160,7 +158,7 @@ public class ShellFileControl : HwndHost
         return previewHandler is not null;
     }
 
-    internal static bool TryInitializePreviewHandler(IPreviewHandler previewHandler, FileInfo fileInfo, out Stream? previewStream)
+    internal static bool TryInitializePreviewHandler(IPreviewHandler previewHandler, FileInfo fileInfo, out IStream? previewStream)
     {
         previewStream = null;
 
@@ -188,9 +186,9 @@ public class ShellFileControl : HwndHost
             // ReSharper disable once SuspiciousTypeConversion.Global
             case IInitializeWithStream initializeWithStream:
             {
-                previewStream = fileInfo.OpenReadNoLock();
+                var hr = fileInfo.OpenReadComStream(out previewStream);
 
-                return initializeWithStream.Initialize(new ComInteropStream(previewStream), 0).Succeeded;
+                return hr.Succeeded && previewStream is not null && initializeWithStream.Initialize(previewStream, 0).Succeeded;
             }
             default:
                 return false;
@@ -211,17 +209,11 @@ public class ShellFileControl : HwndHost
         }
     }
 
-    internal static void UnloadPreviewHandler(IPreviewHandler previewHandler, Stream? previewStream)
+    internal static void UnloadPreviewHandler(IPreviewHandler previewHandler, IStream? previewStream)
     {
-        try
-        {
-            using var handlerScope = new ComScope(previewHandler);
+        using var streamScope = new ComScope(previewStream);
+        using var handlerScope = new ComScope(previewHandler);
 
-            previewHandler.Unload();
-        }
-        finally
-        {
-            previewStream?.Dispose();
-        }
+        previewHandler.Unload();
     }
 }
