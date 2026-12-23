@@ -24,11 +24,12 @@ internal static class PreviewHost
             _ => session.Render().WithKey(session.RenderKey)
         };
 
-        return Border(content)
-            .Background(Theme.Ref("LayerFillColorDefaultBrush"))
-            .WithBorder(Theme.Ref("CardStrokeColorDefaultBrush"))
-            .CornerRadius(8)
-            .Margin(12, 0);
+        if (error is null && session?.Commands is { } commands)
+        {
+            content = Grid([GridSize.Star()], [GridSize.Star()], content, PreviewCommandBar.Render(commands()).WithKey(session.RenderKey + "-bar"));
+        }
+
+        return Border(content).Background(Theme.Ref("LayerFillColorDefaultBrush"));
     }
 
     internal static Element Center(params Element[] children) =>

@@ -17,6 +17,8 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public Action? Pause { get; init; }
 
+    public string Glyph { get; init; } = context.IsDirectory ? "\uE8B7" : "\uE7C3";
+
     public string? Detail { get; init; }
 
     public Func<Element>? Commands { get; init; }

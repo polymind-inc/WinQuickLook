@@ -1,9 +1,10 @@
-﻿using Microsoft.UI.Reactor;
-using Microsoft.UI.Reactor.Core;
-using Microsoft.UI.Reactor.Layout;
-using Microsoft.UI.Xaml;
+﻿using System;
 
-using WinQuickLook.Preview;
+using Microsoft.UI.Reactor;
+using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 
 using static Microsoft.UI.Reactor.Factories;
 
@@ -11,57 +12,99 @@ namespace WinQuickLook.Components;
 
 internal static class PreviewCommandBar
 {
-    public static Element Render(PreviewSession? session, bool switching)
+    public static Element Divider() =>
+        Border(TextBlock(string.Empty)).Width(1).Height(16)
+            .Background(Theme.Ref("DividerStrokeColorDefaultBrush"))
+            .VerticalAlignment(VerticalAlignment.Center);
+
+    public static Element Render(Element commands) =>
+        Border(commands)
+            .Background(Theme.Ref("AcrylicInAppFillColorDefaultBrush"))
+            .WithBorder(Theme.Ref("CardStrokeColorDefaultBrush"))
+            .CornerRadius(10).Padding(4).Margin(bottom: 16)
+            .HorizontalAlignment(HorizontalAlignment.Center)
+            .VerticalAlignment(VerticalAlignment.Bottom)
+            .OnMountAdd(bar => bar.Loaded += OnLoaded)
+            .OnUnmountAdd(bar =>
+            {
+                bar.Loaded -= OnLoaded;
+                bar.IsHitTestVisible = true;
+                bar.Opacity = 1;
+            });
+
+    private static void OnLoaded(object sender, RoutedEventArgs args)
     {
-        var item = session?.Context;
-        var details = item switch
+        var bar = (FrameworkElement)sender;
+        if (VisualTreeHelper.GetParent(bar) is not UIElement surface)
         {
-            null => "",
-            { Size: long size } => FormatSize(size),
-            _ => Strings.Format("Created", item.Created)
-        };
-
-        if (session?.Detail is { } detail)
-        {
-            details = $"{detail}   ·   {details}";
+            return;
         }
 
-        var right = session?.Commands?.Invoke() ?? Caption(item is null ? "" : Strings.Format("Modified", item.Modified));
-        var inset = session?.Commands is null ? 12 : 5;
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        var hovering = false;
+        var keyboardFocus = false;
+        var moved = new PointerEventHandler(OnMoved);
+        surface.AddHandler(UIElement.PointerMovedEvent, moved, true);
+        bar.PointerEntered += OnEntered;
+        bar.PointerExited += OnExited;
+        bar.GotFocus += OnGotFocus;
+        bar.LostFocus += OnLostFocus;
+        bar.Unloaded += OnUnloaded;
+        timer.Tick += Hide;
+        Reveal();
 
-        return FlexRow(
-            Caption(switching ? Strings.Get("Loading") : details).Flex(minWidth: 0),
-            right.Flex(shrink: 0)
-        ) with
+        void Reveal()
         {
-            JustifyContent = FlexJustify.SpaceBetween,
-            AlignItems = FlexAlign.Center,
-            ColumnGap = 8,
-            FlexPadding = new Thickness(24, inset, 24, inset)
-        };
-    }
-
-    private static Element Caption(string text) => TextBlock(text).FontSize(12).MaxLines(1)
-        .TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(text)
-        .Foreground(Theme.Ref("TextFillColorSecondaryBrush"));
-
-    private static string FormatSize(long bytes)
-    {
-        if (bytes < 1024)
-        {
-            return bytes == 1 ? Strings.Get("Byte") : Strings.Format("Bytes", bytes);
+            bar.Opacity = 1;
+            bar.IsHitTestVisible = true;
+            timer.Stop();
+            timer.Start();
         }
 
-        string[] units = ["KB", "MB", "GB", "TB", "PB", "EB"];
-        var value = (double)bytes;
-        var unit = 0;
-
-        while (value >= 1024)
+        void Hide(object? sender, object args)
         {
-            value /= 1024;
-            unit++;
+            timer.Stop();
+            if (hovering || keyboardFocus)
+            {
+                return;
+            }
+
+            bar.Opacity = 0;
+            bar.IsHitTestVisible = false;
         }
 
-        return $"{value:0.##} {units[unit - 1]}";
+        void OnMoved(object sender, PointerRoutedEventArgs args) => Reveal();
+
+        void OnEntered(object sender, PointerRoutedEventArgs args) => hovering = true;
+
+        void OnExited(object sender, PointerRoutedEventArgs args)
+        {
+            hovering = false;
+            Reveal();
+        }
+
+        void OnGotFocus(object sender, RoutedEventArgs args)
+        {
+            keyboardFocus = args.OriginalSource is Microsoft.UI.Xaml.Controls.Control { FocusState: FocusState.Keyboard };
+            Reveal();
+        }
+
+        void OnLostFocus(object sender, RoutedEventArgs args)
+        {
+            keyboardFocus = false;
+            Reveal();
+        }
+
+        void OnUnloaded(object sender, RoutedEventArgs args)
+        {
+            timer.Stop();
+            timer.Tick -= Hide;
+            surface.RemoveHandler(UIElement.PointerMovedEvent, moved);
+            bar.PointerEntered -= OnEntered;
+            bar.PointerExited -= OnExited;
+            bar.GotFocus -= OnGotFocus;
+            bar.LostFocus -= OnLostFocus;
+            bar.Unloaded -= OnUnloaded;
+        }
     }
 }

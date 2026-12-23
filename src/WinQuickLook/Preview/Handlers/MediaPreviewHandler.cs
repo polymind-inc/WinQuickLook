@@ -93,7 +93,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 Release();
                 return ValueTask.CompletedTask;
             })
-            { Detail = detail, Pause = player.Pause };
+            { Glyph = audio ? "\uE8D6" : "\uE714", Detail = detail, Pause = player.Pause };
         }
         catch
         {

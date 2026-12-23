@@ -92,7 +92,7 @@ internal static class WebPreview
                 view.Close();
                 return ValueTask.CompletedTask;
             })
-            { Detail = detail };
+            { Glyph = "\uE774", Detail = detail };
         }
         catch
         {

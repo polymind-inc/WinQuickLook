@@ -161,6 +161,15 @@ internal sealed class WindowService
         window.Show(activateWindow: false);
     }
 
+    public void ToggleFullScreen()
+    {
+        if (_window is { } window)
+        {
+            window.AppWindow.SetPresenter(window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen
+                ? AppWindowPresenterKind.Default : AppWindowPresenterKind.FullScreen);
+        }
+    }
+
     public void Hide() => _ = CloseAsync();
 
     public ValueTask CloseAsync()
@@ -182,10 +191,10 @@ internal sealed class WindowService
         var spec = new WindowSpec
         {
             Title = "WinQuickLook",
-            Width = 720,
+            Width = 840,
             MinWidth = 420,
             MinHeight = 320,
-            Height = 480,
+            Height = 568,
             ActivateOnOpen = false,
             ShowInTaskbar = false,
             ShowInSwitcher = false,
@@ -195,9 +204,7 @@ internal sealed class WindowService
         var window = ReactorApp.OpenWindow(spec, () => new PreviewWindow(this));
 
         var root = window.NativeWindow.Content;
-        PreviewShortcuts.Add(root, VirtualKey.F11, () =>
-            window.AppWindow.SetPresenter(window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen
-                ? AppWindowPresenterKind.Default : AppWindowPresenterKind.FullScreen));
+        PreviewShortcuts.Add(root, VirtualKey.F11, ToggleFullScreen);
 
         window.NativeWindow.Activated += (_, args) =>
         {

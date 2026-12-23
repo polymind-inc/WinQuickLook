@@ -43,7 +43,7 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
                 stream.Dispose();
                 return ValueTask.CompletedTask;
             })
-            { Detail = "PDF", Commands = viewer.Commands };
+            { Glyph = "\uEA90", Detail = "PDF", Commands = viewer.Commands };
         }
         catch
         {
@@ -90,22 +90,23 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
         public Element Content() => XamlHost(() => _viewer);
 
         public Element Commands() => HStack(4,
-            Button(Icon(FontIcon("\uE76B")), () => ChangePage(-1)).SubtleButton()
+            Button(Icon(FontIcon("\uE76B", fontSize: 14)), () => ChangePage(-1)).SubtleButton().Padding(0).Width(34).Height(32)
                 .AutomationName(Strings.Get("PreviousPage")).ToolTip(Strings.Get("PreviousPage") + " (Page Up)")
                 .Set(button => _previous = button).IsEnabled(_index > 0),
-            TextBlock(Counter).LiveRegion(AutomationLiveSetting.Polite).FontSize(13)
+            TextBlock(Counter).LiveRegion(AutomationLiveSetting.Polite).FontSize(13).SemiBold()
                 .Set(text => _indicator = text).Margin(6, 6),
-            Button(Icon(FontIcon("\uE76C")), () => ChangePage(1)).SubtleButton()
+            Button(Icon(FontIcon("\uE76C", fontSize: 14)), () => ChangePage(1)).SubtleButton().Padding(0).Width(34).Height(32)
                 .AutomationName(Strings.Get("NextPage")).ToolTip(Strings.Get("NextPage") + " (Page Down)")
                 .Set(button => _next = button).IsEnabled(_index + 1 < _document.PageCount),
+            PreviewCommandBar.Divider(),
             ZoomButton("\uE71F", "ZoomOut", 0.8f),
             ZoomButton("\uE8A3", "ZoomIn", 1.25f));
 
         private string Counter => $"{_index + 1} / {_document.PageCount}";
 
         private Element ZoomButton(string glyph, string key, float factor) =>
-            Button(Icon(FontIcon(glyph)), () => Zoom(factor))
-                .SubtleButton().AutomationName(Strings.Get(key)).ToolTip(PreviewShortcuts.ToolTip(key));
+            Button(Icon(FontIcon(glyph, fontSize: 14)), () => Zoom(factor))
+                .SubtleButton().Padding(0).Width(34).Height(32).AutomationName(Strings.Get(key)).ToolTip(PreviewShortcuts.ToolTip(key));
 
         private void Zoom(float factor) => _viewer.ChangeView(null, null, Math.Clamp(_viewer.ZoomFactor * factor, 1, 5));
 

@@ -47,6 +47,7 @@ internal sealed class TextPreviewHandler : IPreviewHandler
                 .Set(viewer => viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled)
                 .HorizontalContentAlignment(HorizontalAlignment.Stretch))
         {
+            Glyph = "\uE8A5",
             Detail = detail
         };
     }
