@@ -53,6 +53,7 @@ internal sealed class ImagePreview
         return new PreviewSession(context, () => XamlHost(() => preview._viewer), preview.ReleaseAsync)
         {
             Glyph = "\uEB9F",
+            PreferredSize = width > 0 && height > 0 ? new PreviewSize(width, height, IsImage: true) : null,
             Detail = width == 0 ? "SVG" : $"{width} × {height}",
             Commands = preview.Commands
         };

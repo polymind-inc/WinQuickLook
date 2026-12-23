@@ -2,10 +2,36 @@
 
 using Windows.Graphics;
 
+using WinQuickLook.Preview;
+
 namespace WinQuickLook.Services;
 
 internal static class PreviewBounds
 {
+    public const int MinWidth = 420;
+    public const int MinHeight = 320;
+
+    public static SizeInt32 Fit(SizeInt32 normal, uint dpi, PreviewSize? preferred)
+    {
+        if (preferred is not { } size)
+        {
+            return normal;
+        }
+
+        var scale = dpi / 96d;
+        // Image dimensions are physical pixels. Allow for the tall title bar and margins.
+        var width = size.IsImage ? size.Width + 48 * scale : size.Width * scale;
+        var height = size.IsImage ? size.Height + 96 * scale : size.Height * scale;
+        if (size.IsImage && (width > normal.Width || height > normal.Height))
+        {
+            return normal;
+        }
+
+        return new SizeInt32(
+            (int)Math.Min(normal.Width, Math.Max(MinWidth * scale, Math.Round(width))),
+            (int)Math.Min(normal.Height, Math.Max(MinHeight * scale, Math.Round(height))));
+    }
+
     public static SizeInt32 InitialSize(RectInt32 area, uint dpi)
     {
         var scale = dpi / 96d;

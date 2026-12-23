@@ -6,6 +6,12 @@ using Microsoft.UI.Reactor.Core;
 
 namespace WinQuickLook.Preview;
 
+internal readonly record struct PreviewSize(double Width, double Height, bool IsImage = false)
+{
+    public static PreviewSize Summary => new(520, 340);
+    public static PreviewSize Audio => new(520, 540);
+}
+
 internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
 {
     private Func<ValueTask>? _cleanup = cleanup;
@@ -21,6 +27,8 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
     public string Glyph { get; init; } = context.IsDirectory ? "\uE8B7" : "\uE7C3";
 
     public string? Detail { get; init; }
+
+    public PreviewSize? PreferredSize { get; init; }
 
     public Func<Element>? Commands { get; init; }
 

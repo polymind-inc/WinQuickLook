@@ -16,6 +16,28 @@ public sealed class BasicPreviewTests : IDisposable
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-");
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReadsEmbeddedFrontCoverAndReleasesFile(bool withCover)
+    {
+        var path = Path.Combine(_directory.FullName, "album.mp3");
+        var tag = new TagLib.Id3v2.Tag { Title = "Track" };
+        byte[] front = [1, 2, 3];
+        if (withCover)
+        {
+            tag.Pictures =
+            [
+                new TagLib.Picture { Type = TagLib.PictureType.BackCover, MimeType = "image/png", Data = new byte[] { 4, 5 } },
+                new TagLib.Picture { Type = TagLib.PictureType.FrontCover, MimeType = "image/png", Data = front }
+            ];
+        }
+
+        File.WriteAllBytes(path, tag.Render().Data);
+        Assert.Equal(withCover ? front : null, MediaPreviewHandler.ReadArtwork(path));
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Theory]
     [InlineData("image.PNG", typeof(ImagePreviewHandler))]
     [InlineData("vector.SvG", typeof(SvgPreviewHandler))]
     [InlineData("README", typeof(TextPreviewHandler))]

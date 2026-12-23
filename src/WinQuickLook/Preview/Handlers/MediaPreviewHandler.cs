@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -34,7 +35,8 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         var file = await StorageFile.GetFileFromPathAsync(context.Path).AsTask(cancellationToken);
         var audio = IsAudio(context.Extension);
         var metadata = audio ? await file.Properties.GetMusicPropertiesAsync().AsTask(cancellationToken) : null;
-        var cover = await GetCoverAsync(file, audio ? ThumbnailMode.MusicView : ThumbnailMode.VideosView, cancellationToken);
+        var cover = audio ? await GetArtworkAsync(file.Path, cancellationToken) : null;
+        cover ??= await GetCoverAsync(file, audio ? ThumbnailMode.MusicView : ThumbnailMode.VideosView, cancellationToken);
         var source = MediaSource.CreateFromStorageFile(file);
         var player = new MediaPlayer { AutoPlay = false };
         var view = new MediaPlayerElement
@@ -94,13 +96,16 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 }
 
                 Element art = cover is null
-                    ? Icon(FontIcon("\uE8D6", fontSize: 68)).Margin(0, 16)
-                    : XamlHost(() => new Image { Source = cover }).Width(112).Height(112);
+                    ? Border(Icon(FontIcon("\uE8D6", fontSize: 80))
+                        .HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center))
+                        .Background(Theme.Ref("ControlFillColorDefaultBrush")).CornerRadius(8)
+                    : XamlHost(() => new Image { Source = cover });
                 return FlexColumn(
                     PreviewHost.Center(
-                        art,
-                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis),
-                        TextBlock(subtitle).Foreground(Theme.Ref("TextFillColorSecondaryBrush")))
+                        art.Width(256).Height(256).Flex(shrink: 1),
+                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0),
+                        TextBlock(subtitle).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
+                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0))
                         .Flex(grow: 1, basis: 0),
                     media.Height(100).Flex(shrink: 0));
             }
@@ -121,7 +126,12 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 Release();
                 return ValueTask.CompletedTask;
             })
-            { Glyph = audio ? "\uE8D6" : "\uE714", Detail = detail, SuspendPlayback = SuspendPlayback };
+            {
+                Glyph = audio ? "\uE8D6" : "\uE714",
+                Detail = detail,
+                PreferredSize = audio ? PreviewSize.Audio : null,
+                SuspendPlayback = SuspendPlayback
+            };
         }
         catch
         {
@@ -130,11 +140,43 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         }
     }
 
+    internal static byte[]? ReadArtwork(string path)
+    {
+        using var file = TagLib.File.Create(path, TagLib.ReadStyle.None);
+        var pictures = file.Tag.Pictures;
+        var picture = pictures.FirstOrDefault(p => p.Type == TagLib.PictureType.FrontCover)
+            ?? pictures.FirstOrDefault();
+        return picture?.Data.Data;
+    }
+
+    private static async Task<BitmapImage?> GetArtworkAsync(string path, CancellationToken token)
+    {
+        try
+        {
+            var data = await Task.Run(() => ReadArtwork(path), token);
+            token.ThrowIfCancellationRequested();
+            if (data is { Length: > 0 })
+            {
+                using var stream = new MemoryStream(data, writable: false);
+                using var input = stream.AsRandomAccessStream();
+                var bitmap = new BitmapImage { DecodePixelWidth = 512 };
+                await bitmap.SetSourceAsync(input).AsTask(token);
+                return bitmap;
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // Unsupported tags or corrupt artwork can still have a Shell thumbnail.
+        }
+
+        return null;
+    }
+
     private static async Task<BitmapImage?> GetCoverAsync(StorageFile file, ThumbnailMode mode, CancellationToken token)
     {
         try
         {
-            using var thumbnail = await file.GetThumbnailAsync(mode, mode == ThumbnailMode.MusicView ? 256u : 768u).AsTask(token);
+            using var thumbnail = await file.GetThumbnailAsync(mode, mode == ThumbnailMode.MusicView ? 512u : 768u).AsTask(token);
 
             if (thumbnail?.Type == ThumbnailType.Image)
             {
