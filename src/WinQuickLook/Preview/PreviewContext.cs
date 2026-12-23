@@ -1,0 +1,32 @@
+﻿using System;
+using System.IO;
+
+using WinQuickLook.Shell;
+
+namespace WinQuickLook.Preview;
+
+internal sealed record PreviewContext(string Path, long? Size, DateTime Created, DateTime Modified)
+{
+    public bool IsDirectory => Size is null;
+
+    public string Name => System.IO.Path.GetFileName(Path);
+
+    public string Extension => System.IO.Path.GetExtension(Path);
+
+    public string? DefaultApp { get; private init; }
+
+    public static PreviewContext Read(string path)
+    {
+        if (File.GetAttributes(path).HasFlag(FileAttributes.Directory))
+        {
+            var folder = new DirectoryInfo(path);
+            return new PreviewContext(path, null, folder.CreationTime, folder.LastWriteTime);
+        }
+
+        var file = new FileInfo(path);
+        return new PreviewContext(path, file.Length, file.CreationTime, file.LastWriteTime)
+        {
+            DefaultApp = AssociationService.GetDefaultApp(file.Extension)
+        };
+    }
+}

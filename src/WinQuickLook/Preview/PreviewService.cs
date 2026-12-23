@@ -1,0 +1,171 @@
+﻿using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace WinQuickLook.Preview;
+
+// All transitions run on the UI thread. Only the latest request may publish a session.
+internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotifyPropertyChanged
+{
+    private CancellationTokenSource? _pending;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string? SelectedPath { get; private set; }
+
+    public PreviewSession? Session { get; private set; }
+
+    public bool Failed { get; private set; }
+
+    public bool IsLoading => _pending is not null;
+
+    public Task FollowSelectionAsync(string path)
+    {
+        if (path == SelectedPath)
+        {
+            return Task.CompletedTask;
+        }
+
+        // A quick reversal can return to the still visible file before its replacement loads.
+        if (_pending is { } pending && Session?.Context.Path == path)
+        {
+            _pending = null;
+            SelectedPath = path;
+            Cancel(pending);
+            NotifyChanged();
+            return Task.CompletedTask;
+        }
+
+        return ShowAsync(path);
+    }
+
+    public async Task ShowAsync(string path)
+    {
+        using var request = new CancellationTokenSource();
+        var token = request.Token;
+        var pending = _pending;
+        _pending = request;
+        SelectedPath = path;
+        Failed = false;
+        Cancel(pending);
+
+        // Keep the current visual tree intact for fast loads and rapid selections.
+        _ = NotifyIfSlowAsync(request);
+        try
+        {
+            Session?.Pause?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            // A failed media player must not prevent the next preview from opening.
+            Debug.WriteLine(ex);
+        }
+
+        PreviewSession? next = null;
+        try
+        {
+            var context = await Task.Run(() => PreviewContext.Read(path), token);
+
+            foreach (var handler in handlers)
+            {
+                token.ThrowIfCancellationRequested();
+
+                try
+                {
+                    if (handler.CanHandle(context))
+                    {
+                        next = await handler.CreateAsync(context, token);
+                        break;
+                    }
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    Debug.WriteLine(ex);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested)
+            {
+                Debug.WriteLine(ex);
+            }
+        }
+
+        // Native decoders can complete after cancellation, even for a reopened path.
+        if (!ReferenceEquals(_pending, request))
+        {
+            if (next is not null)
+            {
+                await ReleaseAsync(next);
+            }
+
+            return;
+        }
+
+        _pending = null;
+        var previous = Session;
+        Session = next;
+        Failed = next is null;
+        NotifyChanged();
+
+        if (previous is not null)
+        {
+            // Give Reactor a turn to detach the old native controls before clearing them.
+            await Task.Yield();
+            await ReleaseAsync(previous);
+        }
+    }
+
+    private async Task NotifyIfSlowAsync(CancellationTokenSource request)
+    {
+        await Task.Delay(180);
+        if (ReferenceEquals(_pending, request))
+        {
+            NotifyChanged();
+        }
+    }
+
+    public ValueTask CloseAsync()
+    {
+        var previous = Session;
+        var pending = _pending;
+        _pending = null;
+        SelectedPath = null;
+        Session = null;
+        Failed = false;
+        Cancel(pending);
+        NotifyChanged();
+
+        return previous is null ? ValueTask.CompletedTask : ReleaseAsync(previous);
+    }
+
+    private static void Cancel(CancellationTokenSource? pending)
+    {
+        try
+        {
+            pending?.Cancel();
+        }
+        catch (AggregateException ex)
+        {
+            // A handler's cancellation callback must not block the next preview.
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private static async ValueTask ReleaseAsync(PreviewSession session)
+    {
+        try
+        {
+            await session.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private void NotifyChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+}

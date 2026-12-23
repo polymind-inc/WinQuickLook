@@ -2,62 +2,22 @@ name: Publish
 
 on:
   push:
-    tags: [ v* ]
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
 
 permissions:
   contents: read
 
-env:
-  DOTNET_VERSION: 10.0.x
-  BUNDLE_PLATFORMS: x64|arm64
-
 jobs:
-  publish:
-    runs-on: windows-latest
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        submodules: true
+      - id: tag
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
-    - name: Use .NET ${{ env.DOTNET_VERSION }}
-      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-      with:
-        dotnet-version: ${{ env.DOTNET_VERSION }}
-
-    - name: Use MSBuild
-      uses: microsoft/setup-msbuild@30375c66a4eea26614e0d39710365f22f8b0af57 # v3.0.0
-
-    - name: Setup Version
-      id: setup_version
-      run: echo "VERSION=${GITHUB_REF/refs\/tags\/v/}" >> $GITHUB_OUTPUT
-      shell: bash
-
-    - name: Update package manifest
-      run: |
-        [Reflection.Assembly]::LoadWithPartialName("System.Xml.Linq")
-        $path = "src\WinQuickLook.Package\package.appxmanifest"
-        $doc = [System.Xml.Linq.XDocument]::Load($path)
-        $xName = [System.Xml.Linq.XName]"{http://schemas.microsoft.com/appx/manifest/foundation/windows10}Identity"
-        $doc.Root.Element($xName).Attribute("Version").Value = "${{ steps.setup_version.outputs.VERSION }}.0";
-        $doc.Save($path)
-
-    - name: Build application
-      run: >
-        msbuild .\src\WinQuickLook.slnx
-        /Restore
-        /p:Configuration=Release
-        /p:Version="${{ steps.setup_version.outputs.VERSION }}"
-        /p:UapAppxPackageBuildMode=StoreUpload
-        /p:AppxBundlePlatforms="${{ env.BUNDLE_PLATFORMS }}"
-        /p:AppxPackageDir=..\packed
-        /p:AppxBundle=Always
-        /p:AppxPackageSigningEnabled=false
-        /p:PackageCertificateThumbprint=""
-        /p:PublishReadyToRun=true
-        /verbosity:minimal
-
-    - name: Upload MSIX
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-      with:
-        name: msix
-        path: packed\*.msixupload
+  publish:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      store-version: ${{ needs.version.outputs.version }}

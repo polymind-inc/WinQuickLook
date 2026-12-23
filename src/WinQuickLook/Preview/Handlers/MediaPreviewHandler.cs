@@ -1,0 +1,125 @@
+﻿using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Microsoft.UI.Reactor;
+using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+
+using Windows.Media.Core;
+using Windows.Media.Playback;
+using Windows.Storage;
+using Windows.Storage.FileProperties;
+
+using WinQuickLook.Components;
+
+using static Microsoft.UI.Reactor.Factories;
+
+namespace WinQuickLook.Preview.Handlers;
+
+internal sealed class MediaPreviewHandler : IPreviewHandler
+{
+    private static bool IsAudio(string extension) => extension.ToLowerInvariant() is
+        ".mp3" or ".m4a" or ".aac" or ".wav" or ".wma" or ".flac" or ".ogg" or ".opus";
+
+    public bool CanHandle(PreviewContext context) => !context.IsDirectory &&
+        (IsAudio(context.Extension) || context.Extension.ToLowerInvariant() is
+            ".mp4" or ".mov" or ".avi" or ".wmv" or ".m4v" or ".mkv" or ".webm" or ".mpg" or ".mpeg");
+
+    public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
+    {
+        var file = await StorageFile.GetFileFromPathAsync(context.Path).AsTask(cancellationToken);
+        var audio = IsAudio(context.Extension);
+        var metadata = audio ? await file.Properties.GetMusicPropertiesAsync().AsTask(cancellationToken) : null;
+        var cover = await GetCoverAsync(file, audio ? ThumbnailMode.MusicView : ThumbnailMode.VideosView, cancellationToken);
+        var source = MediaSource.CreateFromStorageFile(file);
+        var player = new MediaPlayer { AutoPlay = false };
+        var view = new MediaPlayerElement
+        {
+            AreTransportControlsEnabled = true,
+            PosterSource = audio ? null : cover,
+            TransportControls = new MediaTransportControls
+            {
+                ShowAndHideAutomatically = !audio
+            }
+        };
+
+        void Release()
+        {
+            try
+            {
+                view.SetMediaPlayer(null);
+            }
+            finally
+            {
+                player.Dispose();
+                source.Dispose();
+            }
+        }
+
+        try
+        {
+            view.SetMediaPlayer(player);
+            player.Source = source;
+            var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
+            var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
+            var detail = context.Extension.TrimStart('.').ToUpperInvariant();
+
+            Element Render()
+            {
+                var media = XamlHost(() => view);
+                if (!audio)
+                {
+                    return media;
+                }
+
+                Element art = cover is null
+                    ? Icon(FontIcon("\uE8D6", fontSize: 68)).Margin(0, 16)
+                    : XamlHost(() => new Image { Source = cover }).Width(112).Height(112);
+                return FlexColumn(
+                    PreviewHost.Center(
+                        art,
+                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis),
+                        TextBlock(subtitle).Foreground(Theme.Ref("TextFillColorSecondaryBrush")))
+                        .Flex(grow: 1, basis: 0),
+                    media.Height(100).Flex(shrink: 0));
+            }
+
+            return new PreviewSession(context, Render, () =>
+            {
+                Release();
+                return ValueTask.CompletedTask;
+            })
+            { Detail = detail, Pause = player.Pause };
+        }
+        catch
+        {
+            Release();
+            throw;
+        }
+    }
+
+    private static async Task<BitmapImage?> GetCoverAsync(StorageFile file, ThumbnailMode mode, CancellationToken token)
+    {
+        try
+        {
+            using var thumbnail = await file.GetThumbnailAsync(mode, mode == ThumbnailMode.MusicView ? 256u : 768u).AsTask(token);
+
+            if (thumbnail?.Type == ThumbnailType.Image)
+            {
+                var bitmap = new BitmapImage();
+                await bitmap.SetSourceAsync(thumbnail).AsTask(token);
+                return bitmap;
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            // Playback is available even without a thumbnail.
+        }
+
+        return null;
+    }
+}

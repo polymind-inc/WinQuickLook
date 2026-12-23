@@ -79,10 +79,52 @@ That's it! WinQuickLook will run in the background, ready whenever you need it.
 - **Media Preview** - Check video or audio content before opening in a full media player
 - **File Management** - Verify file contents while cleaning up folders
 
-## 🖥️ System Requirements
+## WinUI 3 development build
 
-- Windows 10 Version 1903 or later
-- Windows 11
+The new [WinQuickLook project](src/WinQuickLook) uses .NET 10, WinUI 3 and Microsoft.UI.Reactor.
+It targets Windows 11 24H2 (build 26100) or later on x64 and ARM64. The Store listing
+may still offer an earlier version with different system requirements.
+
+Press **Space** in Explorer, then use the arrow keys to preview other files in the
+same window. Press **Space** again or **Esc** to close it. The palette menu switches
+between system, light and dark themes for this session.
+
+With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom images
+and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs.
+**F11** switches full screen on or off. **Esc** leaves full screen first.
+
+### Build and test
+
+Use Windows with the .NET 10 SDK, the Windows 11 SDK (26100) and PowerShell 7.
+Close other running copies of WinQuickLook before testing the tray application.
+
+```powershell
+dotnet restore WinQuickLook.slnx -p:Platform=x64 --locked-mode
+dotnet build WinQuickLook.slnx -c Release -p:Platform=x64 --no-restore
+dotnet test WinQuickLook.slnx -c Release -p:Platform=x64 --no-build
+& { $env:Platform = 'x64'; $env:Configuration = 'Release'; dotnet format WinQuickLook.slnx --verify-no-changes --no-restore }
+```
+
+For an interactive Explorer smoke test on an unlocked x64 desktop, run the following
+commands and leave the keyboard and mouse idle until the test finishes.
+
+```powershell
+dotnet build src/WinQuickLook -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
+./tests/ExplorerPreview.ps1
+```
+
+### Microsoft Store packaging
+
+Run `./eng/Build-Store.ps1 -Version 4.0.0` with the intended three-part release
+version. The script generates a separate manifest and writes the verified
+`.msixupload` under `artifacts/Store/<version>/`. It bundles the .NET runtime
+for x64 and ARM64. Windows App Runtime is a package dependency.
+
+The build workflow tests the solution and validates the Store bundle. A stable
+tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.
+Before submitting that file in Partner Center, check the version against published
+packages and test installation, upgrades, startup registration and previews on
+both architectures. Store submission remains a separate manual step.
 
 ## 🤝 Contributing
 
