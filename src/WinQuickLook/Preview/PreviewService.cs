@@ -21,7 +21,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public bool IsLoading => _pending is not null;
 
-    public Task FollowSelectionAsync(string path)
+    public Task FollowSelectionAsync(string? path)
     {
         if (path == SelectedPath)
         {
@@ -29,10 +29,12 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
 
         // A quick reversal can return to the still visible file before its replacement loads.
-        if (_pending is { } pending && Session?.Context.Path == path)
+        if (path is null || (_pending is not null && Session?.Context.Path == path))
         {
+            var pending = _pending;
             _pending = null;
-            SelectedPath = path;
+            SelectedPath = Session?.Context.Path;
+            Failed = false;
             Cancel(pending);
             NotifyChanged();
             return Task.CompletedTask;

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Threading.Tasks;
 
 using Windows.Storage;
@@ -37,7 +38,7 @@ internal static class AssociationService
         return hr.Value == 0 && length > 1 ? new string(name[..((int)length - 1)]) : null;
     }
 
-    public static async Task<bool> OpenAsync(PreviewContext context, bool chooseApp)
+    public static async Task<bool> OpenAsync(PreviewContext context, bool chooseApp, nint owner)
     {
         if (context.IsDirectory)
         {
@@ -45,7 +46,21 @@ internal static class AssociationService
             return await Launcher.LaunchFolderAsync(folder);
         }
 
+        if (!chooseApp)
+        {
+            // Only an explicit Open command may invoke the desktop shell verb.
+            using var process = Process.Start(new ProcessStartInfo(context.Path)
+            {
+                UseShellExecute = true,
+                ErrorDialogParentHandle = owner
+            });
+            // Shell activation can reuse an existing process.
+            return true;
+        }
+
         var file = await StorageFile.GetFileFromPathAsync(context.Path);
-        return await Launcher.LaunchFileAsync(file, new LauncherOptions { DisplayApplicationPicker = chooseApp });
+        var options = new LauncherOptions { DisplayApplicationPicker = true };
+        WinRT.Interop.InitializeWithWindow.Initialize(options, owner);
+        return await Launcher.LaunchFileAsync(file, options);
     }
 }

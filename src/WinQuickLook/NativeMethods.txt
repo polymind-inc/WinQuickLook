@@ -1,4 +1,5 @@
 GetForegroundWindow
+GetDpiForWindow
 GetCursorPos
 GetGUIThreadInfo
 GetClassName
@@ -49,3 +50,5 @@ WINEVENT_OUTOFCONTEXT
 WINEVENT_SKIPOWNPROCESS
 GetWindowThreadProcessId
 EVENT_SYSTEM_FOREGROUND
+IMultiLanguage2
+CMultiLanguage

@@ -1,0 +1,31 @@
+﻿using System;
+
+using Windows.Graphics;
+
+namespace WinQuickLook.Services;
+
+internal static class PreviewBounds
+{
+    public static SizeInt32 InitialSize(RectInt32 area, uint dpi)
+    {
+        var scale = dpi / 96d;
+
+        // Give narrow displays more horizontal space, but avoid stretching across ultrawide monitors.
+        var width = Math.Clamp(area.Width * 0.68, area.Height * 1.1, area.Height * 1.35);
+        width = Math.Min(area.Width * 0.88, Math.Clamp(width, 840 * scale, 1440 * scale));
+        var height = Math.Min(area.Height * 0.88, Math.Clamp(area.Height * 0.76, 568 * scale, 1024 * scale));
+        height = Math.Min(height, width * 1.3);
+
+        return new SizeInt32((int)Math.Round(width), (int)Math.Round(height));
+    }
+
+    public static RectInt32 Center(RectInt32 area, SizeInt32 size)
+    {
+        var width = Math.Min(size.Width, area.Width);
+        var height = Math.Min(size.Height, area.Height);
+        return new RectInt32(
+            area.X + (area.Width - width) / 2,
+            area.Y + (area.Height - height) / 2,
+            width, height);
+    }
+}

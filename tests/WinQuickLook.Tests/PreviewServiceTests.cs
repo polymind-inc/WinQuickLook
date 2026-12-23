@@ -13,8 +13,10 @@ public sealed class PreviewServiceTests
 {
     private static readonly string s_file = typeof(PreviewServiceTests).Assembly.Location;
 
-    [Fact]
-    public async Task ReturningToVisibleFileCancelsPendingSelectionWithoutReloading()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancelsPendingSelectionWithoutReloading(bool deselect)
     {
         var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -35,7 +37,7 @@ public sealed class PreviewServiceTests
 
         var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
         var token = await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-        await service.FollowSelectionAsync(s_file);
+        await service.FollowSelectionAsync(deselect ? null : s_file);
         await service.FollowSelectionAsync(s_file);
         Assert.True(token.IsCancellationRequested);
         Assert.False(service.IsLoading);

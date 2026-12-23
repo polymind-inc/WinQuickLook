@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.System.SystemServices;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 
@@ -21,7 +22,11 @@ internal static class ExplorerService
         return new string(buffer[..PInvoke.GetClassName(window, buffer)]);
     }
 
-    public static string? GetSelectedPath(HWND foreground)
+    // A null result means Explorer could not be queried. A null Path is a
+    // successful query without a single previewable filesystem item.
+    internal readonly record struct Selection(string? Path);
+
+    public static Selection? GetSelection(HWND foreground)
     {
         var info = new GUITHREADINFO { cbSize = (uint)Marshal.SizeOf<GUITHREADINFO>() };
 
@@ -73,7 +78,7 @@ internal static class ExplorerService
         return null;
     }
 
-    private static unsafe string? GetPath(object window)
+    private static unsafe Selection? GetPath(object window)
     {
         if (window is not IServiceProvider provider ||
             provider.QueryService(PInvoke.SID_STopLevelBrowser, out IShellBrowser browser).Failed)
@@ -99,8 +104,22 @@ internal static class ExplorerService
 
         using var selectionOwner = new ComReference(selection);
 
-        if (selection is null || selection.GetCount(out var count).Failed || count != 1 ||
-            selection.GetItemAt(0, out var file).Failed)
+        if (selection is null)
+        {
+            return new Selection(null);
+        }
+
+        if (selection.GetCount(out var count).Failed)
+        {
+            return null;
+        }
+
+        if (count != 1)
+        {
+            return new Selection(null);
+        }
+
+        if (selection.GetItemAt(0, out var file).Failed)
         {
             return null;
         }
@@ -109,12 +128,14 @@ internal static class ExplorerService
 
         if (file.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, out var name).Failed)
         {
-            return null;
+            SFGAO_FLAGS attributes;
+            return file.GetAttributes(SFGAO_FLAGS.SFGAO_FILESYSTEM, &attributes).Succeeded &&
+                !attributes.HasFlag(SFGAO_FLAGS.SFGAO_FILESYSTEM) ? new Selection(null) : null;
         }
 
         try
         {
-            return name.ToString();
+            return new Selection(name.ToString());
         }
         finally
         {

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,42 +29,68 @@ namespace WinQuickLook.Preview.Handlers;
 internal sealed class ShellPreviewHandler : IPreviewHandler
 {
     public bool CanHandle(PreviewContext context) => !context.IsDirectory && context.Extension.Length > 0 &&
-        context.Extension.ToLowerInvariant() is not (".exe" or ".dll" or ".lnk" or ".url" or ".html" or ".htm") &&
+        context.Extension.ToLowerInvariant() is not (".exe" or ".dll" or ".lnk" or ".url" or ".html" or ".htm" or ".xhtml") &&
         AssociationService.GetPreviewHandler(context.Extension) is not null;
 
-    public ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
+    public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var clsid = AssociationService.GetPreviewHandler(context.Extension) ?? throw new NotSupportedException();
-        // Only activate out-of-process handlers. The surrogate owns the preview UI.
-        PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
-
-        var host = new ShellHost(handler);
+        var host = new ShellHost();
         try
         {
-            host.Open(context.Path);
-            return ValueTask.FromResult(new PreviewSession(context, () => XamlHost(() => host.Surface), host.CloseAsync)
+            await host.OpenAsync(context.Path, clsid, cancellationToken);
+            return new PreviewSession(context, () => XamlHost(() => host.Surface), host.CloseAsync)
             {
                 Detail = context.Extension.TrimStart('.').ToUpperInvariant()
-            });
+            };
         }
         catch
         {
-            host.CloseAsync().GetAwaiter().GetResult();
+            // An in-flight COM call cannot be interrupted. Queue cleanup behind it
+            // without delaying cancellation or the next fallback handler.
+            _ = host.CloseAsync().AsTask();
             throw;
         }
     }
 
-    private sealed class ShellHost(NativeHandler handler)
+    private sealed class ShellHost
     {
+        // The HWND and XAML surface belong to the UI thread. All COM objects
+        // stay on one dedicated dispatcher thread with its own message pump.
+        private readonly ShellDispatcher _dispatcher = new();
+        private NativeHandler? _handler;
         private IStream? _stream;
         private HWND _child;
         private RECT _bounds;
 
         public Grid Surface { get; } = new();
 
-        public unsafe void Open(string path)
+        public async Task OpenAsync(string path, Guid clsid, CancellationToken token)
         {
+            CreateChild();
+            await _dispatcher.InvokeAsync(() => Open(path, clsid, token)).WaitAsync(TimeSpan.FromSeconds(15), token);
+            Surface.LayoutUpdated += UpdateBounds;
+        }
+
+        private unsafe void CreateChild()
+        {
+            var parent = WindowNative.GetWindowHandle(ReactorApp.Windows[0].NativeWindow);
+            _child = PInvoke.CreateWindowEx(WINDOW_EX_STYLE.WS_EX_LAYERED, "static", "", WINDOW_STYLE.WS_CHILD | WINDOW_STYLE.WS_CLIPCHILDREN,
+                0, 0, 640, 360, new HWND(parent));
+
+            if (_child.IsNull || !PInvoke.SetLayeredWindowAttributes(_child, default, 255, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA))
+            {
+                throw new Win32Exception(Marshal.GetLastPInvokeError());
+            }
+        }
+
+        private unsafe void Open(string path, Guid clsid, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            // Only activate out-of-process handlers. The surrogate owns the preview UI.
+            PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
+            _handler = handler;
             switch (handler)
             {
                 case IInitializeWithStream initializer:
@@ -90,18 +117,9 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
                     throw new NotSupportedException();
             }
 
-            var parent = WindowNative.GetWindowHandle(ReactorApp.Windows[0].NativeWindow);
-            _child = PInvoke.CreateWindowEx(WINDOW_EX_STYLE.WS_EX_LAYERED, "static", "", WINDOW_STYLE.WS_CHILD | WINDOW_STYLE.WS_CLIPCHILDREN,
-                0, 0, 640, 360, new HWND(parent));
-
-            if (_child.IsNull || !PInvoke.SetLayeredWindowAttributes(_child, default, 255, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA))
-            {
-                throw new Win32Exception(Marshal.GetLastPInvokeError());
-            }
-
+            token.ThrowIfCancellationRequested();
             handler.SetWindow(_child, new RECT { right = 640, bottom = 360 }).ThrowOnFailure();
             handler.DoPreview().ThrowOnFailure();
-            Surface.LayoutUpdated += UpdateBounds;
         }
 
         private void UpdateBounds(object? sender, object args)
@@ -129,16 +147,60 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
             _bounds = bounds;
             PInvoke.SetWindowPos(_child, default, bounds.left, bounds.top, bounds.right, bounds.bottom,
                 SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW);
-            handler.SetRect(new RECT { right = bounds.right, bottom = bounds.bottom });
+            _ = ResizeAsync(bounds);
         }
 
-        public ValueTask CloseAsync()
+        private async Task ResizeAsync(RECT bounds)
+        {
+            try
+            {
+                await _dispatcher.InvokeAsync(() =>
+                    _handler?.SetRect(new RECT { right = bounds.right, bottom = bounds.bottom }));
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+        }
+
+        private void Unload()
+        {
+            try
+            {
+                _handler?.Unload();
+            }
+            finally
+            {
+                if (_handler is not null)
+                {
+                    Marshal.ReleaseComObject(_handler);
+                    _handler = null;
+                }
+
+                if (_stream is not null)
+                {
+                    Marshal.ReleaseComObject(_stream);
+                    _stream = null;
+                }
+            }
+        }
+
+        public async ValueTask CloseAsync()
         {
             Surface.LayoutUpdated -= UpdateBounds;
+            if (!_child.IsNull)
+            {
+                PInvoke.SetWindowPos(_child, default, 0, 0, 0, 0,
+                    SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_HIDEWINDOW);
+            }
 
             try
             {
-                handler.Unload();
+                await _dispatcher.InvokeAsync(Unload);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
             }
             finally
             {
@@ -147,14 +209,8 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
                     PInvoke.DestroyWindow(_child);
                 }
 
-                Marshal.ReleaseComObject(handler);
-                if (_stream is not null)
-                {
-                    Marshal.ReleaseComObject(_stream);
-                }
+                await _dispatcher.DisposeAsync();
             }
-
-            return ValueTask.CompletedTask;
         }
     }
 }

@@ -63,7 +63,24 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         try
         {
             view.SetMediaPlayer(player);
-            player.Source = source;
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            void Opened(MediaPlayer sender, object args) => ready.TrySetResult();
+            void Failed(MediaPlayer sender, MediaPlayerFailedEventArgs args) =>
+                ready.TrySetException(new InvalidDataException(args.ErrorMessage, args.ExtendedErrorCode));
+
+            player.MediaOpened += Opened;
+            player.MediaFailed += Failed;
+            try
+            {
+                player.Source = source;
+                await ready.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+            }
+            finally
+            {
+                player.MediaOpened -= Opened;
+                player.MediaFailed -= Failed;
+            }
+
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
             var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
             var detail = context.Extension.TrimStart('.').ToUpperInvariant();

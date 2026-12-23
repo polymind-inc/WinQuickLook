@@ -25,16 +25,20 @@ namespace WinQuickLook.Services;
 internal sealed class WindowService
 {
     private ReactorWindow? _window;
+    private (RectInt32 Area, uint Dpi)? _lastDisplay;
+    private AppWindowPresenter? _previousPresenter;
     private HWND _source;
     private SelectionWatcher? _watcher;
 
     private PreviewService? _previews;
 
+    public DocumentPreviewHandler Documents { get; } = new();
+
     public PreviewService Previews => _previews ??= new(
         new DirectoryPreviewHandler(),
         new ImagePreviewHandler(),
         new SvgPreviewHandler(),
-        new DocumentPreviewHandler(),
+        Documents,
         new PdfPreviewHandler(),
         new MediaPreviewHandler(),
         new TextPreviewHandler(),
@@ -66,7 +70,7 @@ internal sealed class WindowService
             {
                 if (window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
                 {
-                    window.AppWindow.SetPresenter(AppWindowPresenterKind.Default);
+                    RestorePresenter();
                 }
                 else
                 {
@@ -77,7 +81,7 @@ internal sealed class WindowService
             return;
         }
 
-        if (ExplorerService.GetSelectedPath(foreground) is { } path)
+        if (ExplorerService.GetSelection(foreground) is { Path: { } path })
         {
             if (Previews.SelectedPath == path)
             {
@@ -99,6 +103,8 @@ internal sealed class WindowService
         }
     }
 
+    public nint Handle => Win32Interop.GetWindowFromWindowId(_window!.AppWindow.Id);
+
     public bool IsVisible => _window?.AppWindow.IsVisible == true;
 
     private void UpdateZOrder()
@@ -116,9 +122,13 @@ internal sealed class WindowService
 
     private void RefreshSelection()
     {
-        if (!_source.IsNull && ExplorerService.GetSelectedPath(_source) is { } path)
+        if (!_source.IsNull && ExplorerService.GetSelection(_source) is { } selection)
         {
-            _ = Previews.FollowSelectionAsync(path);
+            _ = Previews.FollowSelectionAsync(selection.Path);
+            if (Previews.SelectedPath is null)
+            {
+                Hide();
+            }
         }
     }
 
@@ -141,7 +151,7 @@ internal sealed class WindowService
             return;
         }
 
-        var foreground = PInvoke.GetForegroundWindow();
+        var foreground = _source.IsNull ? PInvoke.GetForegroundWindow() : _source;
         var display = foreground.IsNull
             ? DisplayArea.Primary
             : DisplayArea.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(foreground), DisplayAreaFallback.Primary);
@@ -150,23 +160,49 @@ internal sealed class WindowService
 
         var window = _window.AppWindow;
         var area = display.WorkArea;
-        var width = Math.Min(window.Size.Width, area.Width);
-        var height = Math.Min(window.Size.Height, area.Height);
+        // Move the hidden window first so PerMonitorV2 applies the destination DPI
+        // before we calculate the final bounds in physical pixels.
+        var moved = DisplayArea.GetFromWindowId(window.Id, DisplayAreaFallback.Primary).DisplayId != display.DisplayId;
+        if (moved)
+        {
+            window.MoveAndResize(PreviewBounds.Center(area, window.Size));
+        }
 
-        window.MoveAndResize(new RectInt32(
-            area.X + (area.Width - width) / 2,
-            area.Y + (area.Height - height) / 2,
-            width, height));
+        var dpi = PInvoke.GetDpiForWindow(new HWND(Win32Interop.GetWindowFromWindowId(window.Id)));
+        var size = !moved && _lastDisplay is { } last && last.Area.Equals(area) && last.Dpi == dpi
+            ? window.Size
+            : PreviewBounds.InitialSize(area, dpi);
+        _lastDisplay = (area, dpi);
+        window.MoveAndResize(PreviewBounds.Center(area, size));
 
         window.Show(activateWindow: false);
     }
 
     public void ToggleFullScreen()
     {
-        if (_window is { } window)
+        if (_window is not { } window)
         {
-            window.AppWindow.SetPresenter(window.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen
-                ? AppWindowPresenterKind.Default : AppWindowPresenterKind.FullScreen);
+            return;
+        }
+
+        if (_previousPresenter is not null)
+        {
+            RestorePresenter();
+            return;
+        }
+
+        var presenter = window.AppWindow.Presenter;
+        window.AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
+        _previousPresenter = presenter;
+    }
+
+    private void RestorePresenter()
+    {
+        if (_previousPresenter is { } presenter && _window is { } window)
+        {
+            window.AppWindow.SetPresenter(presenter);
+            _previousPresenter = null;
+            UpdateZOrder();
         }
     }
 
@@ -177,10 +213,7 @@ internal sealed class WindowService
         _watcher?.Dispose();
         _watcher = null;
         _window?.Hide();
-        if (_window?.AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
-        {
-            _window.AppWindow.SetPresenter(AppWindowPresenterKind.Default);
-        }
+        RestorePresenter();
         _source = default;
         UpdateZOrder();
         return _previews?.CloseAsync() ?? ValueTask.CompletedTask;
@@ -191,10 +224,8 @@ internal sealed class WindowService
         var spec = new WindowSpec
         {
             Title = "WinQuickLook",
-            Width = 840,
             MinWidth = 420,
             MinHeight = 320,
-            Height = 568,
             ActivateOnOpen = false,
             ShowInTaskbar = false,
             ShowInSwitcher = false,

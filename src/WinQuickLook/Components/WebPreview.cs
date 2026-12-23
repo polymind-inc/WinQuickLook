@@ -22,18 +22,19 @@ internal static class WebPreview
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
         """;
 
-    public static async Task<PreviewSession> CreateAsync(PreviewContext context, string html, string detail, CancellationToken token)
+    public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, CancellationToken token)
     {
         if (Encoding.UTF8.GetByteCount(html) >= 2_000_000)
         {
             throw new InvalidDataException("Document exceeds the WebView2 string limit.");
         }
 
-        var view = new WebView2();
+        var view = new WebView2 { IsTabStop = false };
+        staging.Children.Add(view);
 
         try
         {
-            await view.EnsureCoreWebView2Async();
+            await view.EnsureCoreWebView2Async().AsTask().WaitAsync(TimeSpan.FromSeconds(10), token);
             token.ThrowIfCancellationRequested();
 
             var core = view.CoreWebView2;
@@ -66,7 +67,7 @@ internal static class WebPreview
             view.ActualThemeChanged += ApplyTheme;
             view.Loaded += OnLoaded;
 
-            // Mount only once the document has replaced the initial blank page.
+            // Keep the current preview visible until navigation has replaced the blank page.
             var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args) =>
                 ready.TrySetResult(args.IsSuccess);
@@ -85,6 +86,7 @@ internal static class WebPreview
                 core.NavigationCompleted -= OnNavigationCompleted;
             }
 
+            view.IsTabStop = true;
             return new PreviewSession(context, () => XamlHost(() => view), () =>
             {
                 view.Loaded -= OnLoaded;
@@ -98,6 +100,10 @@ internal static class WebPreview
         {
             view.Close();
             throw;
+        }
+        finally
+        {
+            staging.Children.Remove(view);
         }
     }
 }

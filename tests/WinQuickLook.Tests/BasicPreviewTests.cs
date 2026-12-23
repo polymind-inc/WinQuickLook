@@ -29,6 +29,21 @@ public sealed class BasicPreviewTests : IDisposable
         Assert.IsType(expected, Array.Find(handlers, h => h.CanHandle(context)));
     }
 
+    [Theory]
+    [InlineData(@"C:\")]
+    [InlineData(@"\\server\share\")]
+    public void RootNameUsesFullPath(string path)
+    {
+        Assert.Equal(path, new PreviewContext(path, null, default, default).Name);
+    }
+
+    [Fact]
+    public void DetectsWesternTextWithoutBom()
+    {
+        var result = TextPreviewHandler.DecodeText([99, 97, 102, 0xe9, 13, 10], false);
+        Assert.Equal("café\r\n", result.Text);
+    }
+
     [Fact]
     public void CountsOnlyTheImmediateChildren()
     {

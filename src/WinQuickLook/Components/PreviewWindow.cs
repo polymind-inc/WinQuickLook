@@ -1,5 +1,4 @@
 ﻿using System;
-using System.IO;
 
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
@@ -27,8 +26,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         var path = current?.Path ?? state.SelectedPath;
         var switching = state.IsLoading && current is not null;
         var (failedLaunch, setFailedLaunch) = UseState<PreviewContext?>(null);
-        var error = state.Failed ? Strings.Get("ReadError")
-            : current is not null && ReferenceEquals(current, failedLaunch) ? Strings.Get("LaunchError") : null;
+        var error = state.Failed ? Strings.Get("ReadError") : null;
 
         async void Open(bool chooseApp)
         {
@@ -39,7 +37,8 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
             try
             {
-                var opened = await AssociationService.OpenAsync(current, chooseApp);
+                setFailedLaunch(null);
+                var opened = await AssociationService.OpenAsync(current, chooseApp, preview.Handle);
 
                 if (state.Session != session || state.IsLoading)
                 {
@@ -64,7 +63,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
             }
         }
 
-        var name = Path.GetFileName(path) ?? "WinQuickLook";
+        var name = path is null ? "WinQuickLook" : PreviewContext.DisplayName(path);
         var (width, _) = UseWindowSize();
         var compact = width < 680;
         var details = Details(session);
@@ -98,10 +97,14 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         });
         title = title.RightHeader(current is null ? more : HStack(6, OpenWithButton(current, Open, compact).IsEnabled(!switching), more));
 
-        return FlexColumn(
-            title.Flex(shrink: 0),
-            PreviewHost.Render(path, session, error).Flex(grow: 1, basis: 0)
-        ).RequestedTheme(theme).Backdrop(BackdropKind.Mica);
+        var content = PreviewHost.Render(path, session, error).Flex(grow: 1, basis: 0);
+        var header = title.Flex(shrink: 0);
+        var layout = current is not null && ReferenceEquals(current, failedLaunch)
+            ? FlexColumn(header, content, InfoBar(Strings.Get("Error"), Strings.Get("LaunchError")).Error().IsClosable(true).Flex(shrink: 0))
+            : FlexColumn(header, content);
+        return Grid([GridSize.Star()], [GridSize.Star()],
+            XamlHost(() => preview.Documents.Staging).Width(1).Height(1), layout)
+            .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
     }
 
     private Element MoreButton(ElementTheme theme, Action<ElementTheme> setTheme)

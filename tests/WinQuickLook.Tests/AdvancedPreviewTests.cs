@@ -1,7 +1,10 @@
 ﻿using System;
+using System.Threading;
+using System.Threading.Tasks;
 
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
+using WinQuickLook.Shell;
 
 using Xunit;
 
@@ -14,6 +17,10 @@ public sealed class AdvancedPreviewTests
     [InlineData("Audio.wav", typeof(MediaPreviewHandler))]
     [InlineData("Video.Mp4", typeof(MediaPreviewHandler))]
     [InlineData("Notes.md", typeof(DocumentPreviewHandler))]
+    [InlineData("page.XHTML", typeof(DocumentPreviewHandler))]
+    [InlineData("view.tsx", typeof(DocumentPreviewHandler))]
+    [InlineData("module.cjs", typeof(DocumentPreviewHandler))]
+    [InlineData("app.vue", typeof(DocumentPreviewHandler))]
     [InlineData("Guide.HTM", typeof(DocumentPreviewHandler))]
     [InlineData("Code.cs", typeof(DocumentPreviewHandler))]
     public void RoutesFilesButSkipsDirectories(string name, Type expected)
@@ -25,6 +32,10 @@ public sealed class AdvancedPreviewTests
     }
 
     [Theory]
+    [InlineData("page.xhtml", 0)]
+    [InlineData("app.vue", 0)]
+    [InlineData("view.tsx", 0)]
+    [InlineData("module.cjs", 0)]
     [InlineData("page.html", 0)]
     [InlineData("notes.markdown", TextPreviewHandler.MaxBytes + 1)]
     [InlineData("code.csx", TextPreviewHandler.MaxBytes + 1)]
@@ -33,6 +44,21 @@ public sealed class AdvancedPreviewTests
         var context = new PreviewContext(name, size, default, default);
         Assert.False(new DocumentPreviewHandler().CanHandle(context));
         Assert.True(new TextPreviewHandler().CanHandle(context));
+    }
+
+    [Fact]
+    public async Task ShellOperationsShareADedicatedSta()
+    {
+        await using var dispatcher = new ShellDispatcher();
+        var caller = Environment.CurrentManagedThreadId;
+        var worker = 0;
+        await dispatcher.InvokeAsync(() =>
+        {
+            worker = Environment.CurrentManagedThreadId;
+            Assert.NotEqual(caller, worker);
+            Assert.Equal(ApartmentState.STA, Thread.CurrentThread.GetApartmentState());
+        });
+        await dispatcher.InvokeAsync(() => Assert.Equal(worker, Environment.CurrentManagedThreadId));
     }
 
     [Fact]
@@ -55,6 +81,7 @@ public sealed class AdvancedPreviewTests
     }
 
     [Theory]
+    [InlineData("page.xhtml")]
     [InlineData("page.htm")]
     [InlineData("page.html")]
     [InlineData("shortcut.lnk")]

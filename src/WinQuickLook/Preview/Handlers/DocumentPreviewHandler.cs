@@ -8,6 +8,8 @@ using ColorCode;
 
 using Markdig;
 
+using Microsoft.UI.Xaml.Controls;
+
 using WinQuickLook.Components;
 
 namespace WinQuickLook.Preview.Handlers;
@@ -17,11 +19,20 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
     private static readonly Lazy<MarkdownPipeline> s_markdown = new(() => new MarkdownPipelineBuilder()
         .UsePipeTables().UseTaskLists().UseEmphasisExtras().DisableHtml().Build());
 
+    private Grid? _staging;
+
+    public Grid Staging => _staging ??= new Grid
+    {
+        IsHitTestVisible = false,
+        Opacity = 0,
+        AllowFocusOnInteraction = false
+    };
+
     public bool CanHandle(PreviewContext context) => context.Size is > 0 and <= TextPreviewHandler.MaxBytes &&
         Supports(context.Extension);
 
     internal static bool Supports(string extension) =>
-        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" || Language(extension) is not null;
+        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" || Language(extension) is not null;
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
@@ -40,7 +51,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(context, html, detail, cancellationToken);
+        return await WebPreview.CreateAsync(Staging, context, html, detail, cancellationToken);
     }
 
     internal static (string Kind, string Html) Format(string extension, string text)
@@ -69,12 +80,13 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         ".css" => Languages.Css,
         ".fs" or ".fsx" => Languages.FSharp,
         ".java" => Languages.Java,
-        ".js" or ".mjs" or ".json" => Languages.JavaScript,
+        ".js" or ".cjs" or ".mjs" or ".json" => Languages.JavaScript,
         ".php" => Languages.Php,
         ".ps1" or ".psm1" => Languages.PowerShell,
         ".py" => Languages.Python,
         ".sql" => Languages.Sql,
-        ".ts" => Languages.Typescript,
+        ".ts" or ".tsx" => Languages.Typescript,
+        ".vue" => Languages.Html,
         ".vb" => Languages.VbDotNet,
         ".xml" or ".xaml" or ".csproj" => Languages.Xml,
         _ => null

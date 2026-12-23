@@ -9,7 +9,10 @@ internal sealed record PreviewContext(string Path, long? Size, DateTime Created,
 {
     public bool IsDirectory => Size is null;
 
-    public string Name => System.IO.Path.GetFileName(Path);
+    public string Name => DisplayName(Path);
+
+    public static string DisplayName(string path) =>
+        System.IO.Path.GetFileName(System.IO.Path.TrimEndingDirectorySeparator(path)) is { Length: > 0 } name ? name : path;
 
     public string Extension => System.IO.Path.GetExtension(Path);
 

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Buffers;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +9,9 @@ using System.Threading.Tasks;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+
+using Windows.Win32.Foundation;
+using Windows.Win32.Globalization;
 
 using WinQuickLook.Components;
 
@@ -86,8 +90,9 @@ internal sealed class TextPreviewHandler : IPreviewHandler
         }
         catch (DecoderFallbackException) when (offset == 0)
         {
-            encoding = CodePagesEncodingProvider.Instance.GetEncoding(932, EncoderFallback.ExceptionFallback,
-                DecoderFallback.ExceptionFallback)!;
+            var codePage = DetectLegacyCodePage(bytes);
+            encoding = CodePagesEncodingProvider.Instance.GetEncoding(codePage, EncoderFallback.ExceptionFallback,
+                DecoderFallback.ExceptionFallback) ?? throw new InvalidDataException($"Unsupported code page: {codePage}.");
             text = Decode(bytes, encoding, truncated);
         }
 
@@ -100,6 +105,31 @@ internal sealed class TextPreviewHandler : IPreviewHandler
         }
 
         return (text, encoding.WebName.ToUpperInvariant(), truncated);
+    }
+
+    private static unsafe int DetectLegacyCodePage(ReadOnlySpan<byte> bytes)
+    {
+        var detector = (IMultiLanguage2)new CMultiLanguage();
+        try
+        {
+            var length = bytes.Length;
+            var count = 1;
+            DetectEncodingInfo info;
+            fixed (byte* input = bytes)
+            {
+                if (detector.DetectInputCodepage(0, 0, new PSTR(input), ref length, &info, ref count).Succeeded &&
+                    count > 0 && info.nCodePage != 0)
+                {
+                    return (int)info.nCodePage;
+                }
+            }
+
+            return 1252;
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(detector);
+        }
     }
 
     private static Encoding? DetectBom(ReadOnlySpan<byte> bytes)
