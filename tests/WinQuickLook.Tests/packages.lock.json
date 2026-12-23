@@ -217,11 +217,6 @@
         "resolved": "6.0.1",
         "contentHash": "IQ4NXP/B3Ayzvw0rDQzVTYsCKyy0Jp9KI6aYcK7UnGVlR9+Awz++TIPCQtPYfLJfOpm8ajowMR09V7quD3sEHw=="
       },
-      "TagLibSharp": {
-        "type": "Transitive",
-        "resolved": "2.3.0",
-        "contentHash": "Qo4z6ZjnIfbR3Us1Za5M2vQ97OWZPmODvVmepxZ8XW0UIVLGdO2T63/N3b23kCcyiwuIe0TQvMEQG8wUCCD1mA=="
-      },
       "xunit.analyzers": {
         "type": "Transitive",
         "resolved": "2.4.0",
@@ -295,8 +290,7 @@
         "dependencies": {
           "ColorCode.HTML": "[2.0.15, )",
           "Markdig": "[1.8.0, )",
-          "Microsoft.UI.Reactor": "[0.1.0-preview.18, )",
-          "TagLibSharp": "[2.3.0, )"
+          "Microsoft.UI.Reactor": "[0.1.0-preview.18, )"
         }
       }
     },

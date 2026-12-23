@@ -9,6 +9,18 @@ namespace WinQuickLook.Tests;
 
 public sealed class PreviewBoundsTests
 {
+    [Fact]
+    public void RestoresManualSizeAfterLargeImageAndCompactSummary()
+    {
+        var normal = new SizeInt32(1306, 790);
+        var manual = new SizeInt32(1000, 700);
+        var image = new PreviewSize(1920, 1080, IsImage: true);
+        normal = PreviewBounds.RememberNormalSize(normal, 96, image, manual);
+        var summary = PreviewBounds.Fit(normal, 96, PreviewSize.Summary);
+        normal = PreviewBounds.RememberNormalSize(normal, 96, PreviewSize.Summary, summary);
+        Assert.Equal(manual, PreviewBounds.Fit(normal, 96, null));
+    }
+
     [Theory]
     [InlineData(96, 16, 16, 420, 320)]
     [InlineData(96, 640, 480, 688, 576)]

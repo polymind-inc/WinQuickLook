@@ -1,6 +1,5 @@
 ﻿using System;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -140,24 +139,15 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         }
     }
 
-    internal static byte[]? ReadArtwork(string path)
-    {
-        using var file = TagLib.File.Create(path, TagLib.ReadStyle.None);
-        var pictures = file.Tag.Pictures;
-        var picture = pictures.FirstOrDefault(p => p.Type == TagLib.PictureType.FrontCover)
-            ?? pictures.FirstOrDefault();
-        return picture?.Data.Data;
-    }
-
     private static async Task<BitmapImage?> GetArtworkAsync(string path, CancellationToken token)
     {
         try
         {
-            var data = await Task.Run(() => ReadArtwork(path), token);
+            var data = await Task.Run(() => AlbumArtwork.Read(path, token), token);
             token.ThrowIfCancellationRequested();
-            if (data is { Length: > 0 })
+            if (data.Count > 0)
             {
-                using var stream = new MemoryStream(data, writable: false);
+                using var stream = new MemoryStream(data.Array!, data.Offset, data.Count, writable: false);
                 using var input = stream.AsRandomAccessStream();
                 var bitmap = new BitmapImage { DecodePixelWidth = 512 };
                 await bitmap.SetSourceAsync(input).AsTask(token);

@@ -16,25 +16,45 @@ public sealed class BasicPreviewTests : IDisposable
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-");
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void ReadsEmbeddedFrontCoverAndReleasesFile(bool withCover)
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    [InlineData(4, true)]
+    public void ReadsEmbeddedFrontCoverWhileSharedAndReleasesFile(int version, bool wave)
     {
-        var path = Path.Combine(_directory.FullName, "album.mp3");
-        var tag = new TagLib.Id3v2.Tag { Title = "Track" };
-        byte[] front = [1, 2, 3];
-        if (withCover)
+        var path = Path.Combine(_directory.FullName, wave ? "track.wav" : "track.mp3");
+        byte[] back = [.. "APIC"u8, 0, 0, 0, 16, 0, 0, 0, .. "image/png"u8, 0, 4, 0, 4, 5, 6];
+        byte[] front = [.. "APIC"u8, 0, 0, 0, 17, 0, 0, 1, .. "image/png"u8, 0, 3, 0, 0, 1, 2, 3];
+        byte[] tag = [.. "ID3"u8, (byte)version, 0, 0, 0, 0, 0, (byte)(back.Length + front.Length), .. back, .. front];
+        if (wave)
         {
-            tag.Pictures =
-            [
-                new TagLib.Picture { Type = TagLib.PictureType.BackCover, MimeType = "image/png", Data = new byte[] { 4, 5 } },
-                new TagLib.Picture { Type = TagLib.PictureType.FrontCover, MimeType = "image/png", Data = front }
-            ];
+            tag = [.. "RIFF"u8, 14, 0, 0, 0, .. "WAVEdata"u8, 1, 0, 0, 0, 0, 0,
+                .. "id3 "u8, (byte)tag.Length, 0, 0, 0, .. tag];
         }
 
-        File.WriteAllBytes(path, tag.Render().Data);
-        Assert.Equal(withCover ? front : null, MediaPreviewHandler.ReadArtwork(path));
+        File.WriteAllBytes(path, tag);
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var art = AlbumArtwork.Read(path, TestContext.Current.CancellationToken);
+            Assert.Equal(new byte[] { 1, 2, 3 }, art.AsSpan().ToArray());
+        }
+
         using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public void RejectsOversizedTruncatedAndCancelledTags()
+    {
+        var path = Path.Combine(_directory.FullName, "track.mp3");
+        File.WriteAllBytes(path, [.. "ID3"u8, 4, 0, 0, 5, 0, 0, 0, 0, 0]);
+        using (var file = File.OpenWrite(path))
+        {
+            file.SetLength(11 * 1024 * 1024);
+        }
+
+        Assert.Empty(AlbumArtwork.Read(path, TestContext.Current.CancellationToken).AsSpan().ToArray());
+        File.WriteAllBytes(path, [.. "ID3"u8, 4, 0, 0, 0, 0, 0, 52, 0, 0]);
+        Assert.Empty(AlbumArtwork.Read(path, TestContext.Current.CancellationToken).AsSpan().ToArray());
+        Assert.Throws<OperationCanceledException>(() => AlbumArtwork.Read(path, new CancellationToken(true)));
     }
 
     [Theory]

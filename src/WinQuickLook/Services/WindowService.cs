@@ -199,10 +199,9 @@ internal sealed class WindowService
         {
             return;
         }
-        else if (_preferredSize is null)
+        else
         {
-            // Remember manual resizing of the regular window across compact previews.
-            _normalSize = window.Size;
+            _normalSize = PreviewBounds.RememberNormalSize(_normalSize, dpi, _preferredSize, window.Size);
         }
 
         var size = PreviewBounds.Fit(_normalSize, dpi, preferred);

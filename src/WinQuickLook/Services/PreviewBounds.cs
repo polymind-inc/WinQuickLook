@@ -11,6 +11,9 @@ internal static class PreviewBounds
     public const int MinWidth = 420;
     public const int MinHeight = 320;
 
+    public static SizeInt32 RememberNormalSize(SizeInt32 normal, uint dpi, PreviewSize? previous, SizeInt32 current) =>
+        Fit(normal, dpi, previous).Equals(normal) ? current : normal;
+
     public static SizeInt32 Fit(SizeInt32 normal, uint dpi, PreviewSize? preferred)
     {
         if (preferred is not { } size)
