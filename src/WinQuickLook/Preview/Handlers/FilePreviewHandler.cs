@@ -38,6 +38,9 @@ internal sealed class FilePreviewHandler : IPreviewHandler
             await image.SetSourceAsync(thumbnail).AsTask(cancellationToken);
         }
 
-        return new PreviewSession(context, () => FileSummary.Render(context, type, image));
+        return new PreviewSession(context, () => FileSummary.Render(context, type, image))
+        {
+            PreferredSize = PreviewSize.Summary
+        };
     }
 }

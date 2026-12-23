@@ -26,6 +26,8 @@ internal sealed class WindowService
 {
     private ReactorWindow? _window;
     private (RectInt32 Area, uint Dpi)? _lastDisplay;
+    private SizeInt32 _normalSize;
+    private PreviewSize? _preferredSize;
     private AppWindowPresenter? _previousPresenter;
     private HWND _source;
     private SelectionWatcher? _watcher;
@@ -175,14 +177,57 @@ internal sealed class WindowService
             window.MoveAndResize(PreviewBounds.Center(area, window.Size));
         }
 
-        var dpi = PInvoke.GetDpiForWindow(new HWND(Win32Interop.GetWindowFromWindowId(window.Id)));
-        var size = !moved && _lastDisplay is { } last && last.Area.Equals(area) && last.Dpi == dpi
-            ? window.Size
-            : PreviewBounds.InitialSize(area, dpi);
-        _lastDisplay = (area, dpi);
-        window.MoveAndResize(PreviewBounds.Center(area, size));
-
+        SizePreview(window, area, opening: true);
         window.Show(activateWindow: false);
+    }
+
+    private void SizePreview(AppWindow window, RectInt32 area, bool opening)
+    {
+        if (window.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored })
+        {
+            return;
+        }
+
+        var preferred = Previews.Session?.PreferredSize;
+        var dpi = PInvoke.GetDpiForWindow(new HWND(Win32Interop.GetWindowFromWindowId(window.Id)));
+        if (_lastDisplay is not { } last || !last.Area.Equals(area) || last.Dpi != dpi)
+        {
+            _normalSize = PreviewBounds.InitialSize(area, dpi);
+            _lastDisplay = (area, dpi);
+        }
+        else if (!opening && preferred == _preferredSize)
+        {
+            return;
+        }
+        else
+        {
+            _normalSize = PreviewBounds.RememberNormalSize(_normalSize, dpi, _preferredSize, window.Size);
+        }
+
+        var size = PreviewBounds.Fit(_normalSize, dpi, preferred);
+        _preferredSize = preferred;
+        var bounds = PreviewBounds.Center(area, size);
+        if (!opening)
+        {
+            if (window.Size.Equals(size))
+            {
+                return;
+            }
+
+            bounds.X = Math.Clamp(window.Position.X + (window.Size.Width - bounds.Width) / 2, area.X, area.X + area.Width - bounds.Width);
+            bounds.Y = Math.Clamp(window.Position.Y + (window.Size.Height - bounds.Height) / 2, area.Y, area.Y + area.Height - bounds.Height);
+        }
+
+        window.MoveAndResize(bounds);
+    }
+
+    private void ResizeVisiblePreview()
+    {
+        if (_window is { AppWindow.IsVisible: true } window && !Previews.IsLoading)
+        {
+            var display = DisplayArea.GetFromWindowId(window.AppWindow.Id, DisplayAreaFallback.Primary);
+            SizePreview(window.AppWindow, display.WorkArea, opening: false);
+        }
     }
 
     public void ToggleFullScreen()
@@ -209,6 +254,7 @@ internal sealed class WindowService
         {
             window.AppWindow.SetPresenter(presenter);
             _previousPresenter = null;
+            ResizeVisiblePreview();
             UpdateZOrder();
         }
     }
@@ -231,8 +277,8 @@ internal sealed class WindowService
         var spec = new WindowSpec
         {
             Title = "WinQuickLook",
-            MinWidth = 420,
-            MinHeight = 320,
+            MinWidth = PreviewBounds.MinWidth,
+            MinHeight = PreviewBounds.MinHeight,
             ActivateOnOpen = false,
             ShowInTaskbar = false,
             ShowInSwitcher = false,
@@ -259,7 +305,11 @@ internal sealed class WindowService
         // Let Reactor process the notification before revealing the reused window.
         Previews.PropertyChanged += (_, _) =>
         {
-            if (!IsVisible && Previews.SelectedPath is { } path)
+            if (IsVisible)
+            {
+                ResizeVisiblePreview();
+            }
+            else if (Previews.SelectedPath is { } path)
             {
                 root.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {

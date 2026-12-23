@@ -16,6 +16,59 @@ public sealed class BasicPreviewTests : IDisposable
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-");
 
     [Theory]
+    [InlineData(1024, 32768, 0, 512)]
+    [InlineData(32768, 1024, 512, 0)]
+    [InlineData(1024, 1024, 512, 0)]
+    [InlineData(512, 512, 0, 0)]
+    [InlineData(128, 256, 0, 0)]
+    public void LimitsArtworkDecodeToLongerSideWithoutUpscaling(int width, int height, int expectedWidth, int expectedHeight)
+    {
+        Assert.Equal((expectedWidth, expectedHeight), ImagePreviewHandler.DecodeSize((uint)width, (uint)height, 512));
+    }
+
+    [Theory]
+    [InlineData(3, false)]
+    [InlineData(4, false)]
+    [InlineData(4, true)]
+    public void ReadsEmbeddedFrontCoverWhileSharedAndReleasesFile(int version, bool wave)
+    {
+        var path = Path.Combine(_directory.FullName, wave ? "track.wav" : "track.mp3");
+        byte[] back = [.. "APIC"u8, 0, 0, 0, 16, 0, 0, 0, .. "image/png"u8, 0, 4, 0, 4, 5, 6];
+        byte[] front = [.. "APIC"u8, 0, 0, 0, 17, 0, 0, 1, .. "image/png"u8, 0, 3, 0, 0, 1, 2, 3];
+        byte[] tag = [.. "ID3"u8, (byte)version, 0, 0, 0, 0, 0, (byte)(back.Length + front.Length), .. back, .. front];
+        if (wave)
+        {
+            tag = [.. "RIFF"u8, 14, 0, 0, 0, .. "WAVEdata"u8, 1, 0, 0, 0, 0, 0,
+                .. "id3 "u8, (byte)tag.Length, 0, 0, 0, .. tag];
+        }
+
+        File.WriteAllBytes(path, tag);
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete))
+        {
+            var art = AlbumArtwork.Read(path, TestContext.Current.CancellationToken);
+            Assert.Equal(new byte[] { 1, 2, 3 }, art.AsSpan().ToArray());
+        }
+
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public void RejectsOversizedTruncatedAndCancelledTags()
+    {
+        var path = Path.Combine(_directory.FullName, "track.mp3");
+        File.WriteAllBytes(path, [.. "ID3"u8, 4, 0, 0, 5, 0, 0, 0, 0, 0]);
+        using (var file = File.OpenWrite(path))
+        {
+            file.SetLength(11 * 1024 * 1024);
+        }
+
+        Assert.Empty(AlbumArtwork.Read(path, TestContext.Current.CancellationToken).AsSpan().ToArray());
+        File.WriteAllBytes(path, [.. "ID3"u8, 4, 0, 0, 0, 0, 0, 52, 0, 0]);
+        Assert.Empty(AlbumArtwork.Read(path, TestContext.Current.CancellationToken).AsSpan().ToArray());
+        Assert.Throws<OperationCanceledException>(() => AlbumArtwork.Read(path, new CancellationToken(true)));
+    }
+
+    [Theory]
     [InlineData("image.PNG", typeof(ImagePreviewHandler))]
     [InlineData("vector.SvG", typeof(SvgPreviewHandler))]
     [InlineData("README", typeof(TextPreviewHandler))]
