@@ -6,7 +6,7 @@ permissions:
 on:
   workflow_call:
     inputs:
-      store-version:
+      release-version:
         type: string
         required: true
   push:
@@ -29,15 +29,26 @@ jobs:
         run: ./eng/Check.ps1
 
       - name: Build and verify x64 and ARM64 Store bundle
+        if: ${{ !contains(inputs.release-version, '-preview') }}
         env:
-          STORE_VERSION: ${{ inputs.store-version || '4.0.0' }}
-        run: ./eng/Build-Store.ps1 -Version $env:STORE_VERSION
+          STORE_VERSION: ${{ inputs.release-version || '4.0.0' }}
+        run: |
+          ./eng/Build-Store.ps1 -Version $env:STORE_VERSION
+          "PACKAGE_PATH=artifacts/Store/$env:STORE_VERSION/*.msixupload" >> $env:GITHUB_ENV
 
-      - name: Upload verified Store submission
-        if: inputs.store-version != ''
+      - name: Build and verify unsigned x64 and ARM64 packages
+        if: contains(inputs.release-version, '-preview')
+        env:
+          TAG: v${{ inputs.release-version }}
+        run: |
+          ./eng/Build-Preview.ps1 -Tag $env:TAG
+          "PACKAGE_PATH=artifacts/Preview/$env:TAG/*.msix" >> $env:GITHUB_ENV
+
+      - name: Upload verified release packages
+        if: inputs.release-version != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: WinQuickLook-${{ inputs.store-version }}
-          path: artifacts/Store/${{ inputs.store-version }}/*.msixupload
+          name: WinQuickLook-${{ inputs.release-version }}
+          path: ${{ env.PACKAGE_PATH }}
           if-no-files-found: error
           compression-level: 0
