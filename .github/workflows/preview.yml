@@ -1,0 +1,39 @@
+name: Preview
+
+on:
+  push:
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+-preview[0-9]+' ]
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Check release commit
+        run: ./eng/Check.ps1
+
+      - name: Build and verify unsigned x64 and ARM64 packages
+        run: ./eng/Build-Preview.ps1 -Tag $env:GITHUB_REF_NAME
+
+      - name: Attach packages to a draft pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $draft = gh release view $tag --json isDraft --jq .isDraft
+          if ($LASTEXITCODE) {
+              gh release create $tag --verify-tag --draft --prerelease --title $tag --generate-notes
+              if ($LASTEXITCODE) { throw 'Could not create draft release.' }
+          } elseif ($draft -ne 'true') {
+              throw 'Release has already been published.'
+          }
+          gh release upload $tag "artifacts/Preview/$tag/WinQuickLook-$tag-x64.msix" "artifacts/Preview/$tag/WinQuickLook-$tag-arm64.msix" --clobber
