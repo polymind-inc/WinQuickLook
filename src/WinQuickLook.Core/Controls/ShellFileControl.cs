@@ -51,14 +51,12 @@ public class ShellFileControl : HwndHost
 
     protected override HandleRef BuildWindowCore(HandleRef hwndParent)
     {
-        var hwndHost = PInvoke.CreateWindowEx2(0,
+        var hwndHost = PInvoke.CreateWindowEx(0,
             "static", "",
             WINDOW_STYLE.WS_CHILD | WINDOW_STYLE.WS_VISIBLE | WINDOW_STYLE.WS_CLIPCHILDREN,
             0, 0,
             (int)ActualWidth, (int)ActualHeight,
-            new HWND(hwndParent.Handle),
-            null,
-            null);
+            new HWND(hwndParent.Handle));
 
         return new HandleRef(this, hwndHost);
     }

@@ -13,7 +13,9 @@ namespace Windows.Win32;
 [SuppressMessage("ReSharper", "InconsistentNaming")]
 public static partial class PInvoke
 {
-    public static unsafe HWND CreateWindowEx2(WINDOW_EX_STYLE dwExStyle, string lpClassName, string lpWindowName, WINDOW_STYLE dwStyle, int X, int Y, int nWidth, int nHeight, HWND hWndParent, SafeHandle? hMenu, SafeHandle? hInstance)
+    // CsWin32 assigns priority 1 to the overload with an optional void* lpParam.
+    [OverloadResolutionPriority(2)]
+    public static unsafe HWND CreateWindowEx(WINDOW_EX_STYLE dwExStyle, string lpClassName, string lpWindowName, WINDOW_STYLE dwStyle, int X, int Y, int nWidth, int nHeight, HWND hWndParent, SafeHandle? hMenu = null, SafeHandle? hInstance = null)
     {
         return CreateWindowEx(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, null);
     }

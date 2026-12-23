@@ -135,7 +135,7 @@ public class ShellExplorerProviderTests
     [StaFact]
     public void IsDesktopWindow_OtherWindow_ReturnsFalse()
     {
-        var hwnd = PInvoke.CreateWindowEx2(0, "static", "", WINDOW_STYLE.WS_POPUP, 0, 0, 0, 0, default, null, null);
+        var hwnd = PInvoke.CreateWindowEx(0, "static", "", WINDOW_STYLE.WS_POPUP, 0, 0, 0, 0, default);
 
         Assert.NotEqual(nint.Zero, (nint)hwnd);
 
