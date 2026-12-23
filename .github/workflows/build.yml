@@ -29,7 +29,7 @@ jobs:
         run: ./eng/Check.ps1
 
       - name: Build and verify x64 and ARM64 Store bundle
-        if: ${{ !contains(inputs.release-version, '-preview') }}
+        if: ${{ !contains(inputs.release-version, '-') }}
         env:
           STORE_VERSION: ${{ inputs.release-version || '4.0.0' }}
         run: |
@@ -37,11 +37,12 @@ jobs:
           "PACKAGE_PATH=artifacts/Store/$env:STORE_VERSION/*.msixupload" >> $env:GITHUB_ENV
 
       - name: Build and verify unsigned x64 and ARM64 packages
-        if: contains(inputs.release-version, '-preview')
+        if: contains(inputs.release-version, '-')
         env:
           TAG: v${{ inputs.release-version }}
         run: |
-          ./eng/Build-Preview.ps1 -Tag $env:TAG
+          # The last release before switching to Publish run numbers was 4.0.0.2.
+          ./eng/Build-Preview.ps1 -Tag $env:TAG -Revision (2 + [int]$env:GITHUB_RUN_NUMBER)
           "PACKAGE_PATH=artifacts/Preview/$env:TAG/*.msix" >> $env:GITHUB_ENV
 
       - name: Upload verified release packages
