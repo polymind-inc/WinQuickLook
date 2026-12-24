@@ -13,23 +13,29 @@ Use separate test accounts or snapshots so a clean install has no prior app stat
 | ARM64 | 3.11.11, startup off | Startup off | Pending |
 | ARM64 | 3.11.11, startup on | One tray instance | Pending |
 
-1. For upgrades, launch 3.11.11, set startup as indicated, and confirm the
-   behavior after sign-in. Update in place without uninstalling.
-2. Capture the following output before and after installation. Compare the
-   package family, verify the native architecture and check the runtime
-   dependency against the minimum printed by `eng/Test-Store.ps1`.
+1. On a fresh profile, run the clean check before installing anything. For
+   upgrades, install 3.11.11, set startup as indicated and sign out and in.
+   Wait for startup to finish before running the baseline check. Use 0 for
+   startup off and 1 for startup on. Save the output for each step.
 
    ```powershell
-   [Environment]::OSVersion.Version
-   $package = Get-AppxPackage -Name 63945shiba-yan.WinQuickLook
-   $package | Select-Object PackageFamilyName, Version, Architecture, Status
-   $package.Dependencies | Select-Object Name, Version, Architecture, Status
-   (Get-AppxPackageManifest $package).Package.Applications.Application.Extensions.OuterXml
+   ./tests/InstalledPackage.ps1 -Stage Clean
+   # Upgrade runs only, shown with startup on
+   ./tests/InstalledPackage.ps1 -Stage Baseline -ExpectedInstances 1
    ```
 
-3. Confirm the task ID remains `WinQuickLookTask`. Sign out and in. Check the
-   expected state, launch manually if needed, then launch again and verify
-   there is one tray icon. Toggle startup and repeat the sign-in check.
+2. Install the signed candidate in place without uninstalling. Sign out and
+   in, then run the candidate check before launching manually. Use the expected
+   count from the table. Compare the package family with the baseline.
+
+   ```powershell
+   ./tests/InstalledPackage.ps1 -Stage Candidate -ExpectedInstances 0
+   ```
+
+3. Launch twice and verify there is one tray icon. Repeat the candidate
+   check with `-ExpectedInstances 1`. Toggle startup and repeat the sign-in
+   check with the new count. The script reads the installed metadata and
+   processes in this session. Check the actual tray and Settings state by eye.
 4. Select a local PNG in Explorer and on the desktop. Press Space, check
    the image is visible and the window moves responsively, then press Escape.
    Record missing activation (#247) or blank windows (#251) with the OS build,
