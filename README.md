@@ -106,9 +106,11 @@ regression checks by area.
 ```
 
 To include the Explorer smoke test, exit WinQuickLook from the tray first.
-The script builds an unpackaged Debug app under `artifacts/Explorer` and sends
-keystrokes to a temporary Explorer window. Leave the x64 desktop unlocked and
-the keyboard and mouse idle until the test finishes.
+The script publishes the unpackaged x64 Native AOT app under `artifacts/Explorer/Release`
+and sends keystrokes to a temporary Explorer window. Install the Visual Studio
+Desktop development with C++ workload for native publishing. Use
+`-Configuration Debug -Explorer` to test a managed Debug build. Leave the x64
+desktop unlocked and the keyboard and mouse idle until the test finishes.
 
 ```powershell
 ./eng/Check.ps1 -Explorer
@@ -118,8 +120,9 @@ the keyboard and mouse idle until the test finishes.
 
 Run `./eng/Build-Store.ps1 -Version 4.0.0` with the intended three-part release
 version. The script generates a separate manifest and writes the verified
-`.msixupload` under `artifacts/Store/<version>/`. It bundles the .NET runtime
-for x64 and ARM64. Windows App Runtime is a package dependency.
+`.msixupload` under `artifacts/Store/<version>/`. Store and preview packages
+use Native AOT and require the MSVC build tools for both x64 and ARM64.
+Windows App Runtime is a package dependency for the Store build.
 
 The build workflow tests the solution and validates the Store bundle. A stable
 tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.

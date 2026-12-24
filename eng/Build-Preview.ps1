@@ -60,9 +60,8 @@ foreach ($architecture in 'x64', 'arm64') {
             throw "Invalid unsigned preview package: $name"
         }
         if ($app.Package.Dependencies.PackageDependency) { throw "Unexpected package dependency in $name" }
-        foreach ($file in 'WinQuickLook.exe', 'coreclr.dll', 'Microsoft.ui.xaml.dll', 'WebView2Loader.dll') {
-            if ($package.GetEntry($file).Length -le 0) { throw "Missing $file in $name" }
-        }
+        & "$PSScriptRoot/Test-NativePackage.ps1" -Package $package -Architecture $architecture
+        if ($package.GetEntry('Microsoft.ui.xaml.dll').Length -le 0) { throw "Missing WinUI in $name" }
     } finally {
         $package.Dispose()
     }

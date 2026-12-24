@@ -27,7 +27,7 @@ function Send-ExplorerKey([string]$Key, [int]$Delay = 400) {
     Start-Sleep -Milliseconds $Delay
 }
 
-function Assert-Preview([string]$Name, [switch]$Image) {
+function Assert-Preview([string]$Name, [switch]$Image, [string]$Content) {
     for ($i = 0; $i -lt 25; $i++) {
         $app.Refresh()
         if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
@@ -48,9 +48,9 @@ function Assert-Preview([string]$Name, [switch]$Image) {
                 $namedImage = [System.Windows.Automation.AndCondition]::new($condition, $images)
                 if ($root.FindFirst($scope, $namedImage)) { return }
             } elseif ($Name.EndsWith('.txt') -and $matchesByName.Count -gt 0) {
-                $content = [System.IO.Path]::GetFileNameWithoutExtension($Name)
+                if (!$Content) { $Content = [System.IO.Path]::GetFileNameWithoutExtension($Name) }
                 $body = [System.Windows.Automation.PropertyCondition]::new(
-                    [System.Windows.Automation.AutomationElement]::NameProperty, $content)
+                    [System.Windows.Automation.AutomationElement]::NameProperty, $Content)
                 if ($root.FindFirst($scope, $body)) { return }
             } elseif ($matchesByName.Count -ge 2) {
                 $labels = $matchesByName | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text }
@@ -74,7 +74,9 @@ $app = $null
 
 try {
     Set-Content $first 'First' -NoNewline
-    Set-Content $second 'Second' -NoNewline
+    # Exercise CMultiLanguage activation and legacy decoding in the published app.
+    $legacy = '日本語のファイル'
+    [IO.File]::WriteAllText($second, $legacy, [Text.CodePagesEncodingProvider]::Instance.GetEncoding(932))
     New-Item -ItemType Directory -Path $subfolder | Out-Null
     $app = Start-Process -FilePath $Executable -WindowStyle Hidden -PassThru
     $shell.Explore($folder.FullName)
@@ -108,7 +110,7 @@ try {
     $window.Document.SelectItem($window.Document.Folder.ParseName('Second.txt'), 29)
     Start-Sleep -Milliseconds 300
     Send-ExplorerKey ' '
-    Assert-Preview 'Second.txt'
+    Assert-Preview 'Second.txt' -Content $legacy
     if ($original -ne $app.MainWindowHandle) { throw 'Preview window was recreated' }
 
     # Selection alone updates the visible preview. Duplicate notifications
@@ -121,7 +123,7 @@ try {
         Start-Sleep -Milliseconds 40
     }
     Start-Sleep -Milliseconds 500
-    Assert-Preview 'Second.txt'
+    Assert-Preview 'Second.txt' -Content $legacy
     if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed during rapid switching' }
     Send-ExplorerKey ' '
     Assert-Preview

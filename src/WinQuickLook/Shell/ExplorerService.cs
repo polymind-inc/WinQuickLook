@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 
 using Windows.Win32;
 using Windows.Win32.Foundation;
+using Windows.Win32.System.Com;
 using Windows.Win32.System.SystemServices;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -51,15 +53,13 @@ internal static class ExplorerService
 
         try
         {
-            var windows = (IShellWindows)new ShellWindows();
-            using var owner = new ComReference(windows);
+            var windows = ShellWindows.CreateInstance<IShellWindows>();
 
             if (GetClassName(source) is "Progman" or "WorkerW")
             {
-                object empty = null!;
+                var empty = default(ComVariant);
                 var hr = windows.FindWindowSW(empty, empty, ShellWindowTypeConstants.SWC_DESKTOP, out _,
                     ShellWindowFindWindowOptions.SWFO_NEEDDISPATCH, out var desktop);
-                using var desktopOwner = new ComReference(desktop);
 
                 return hr.Value == 0 ? GetPath(desktop) : null;
             }
@@ -71,8 +71,7 @@ internal static class ExplorerService
 
             for (var i = 0; i < count; i++)
             {
-                var hr = windows.Item(i, out var item);
-                using var itemOwner = new ComReference(item);
+                var hr = windows.Item(ComVariant.Create(i), out var item);
 
                 if (hr.Value == 0 && item is IWebBrowserApp browser &&
                     browser.get_HWND(out var handle).Succeeded && new HWND(handle.Value) == source &&
@@ -90,22 +89,18 @@ internal static class ExplorerService
         return null;
     }
 
-    private static unsafe Selection? GetPath(object window)
+    private static unsafe Selection? GetPath(IDispatch window)
     {
         if (window is not IServiceProvider provider ||
-            provider.QueryService(PInvoke.SID_STopLevelBrowser, out IShellBrowser browser).Failed)
+            provider.QueryService<IShellBrowser>(PInvoke.SID_STopLevelBrowser, out var browser).Failed)
         {
             return null;
         }
-
-        using var browserOwner = new ComReference(browser);
 
         if (browser.QueryActiveShellView(out var view).Failed)
         {
             return null;
         }
-
-        using var viewOwner = new ComReference(view);
 
         // Multiple Explorer tabs can share a top-level HWND.
         if (view is not IFolderView2 folder || view.GetWindow(out var hwnd).Failed ||
@@ -113,8 +108,6 @@ internal static class ExplorerService
         {
             return null;
         }
-
-        using var selectionOwner = new ComReference(selection);
 
         if (selection is null)
         {
@@ -136,12 +129,9 @@ internal static class ExplorerService
             return null;
         }
 
-        using var fileOwner = new ComReference(file);
-
         if (file.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, out var name).Failed)
         {
-            SFGAO_FLAGS attributes;
-            return file.GetAttributes(SFGAO_FLAGS.SFGAO_FILESYSTEM, &attributes).Succeeded &&
+            return file.GetAttributes(SFGAO_FLAGS.SFGAO_FILESYSTEM, out var attributes).Succeeded &&
                 !attributes.HasFlag(SFGAO_FLAGS.SFGAO_FILESYSTEM) ? new Selection(null) : null;
         }
 
@@ -152,17 +142,6 @@ internal static class ExplorerService
         finally
         {
             Marshal.FreeCoTaskMem((nint)name.Value);
-        }
-    }
-
-    private readonly struct ComReference(object? value) : IDisposable
-    {
-        public void Dispose()
-        {
-            if (value is not null && Marshal.IsComObject(value))
-            {
-                Marshal.ReleaseComObject(value);
-            }
         }
     }
 }

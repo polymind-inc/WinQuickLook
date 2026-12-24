@@ -33,9 +33,11 @@ try {
     & ./tests/Localization.ps1
 
     if ($Explorer) {
-        Invoke-DotNet @('build', 'src/WinQuickLook', '-c', 'Debug', '-p:Platform=x64', '-o', 'artifacts/Explorer',
+        $command = if ($Configuration -eq 'Release') { 'publish' } else { 'build' }
+        $output = "artifacts/Explorer/$Configuration"
+        Invoke-DotNet @($command, 'src/WinQuickLook', '-c', $Configuration, '-p:Platform=x64', '-o', $output,
             '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
-        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path './artifacts/Explorer/WinQuickLook.exe').Path
+        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path "$output/WinQuickLook.exe").Path
     }
 }
 finally {
