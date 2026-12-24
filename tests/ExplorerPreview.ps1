@@ -1,6 +1,9 @@
 # Run on an interactive Windows desktop with WinQuickLook closed.
 # dotnet build src/WinQuickLook -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
-param([string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/WinQuickLook.exe")
+param(
+    [string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/WinQuickLook.exe",
+    [switch]$Gif
+)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -152,6 +155,7 @@ try {
     Assert-Preview 'SampleFolder'
     Send-ExplorerKey '{ESC}'
     Assert-Preview
+    if ($Gif) { & "$PSScriptRoot/ExplorerGif.ps1" }
     Write-Output 'Explorer preview smoke test passed.'
 }
 finally {
