@@ -14,7 +14,9 @@ jobs:
     if: github.repository == 'polymind-inc/WinQuickLook' && !contains(github.ref_name, '-') && !github.event.deleted
     runs-on: windows-latest
     environment: microsoft-store
-    concurrency: microsoft-store-production
+    concurrency:
+      group: microsoft-store-production
+      queue: max
     permissions:
       contents: read
       id-token: write

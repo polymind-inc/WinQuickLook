@@ -16,6 +16,11 @@ $environment = @{
 }
 $original = @{}
 
+function Start-Sleep($Seconds) {
+    if ($Seconds -ne 10) { throw 'Unexpected polling interval.' }
+    $state.sleeps++
+}
+
 # Exercise the actual publisher with an isolated package and no network access.
 function Invoke-WebRequest {
     [CmdletBinding()]
@@ -67,8 +72,12 @@ function Invoke-WebRequest {
             if ($case -eq 'missing') { $state.saved.applicationPackages = @() }
             $state.saved
         }
-        "Post $appUrl/submissions/11/commit" { $state.committed = $true }
+        "Post $appUrl/submissions/11/commit" { $state.commits++ }
         "Get $appUrl/submissions/11/status" {
+            $state.polls++
+            if ($case -eq 'timeout' -or ($case -eq 'retry' -and $state.polls -eq 1)) {
+                throw 'Status unavailable.'
+            }
             $status = switch ($case) {
                 rejected { 'CommitFailed' }
                 awaiting { 'PendingPublication' }
@@ -102,12 +111,14 @@ try {
         market = 'pricing differs'
         missing = 'Unexpected Store draft'
         rejected = 'CommitFailed'
+        retry = ''
+        timeout = 'Timed out waiting for Store submission 11'
         awaiting = ''
         success = ''
     }
     foreach ($case in $cases.Keys) {
         $env:GITHUB_REF = if ($case -eq 'preview') { 'refs/tags/v4.0.0-rc2' } else { $environment.GITHUB_REF }
-        $state = @{}
+        $state = @{ commits = 0; polls = 0; sleeps = 0 }
         $draft = @{
             id = '11'
             status = 'PendingCommit'
@@ -117,10 +128,21 @@ try {
             applicationPackages = @(@{ fileName = 'previous.msixupload'; version = '3.0.0.0'; fileStatus = 'Uploaded' })
         }
         $failure = ''
-        try { & "$eng/Publish-Store.ps1" -Version 4.0.0 6>$null } catch { $failure = $_.Exception.Message }
+        try { & "$eng/Publish-Store.ps1" -Version 4.0.0 3>$null 6>$null } catch { $failure = $_.Exception.Message }
         if ($failure -notmatch $cases[$case] -or (!$cases[$case] -and $failure)) { throw "$case failed: $failure" }
         if ($case -in 'busy', 'free', 'base', 'unknown', 'old' -and $state.created) { throw "$case created a draft." }
-        if ([bool]$state.committed -ne ($case -in 'rejected', 'awaiting', 'success')) { throw "$case unexpected commit." }
+        $expectedPolls = switch ($case) {
+            retry { 2 }
+            timeout { 60 }
+            rejected { 1 }
+            awaiting { 1 }
+            success { 1 }
+            default { 0 }
+        }
+        if ($state.commits -ne [int]($expectedPolls -gt 0)) { throw "$case unexpected commit count." }
+        if ($state.polls -ne $expectedPolls -or $state.sleeps -ne [Math]::Max(0, $expectedPolls - 1)) {
+            throw "$case unexpected polling. Got $($state.polls) reads and $($state.sleeps) waits."
+        }
         if ($state.upload -and (Test-Path -LiteralPath $state.upload)) { throw 'Temporary ZIP left behind.' }
     }
     $saved = $state.saved

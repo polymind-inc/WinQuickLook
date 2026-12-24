@@ -144,8 +144,14 @@ if ($saved.status -ne 'PendingCommit' -or $saved.targetPublishMode -ne 'Immediat
     throw 'Unexpected Store draft state. Check Partner Center before committing.'
 }
 $null = Invoke-Store Post "$path/commit"
-for ($attempt = 0; $attempt -lt 60; $attempt++) {
-    $result = Invoke-Store Get "$path/status"
+for ($attempt = 1; $attempt -le 60; $attempt++) {
+    if ($attempt -gt 1) { Start-Sleep -Seconds 10 }
+    try {
+        $result = Invoke-Store Get "$path/status"
+    } catch {
+        Write-Warning "Could not read Store submission $($draft.id) status (attempt $attempt of 60)."
+        continue
+    }
     if ($result.status -in 'PreProcessing', 'Certification', 'Release', 'PendingPublication', 'Publishing', 'Published') {
         Write-Host "Store accepted submission $($draft.id) ($($result.status)). Track certification in Partner Center."
         return
@@ -153,6 +159,5 @@ for ($attempt = 0; $attempt -lt 60; $attempt++) {
     if ($result.status -notin 'PendingCommit', 'CommitStarted') {
         throw "Store submission $($draft.id) returned '$($result.status)'. Check Partner Center."
     }
-    Start-Sleep -Seconds 10
 }
 throw "Timed out waiting for Store submission $($draft.id). Check Partner Center before retrying."
