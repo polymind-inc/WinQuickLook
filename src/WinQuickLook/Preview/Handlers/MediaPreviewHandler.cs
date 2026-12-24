@@ -130,6 +130,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 return ValueTask.CompletedTask;
             })
             {
+                StartPlayback = player.Play,
                 Glyph = audio ? "\uE8D6" : "\uE714",
                 Detail = FormatDetail(context.Extension, video),
                 PreferredSize = audio ? PreviewSize.Audio : video,

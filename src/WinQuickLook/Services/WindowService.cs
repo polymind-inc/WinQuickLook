@@ -309,18 +309,25 @@ internal sealed class WindowService
             {
                 ResizeVisiblePreview();
             }
-            else if (Previews.SelectedPath is { } path)
+
+            if (Previews.SelectedPath is not null)
             {
-                root.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-                {
-                    if (!IsVisible && Previews.SelectedPath == path)
-                    {
-                        Show();
-                        UpdateZOrder();
-                    }
-                });
+                var source = _source;
+                var display = Previews.CreateDisplayCallback(EnsureVisible, () => ExplorerService.GetSourceSelection(source)?.Path);
+                root.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => display());
             }
         };
+
+        bool EnsureVisible()
+        {
+            if (!IsVisible)
+            {
+                Show();
+                UpdateZOrder();
+            }
+
+            return IsVisible;
+        }
 
         window.Closing += (_, args) =>
         {
