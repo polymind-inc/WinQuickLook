@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -83,9 +84,13 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 player.MediaFailed -= Failed;
             }
 
+            var album = metadata?.Album;
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
             var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
-            var detail = context.Extension.TrimStart('.').ToUpperInvariant();
+            var playback = player.PlaybackSession;
+            PreviewSize? video = !audio && playback.NaturalVideoWidth > 0 && playback.NaturalVideoHeight > 0
+                ? new PreviewSize(playback.NaturalVideoWidth, playback.NaturalVideoHeight, PreviewSizeKind.Video)
+                : null;
 
             Element Render()
             {
@@ -101,11 +106,13 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                         .Background(Theme.Ref("ControlFillColorDefaultBrush")).CornerRadius(8)
                     : XamlHost(() => new Image { Source = cover });
                 return FlexColumn(
-                    PreviewHost.Center(
+                    PreviewHost.Center([
                         art.Width(256).Height(256).Flex(shrink: 1),
-                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0),
-                        TextBlock(subtitle).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0))
+                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
+                            .ToolTip(title).Flex(shrink: 0),
+                        .. AudioSubtitles(subtitle, album).Select(line => TextBlock(line).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
+                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(line).Flex(shrink: 0))
+                    ])
                         .Flex(grow: 1, basis: 0),
                     media.Height(100).Flex(shrink: 0));
             }
@@ -127,9 +134,10 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 return ValueTask.CompletedTask;
             })
             {
+                StartPlayback = player.Play,
                 Glyph = audio ? "\uE8D6" : "\uE714",
-                Detail = detail,
-                PreferredSize = audio ? PreviewSize.Audio : null,
+                Detail = FormatDetail(context.Extension, video),
+                PreferredSize = audio ? PreviewSize.Audio : video,
                 SuspendPlayback = SuspendPlayback
             };
         }
@@ -138,6 +146,12 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             Release();
             throw;
         }
+    }
+
+    internal static string FormatDetail(string extension, PreviewSize? video)
+    {
+        var format = extension.TrimStart('.').ToUpperInvariant();
+        return video is { Width: > 0, Height: > 0 } size ? $"{size.Width} × {size.Height}   ·   {format}" : format;
     }
 
     private static async Task<BitmapImage?> GetArtworkAsync(string path, CancellationToken token)
@@ -164,6 +178,9 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
 
         return null;
     }
+
+    internal static string[] AudioSubtitles(string subtitle, string? album) =>
+        string.IsNullOrWhiteSpace(album) ? [subtitle] : [subtitle, album];
 
     private static async Task<BitmapImage?> GetCoverAsync(StorageFile file, ThumbnailMode mode, CancellationToken token)
     {

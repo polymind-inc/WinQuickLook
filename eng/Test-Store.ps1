@@ -57,6 +57,11 @@ try {
     try {
         $index = Read-PackageXml $bundle 'AppxMetadata/AppxBundleManifest.xml'
         Assert-PackageIdentity $index.Bundle.Identity
+        $locales = Get-ChildItem -Directory -LiteralPath "$PSScriptRoot/../src/WinQuickLook/Strings" -Name
+        $resources = @($index.Bundle.Packages.Package | Where-Object Type -EQ 'resource')
+        foreach ($resource in $resources) {
+            if ($bundle.GetEntry($resource.FileName).Length -le 0) { throw "Missing $($resource.FileName)" }
+        }
         $apps = @($index.Bundle.Packages.Package | Where-Object Type -EQ 'application')
         if (($apps.Architecture | Sort-Object) -join ',' -ne 'arm64,x64') {
             throw 'Expected an x64 and an ARM64 application.'
@@ -67,6 +72,7 @@ try {
             try {
                 $xml = Read-PackageXml $package 'AppxManifest.xml'
                 Assert-PackageIdentity $xml.Package.Identity
+                & "$PSScriptRoot/Test-StoreLanguages.ps1" -Application $xml.Package -Resources $resources -Locales $locales
                 $application = $xml.Package.Applications.Application
                 $startup = $application.Extensions.Extension | Where-Object Category -EQ 'windows.startupTask'
                 if ($xml.Package.Identity.ProcessorArchitecture -ne $app.Architecture -or

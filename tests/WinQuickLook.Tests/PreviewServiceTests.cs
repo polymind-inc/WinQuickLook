@@ -13,6 +13,53 @@ public sealed class PreviewServiceTests
 {
     private static readonly string s_file = typeof(PreviewServiceTests).Assembly.Location;
 
+    [Fact]
+    public async Task StartsOnlyTheVisibleSessionOnceEvenWhenAPathIsReopened()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plays = 0;
+        var releases = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.SetResult();
+                await finish.Task;
+            }
+
+            return new PreviewSession(context, () => throw new NotSupportedException(), () =>
+            {
+                releases++;
+                return ValueTask.CompletedTask;
+            })
+            {
+                StartPlayback = () => plays++
+            };
+        }));
+
+        await service.ShowAsync(s_file);
+        var first = service.CreateDisplayCallback(() => true, () => s_file);
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        first();
+        await service.ShowAsync(s_file);
+        finish.SetResult();
+        await pending;
+        first();
+        Assert.Equal(0, plays);
+        Assert.Equal(2, releases);
+
+        var current = service.CreateDisplayCallback(() => true, () => s_file);
+        current();
+        current();
+        Assert.Equal(1, plays);
+        await service.CloseAsync();
+        current();
+        Assert.Equal(1, plays);
+        Assert.Equal(3, releases);
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
@@ -33,6 +80,7 @@ public sealed class PreviewServiceTests
 
             return new PreviewSession(context, () => throw new NotSupportedException())
             {
+                StartPlayback = () => playing = true,
                 SuspendPlayback = () =>
                 {
                     if (!playing)
@@ -51,6 +99,9 @@ public sealed class PreviewServiceTests
         }));
 
         await service.ShowAsync(s_file);
+        var manuallyPaused = !playing;
+        service.CreateDisplayCallback(() => true, () => s_file)();
+        playing = !manuallyPaused;
         var shouldResume = playing && returnToMedia;
         var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -69,8 +120,134 @@ public sealed class PreviewServiceTests
         }
 
         await pending;
+        service.CreateDisplayCallback(() => true, () => service.SelectedPath)();
         Assert.Equal(shouldResume, playing);
         Assert.Equal(shouldResume ? 1 : 0, resumeCount);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task ClearingSelectionWhileLoadingDiscardsTheRetainedSessionsQueuedStart()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plays = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.SetResult();
+                await finish.Task;
+            }
+            return new PreviewSession(context, () => throw new NotSupportedException()) { StartPlayback = () => plays++ };
+        }));
+
+        await service.ShowAsync(s_file);
+        var first = service.CreateDisplayCallback(() => true, () => s_file);
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await service.FollowSelectionAsync(null);
+        first();
+        service.CreateDisplayCallback(() => true, () => s_file)();
+        finish.SetResult();
+        await pending;
+        Assert.Equal(0, plays);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task ReopeningTheSamePathInvalidatesQueuedSlowAndReadyReveals()
+    {
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            await finish.Task;
+            return Session(context);
+        }));
+        service.PropertyChanged += (_, _) => loading.TrySetResult();
+        var reveals = 0;
+        Action QueueReveal() => service.CreateDisplayCallback(() => { reveals++; return true; }, () => s_file);
+        var pending = service.ShowAsync(s_file);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Null(service.Session);
+        var slow = QueueReveal();
+        finish.SetResult();
+        await pending;
+        slow();
+        Assert.Equal(0, reveals);
+        var ready = QueueReveal();
+        await service.CloseAsync();
+        finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reopened = service.ShowAsync(s_file);
+        slow();
+        ready();
+        Assert.Equal(0, reveals);
+        finish.SetResult();
+        await reopened;
+        QueueReveal()();
+        Assert.Equal(1, reveals);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task SlowMediaChecksTheSourceEvenAfterThePreviewTakesFocus()
+    {
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plays = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            await finish.Task;
+            return new PreviewSession(context, () => throw new NotSupportedException()) { StartPlayback = () => plays++ };
+        }));
+
+        var previewFocused = false;
+        var queries = 0;
+        Action? display = null;
+        service.PropertyChanged += (_, _) =>
+        {
+            display = service.CreateDisplayCallback(() => true, () =>
+            {
+                Assert.True(previewFocused);
+                queries++;
+                return s_file;
+            });
+            loading.TrySetResult();
+        };
+
+        var pending = service.ShowAsync(s_file);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        display!();
+        Assert.Equal(0, queries);
+        previewFocused = true;
+        finish.SetResult();
+        await pending;
+        display();
+        display();
+        Assert.Equal(1, queries);
+        Assert.Equal(1, plays);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task ChecksLiveSelectionBeforeDebouncedRefreshAndRetriesWhenItSettles()
+    {
+        var plays = 0;
+        var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult(
+            new PreviewSession(context, () => throw new NotSupportedException()) { StartPlayback = () => plays++ })));
+        string? live = AppContext.BaseDirectory;
+        Action? queued = null;
+        service.PropertyChanged += (_, _) => queued = service.CreateDisplayCallback(() => true, () => live);
+        await service.ShowAsync(s_file);
+        queued!();
+        Assert.Equal(0, plays);
+        var skipped = queued;
+        live = s_file;
+        await service.FollowSelectionAsync(live);
+        Assert.NotSame(skipped, queued);
+        queued();
+        Assert.Equal(1, plays);
         await service.CloseAsync();
     }
 

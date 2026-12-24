@@ -17,6 +17,7 @@
   <data name="Created" xml:space="preserve"><value>作成日  {0:d}</value></data>
   <data name="Hide" xml:space="preserve"><value>プレビューを隠す</value></data>
   <data name="Show" xml:space="preserve"><value>プレビューを表示</value></data>
+  <data name="Startup" xml:space="preserve"><value>サインイン時に自動で起動する</value></data>
   <data name="Exit" xml:space="preserve"><value>終了</value></data>
   <data name="Bytes" xml:space="preserve"><value>{0} バイト</value></data>
   <data name="Byte" xml:space="preserve"><value>1 バイト</value></data>
