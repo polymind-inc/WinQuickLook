@@ -17,6 +17,7 @@
   <data name="Created" xml:space="preserve"><value>Created {0:d}</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide preview</value></data>
   <data name="Show" xml:space="preserve"><value>Show preview</value></data>
+  <data name="Startup" xml:space="preserve"><value>Start at sign-in</value></data>
   <data name="Exit" xml:space="preserve"><value>Exit</value></data>
   <data name="Bytes" xml:space="preserve"><value>{0} bytes</value></data>
   <data name="Byte" xml:space="preserve"><value>1 byte</value></data>

@@ -30,6 +30,7 @@ try {
     Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
 
     & ./tests/PreviewVersion.ps1
+    & ./tests/Localization.ps1
 
     if ($Explorer) {
         Invoke-DotNet @('build', 'src/WinQuickLook', '-c', 'Debug', '-p:Platform=x64', '-o', 'artifacts/Explorer',

@@ -35,6 +35,10 @@ $properties = @(
     "-p:AppxPackageDir=$output\"
 )
 
+# The x64 rebuild can reuse the secondary platform's old PRI and silently omit new languages.
+dotnet clean "$project/WinQuickLook.csproj" -c Release -p:Platform=arm64
+if ($LASTEXITCODE) { throw 'ARM64 clean failed.' }
+
 dotnet build "$project/WinQuickLook.csproj" -c Release --no-incremental @properties
 if ($LASTEXITCODE) { throw 'Store build failed.' }
 
