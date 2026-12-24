@@ -12,6 +12,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     private CancellationTokenSource? _pending;
     private Action? _startPlayback;
     private Action? _resumePlayback;
+    private long _displayVersion;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -23,28 +24,47 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public bool IsLoading => _pending is not null;
 
-    public void OnDisplayed(PreviewSession session)
+    // A queued reveal (including a slow-load indicator) belongs to one notification,
+    // even when the same path is closed and reopened before the dispatcher runs.
+    public Action CreateDisplayCallback(Func<bool> ensureVisible, Func<string?> getSelection)
     {
-        if (IsLoading || Session != session || _startPlayback is not { } start)
+        var version = _displayVersion;
+        return () =>
         {
-            return;
-        }
+            if (version != _displayVersion || SelectedPath is null || !ensureVisible() ||
+                version != _displayVersion || IsLoading || _startPlayback is not { } start)
+            {
+                return;
+            }
 
-        _startPlayback = null;
-        try
-        {
-            start();
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine(ex);
-        }
+            // Explorer may have moved on before the selection debounce timer fires.
+            if (getSelection() != SelectedPath || version != _displayVersion)
+            {
+                return;
+            }
+
+            _startPlayback = null;
+            try
+            {
+                start();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+        };
     }
 
     public Task FollowSelectionAsync(string? path)
     {
         if (path == SelectedPath)
         {
+            // A quick A → B → A can settle on A after the first callback skipped playback.
+            if (!IsLoading && _startPlayback is not null)
+            {
+                NotifyChanged();
+            }
+
             return Task.CompletedTask;
         }
 
@@ -57,6 +77,11 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             Failed = false;
             var resume = _resumePlayback;
             _resumePlayback = null;
+            if (path is null)
+            {
+                _startPlayback = null;
+            }
+
             Cancel(pending);
             if (path is not null)
             {
@@ -82,6 +107,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         using var request = new CancellationTokenSource();
         var token = request.Token;
         var pending = _pending;
+        _displayVersion++;
         _pending = request;
         SelectedPath = path;
         Failed = false;
@@ -211,5 +237,9 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
     }
 
-    private void NotifyChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    private void NotifyChanged()
+    {
+        _displayVersion++;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+    }
 }
