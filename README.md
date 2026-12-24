@@ -39,6 +39,9 @@ Perfect for quickly browsing through documents, images, videos, and more without
 
 ## 📦 Installation
 
+WinQuickLook 4 requires **Windows 11 24H2 (build 26100) or later** on x64
+or ARM64. Earlier Store releases have different system requirements.
+
 ### Option 1: Microsoft Store (Recommended)
 
 Get the app directly from the Microsoft Store for automatic updates:
@@ -79,19 +82,27 @@ That's it! WinQuickLook will run in the background, ready whenever you need it.
 - **Media Preview** - Check video or audio content before opening in a full media player
 - **File Management** - Verify file contents while cleaning up folders
 
-## WinUI 3 development build
+## What's new in WinQuickLook 4
 
-The new [WinQuickLook project](src/WinQuickLook) uses .NET 10, WinUI 3 and Microsoft.UI.Reactor.
-It targets Windows 11 24H2 (build 26100) or later on x64 and ARM64. The Store listing
-may still offer an earlier version with different system requirements.
+WinQuickLook 4 uses WinUI 3. The window fits the selected image, video, SVG
+or first PDF page. Audio and video start when the preview appears. Use the
+Windows playback controls to pause or seek. In the tray menu, choose
+**Start at sign-in** to launch the packaged app automatically.
 
 Press **Space** in Explorer, then use the arrow keys to preview other files in the
-same window. Press **Space** again or **Esc** to close it. The palette menu switches
+same window. Press **Space** again or **Esc** to close it. The **More options** menu switches
 between system, light and dark themes for this session.
 
 With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom images
 and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs.
 **F11** switches full screen on or off. **Esc** leaves full screen first.
+
+The [release notes](docs/v4.0.0.md) cover text limits, web previews and
+changes from v3.11.11.
+
+## Development
+
+The [WinQuickLook project](src/WinQuickLook) uses .NET 10, WinUI 3 and Microsoft.UI.Reactor.
 
 ### Build and test
 
