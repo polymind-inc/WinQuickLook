@@ -12,6 +12,16 @@ namespace WinQuickLook.Tests;
 
 public sealed class AdvancedPreviewTests
 {
+    [Fact]
+    public void ShowsDisplayedResolutionOnlyForTheCurrentVideo()
+    {
+        var portrait = new PreviewSize(1080, 1920, PreviewSizeKind.Video);
+        Assert.Equal("1080 × 1920   ·   MP4", MediaPreviewHandler.FormatDetail(".Mp4", portrait));
+        Assert.Equal("MOV", MediaPreviewHandler.FormatDetail(".mov", portrait with { Width = 0 }));
+        Assert.Equal("MKV", MediaPreviewHandler.FormatDetail(".mkv", null));
+        Assert.Equal("FLAC", MediaPreviewHandler.FormatDetail(".flac", null));
+    }
+
     [Theory]
     [InlineData("Route.PDF", typeof(PdfPreviewHandler))]
     [InlineData("Audio.wav", typeof(MediaPreviewHandler))]
