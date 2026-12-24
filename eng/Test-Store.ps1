@@ -68,11 +68,23 @@ try {
                 $xml = Read-PackageXml $package 'AppxManifest.xml'
                 Assert-PackageIdentity $xml.Package.Identity
                 $application = $xml.Package.Applications.Application
+                $startup = $application.Extensions.Extension | Where-Object Category -EQ 'windows.startupTask'
                 if ($xml.Package.Identity.ProcessorArchitecture -ne $app.Architecture -or
                     $application.Id -cne 'App' -or $application.Executable -cne 'WinQuickLook.exe' -or
-                    $application.Extensions.Extension.StartupTask.TaskId -cne 'WinQuickLookTask') {
+                    @($startup).Count -ne 1 -or $startup.Executable -cne $application.Executable -or
+                    $startup.EntryPoint -cne 'Windows.FullTrustApplication' -or
+                    $startup.StartupTask.TaskId -cne 'WinQuickLookTask' -or $startup.StartupTask.Enabled -ne 'false') {
                     throw "Invalid application registration in $($app.FileName)"
                 }
+
+                $dependencies = $xml.Package.Dependencies
+                $runtime = $dependencies.PackageDependency | Where-Object Name -Like 'Microsoft.WindowsAppRuntime.*'
+                if ($dependencies.TargetDeviceFamily.Name -ne 'Windows.Desktop' -or
+                    $dependencies.TargetDeviceFamily.MinVersion -ne '10.0.26100.0' -or
+                    @($runtime).Count -ne 1 -or !$runtime.Publisher -or !([version]$runtime.MinVersion)) {
+                    throw "Unexpected Windows or Windows App Runtime dependency in $($app.FileName)"
+                }
+                Write-Host "$($app.Architecture) requires $($runtime.Name) >= $($runtime.MinVersion)"
 
                 foreach ($name in 'WinQuickLook.exe', 'WinQuickLook.dll', 'Icon.ico', 'resources.pri',
                                   'Reactor.dll', 'Reactor.pri', 'coreclr.dll', 'System.Private.CoreLib.dll', 'hostfxr.dll', 'WebView2Loader.dll') {
