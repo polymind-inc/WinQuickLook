@@ -57,6 +57,13 @@ try {
     try {
         $index = Read-PackageXml $bundle 'AppxMetadata/AppxBundleManifest.xml'
         Assert-PackageIdentity $index.Bundle.Identity
+        # Language resources may be split out of both application packages.
+        $languages = $index.Bundle.Packages.Package.Resources.Resource.Language
+        foreach ($locale in Get-ChildItem -Directory -LiteralPath "$PSScriptRoot/../src/WinQuickLook/Strings") {
+            if ($locale.Name -notin $languages) {
+                throw "Missing language in the Store bundle: $($locale.Name)"
+            }
+        }
         $apps = @($index.Bundle.Packages.Package | Where-Object Type -EQ 'application')
         if (($apps.Architecture | Sort-Object) -join ',' -ne 'arm64,x64') {
             throw 'Expected an x64 and an ARM64 application.'
