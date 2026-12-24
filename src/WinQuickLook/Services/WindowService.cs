@@ -44,6 +44,7 @@ internal sealed class WindowService
         new PdfPreviewHandler(),
         new MediaPreviewHandler(),
         new TextPreviewHandler(),
+        new ImagePreviewHandler(probe: true),
         new ShellPreviewHandler(),
         new TextPreviewHandler(fallback: true),
         new FilePreviewHandler(),
