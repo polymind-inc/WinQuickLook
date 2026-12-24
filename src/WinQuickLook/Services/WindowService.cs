@@ -45,6 +45,7 @@ internal sealed class WindowService
         new MediaPreviewHandler(),
         new TextPreviewHandler(),
         new ShellPreviewHandler(),
+        new TextPreviewHandler(fallback: true),
         new FilePreviewHandler(),
         new FileSystemHandler());
 

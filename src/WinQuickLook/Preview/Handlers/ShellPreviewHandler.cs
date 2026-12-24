@@ -28,8 +28,7 @@ namespace WinQuickLook.Preview.Handlers;
 
 internal sealed class ShellPreviewHandler : IPreviewHandler
 {
-    public bool CanHandle(PreviewContext context) => !context.IsDirectory && context.Extension.Length > 0 &&
-        context.Extension.ToLowerInvariant() is not (".exe" or ".dll" or ".lnk" or ".url" or ".html" or ".htm" or ".xhtml") &&
+    public bool CanHandle(PreviewContext context) => context.CanProbe && context.Extension.Length > 0 &&
         AssociationService.GetPreviewHandler(context.Extension) is not null;
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
