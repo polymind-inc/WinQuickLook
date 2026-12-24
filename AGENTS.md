@@ -1,7 +1,7 @@
 # WinQuickLook development
 
 Work from the repository root in PowerShell 7 on Windows 11 24H2 or newer.
-CI installs the .NET 10 SDK. Use the Windows 11 SDK (26100) and an explicit
+CI installs the .NET 11 SDK. Use the Windows 11 SDK (26100) and an explicit
 x64 platform for local checks. The app also ships for ARM64.
 
 ## Verification

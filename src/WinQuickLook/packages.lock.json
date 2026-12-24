@@ -1,7 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    "net10.0-windows10.0.26100": {
+    "net11.0-windows10.0.26100": {
       "ColorCode.HTML": {
         "type": "Direct",
         "requested": "[2.0.15, )",
@@ -17,6 +17,18 @@
         "resolved": "1.8.0",
         "contentHash": "FSbvOVANd1gIM1kPUaMnAQra4kxmvy/OVj3tS7ZpijDH5rk8Hs253y7aMpmQwGy8myOXM/a6VMcACu45hzP/OQ=="
       },
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "rIyzZA4XJPjKHNyqiSlPKlXWwPPqIpM0qOON5XhclXLeLZgqGU526xpc+ec3SqaREO/iarU1nig7hO21YdTteA=="
+      },
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "ip8/LkbVXCEuHXMQnySmDfEk0ggxwmpE91sv5gyiDr0V9YHocO2Sy0GqrT6RYunyuIMpIjse5To5t3mom8NtSg=="
+      },
       "Microsoft.UI.Reactor": {
         "type": "Direct",
         "requested": "[0.1.0-preview.18, )",
@@ -24,7 +36,6 @@
         "contentHash": "3qNK52UMVbPdklq+ggTCrpg5cm1xzZc6yN9y2Ak7CoI8w9Sm7y1/h/l4Jd+iSMe5FUtv5pXiz3dTzWxjO+vrSg==",
         "dependencies": {
           "MessageFormat": "8.0.0",
-          "Microsoft.Extensions.Logging.Abstractions": "10.0.14",
           "Microsoft.Windows.SDK.BuildTools.MSIX": "1.7.260930100",
           "Microsoft.WindowsAppSDK.Runtime": "2.2.0",
           "Microsoft.WindowsAppSDK.WinUI": "2.2.1",
@@ -51,19 +62,6 @@
         "type": "Transitive",
         "resolved": "8.0.0",
         "contentHash": "+nmYgGQVhGXmvQd+AMYILZGTxOP4J9tOR3KbjoxMDDICRrSzHYB9v1aRRVnXkD1ZeBapscFWIf5B/ck3p9R1mg=="
-      },
-      "Microsoft.Extensions.DependencyInjection.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "QtpQzuSZVyTPCuHW058yCs9Nj0394uUkNyFHS813nOmK9UgUdBdaprJ5PPsBgsQIpxADTsTkbaMMonykem6qdw=="
-      },
-      "Microsoft.Extensions.Logging.Abstractions": {
-        "type": "Transitive",
-        "resolved": "10.0.14",
-        "contentHash": "SwcbEBtkECq3D2oywvHkm46fyrX9Dd2JPWphDnHUc2+cUWR1Mdo41atAjh/9iZjgQxuvbKfZKXqostT/LZfefA==",
-        "dependencies": {
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.14"
-        }
       },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
@@ -157,7 +155,16 @@
         }
       }
     },
-    "net10.0-windows10.0.26100/win-arm64": {
+    "net11.0-windows10.0.26100/win-arm64": {
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "rIyzZA4XJPjKHNyqiSlPKlXWwPPqIpM0qOON5XhclXLeLZgqGU526xpc+ec3SqaREO/iarU1nig7hO21YdTteA==",
+        "dependencies": {
+          "runtime.win-arm64.Microsoft.DotNet.ILCompiler": "11.0.1"
+        }
+      },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
         "resolved": "1.0.3719.77",
@@ -176,9 +183,23 @@
           "Microsoft.WindowsAppSDK.Base": "2.0.4",
           "Microsoft.WindowsAppSDK.InteractiveExperiences": "2.0.15"
         }
+      },
+      "runtime.win-arm64.Microsoft.DotNet.ILCompiler": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "yOoDVYtvZzSLbjOU58+LAxXPgWvE3J9z7UtoKHd0K+SyvAH4X2n9RaLWJH+oQ6yHuGeBR3CqOmTajXuIHa4GTw=="
       }
     },
-    "net10.0-windows10.0.26100/win-x64": {
+    "net11.0-windows10.0.26100/win-x64": {
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "rIyzZA4XJPjKHNyqiSlPKlXWwPPqIpM0qOON5XhclXLeLZgqGU526xpc+ec3SqaREO/iarU1nig7hO21YdTteA==",
+        "dependencies": {
+          "runtime.win-x64.Microsoft.DotNet.ILCompiler": "11.0.1"
+        }
+      },
       "Microsoft.Web.WebView2": {
         "type": "Transitive",
         "resolved": "1.0.3719.77",
@@ -197,6 +218,11 @@
           "Microsoft.WindowsAppSDK.Base": "2.0.4",
           "Microsoft.WindowsAppSDK.InteractiveExperiences": "2.0.15"
         }
+      },
+      "runtime.win-x64.Microsoft.DotNet.ILCompiler": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "Rwnx0TfONRo+cz2zf9nmOXmcvFZou3afjG0gDxD30SDF6SRHIm33Xiw/lT5TA/3PEBarFW+wQA3rYqN/yyzy9A=="
       }
     }
   }

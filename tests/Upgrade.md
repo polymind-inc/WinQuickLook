@@ -1,7 +1,16 @@
 # Packaged installation and upgrade checks
 
-Use a signed candidate on Windows 11 24H2 or later. Record the exact OS build,
-package versions and Windows App Runtime version for each run in issue #368.
+Use a signed Store candidate on Windows 11 24H2 or later. The unsigned
+`WinQuickLook.Preview` packages use a separate identity and cannot upgrade
+the Store app. Exit any running Preview or unpackaged instance first.
+
+The x64 and ARM64 Store packages use .NET 11 Native AOT. No separate .NET
+installation is required. The Windows App Runtime is still a Store dependency.
+`./eng/Build-Store.ps1 -Version 4.0.0` checks both native executables,
+the startup task and the runtime requirements when building the bundle.
+
+Record the exact OS build, package versions and Windows App Runtime version
+for each run in issue #368.
 Use separate test accounts or snapshots so a clean install has no prior app state.
 
 | CPU | Starting state | After sign-in | Result |

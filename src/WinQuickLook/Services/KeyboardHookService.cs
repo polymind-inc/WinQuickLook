@@ -1,6 +1,7 @@
 ﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,10 @@ namespace WinQuickLook.Services;
 
 internal sealed class KeyboardHookService : IDisposable
 {
+    // WH_KEYBOARD_LL runs on the installing thread while it pumps messages.
+    [ThreadStatic]
+    private static KeyboardHookService? t_current;
+
     private readonly TaskCompletionSource<uint> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Thread _thread;
     private readonly DispatcherQueue _dispatcher;
@@ -33,16 +38,16 @@ internal sealed class KeyboardHookService : IDisposable
         _started.Task.GetAwaiter().GetResult();
     }
 
-    private void Run()
+    private unsafe void Run()
     {
-        HOOKPROC callback = OnKeyboard;
+        t_current = this;
 
         try
         {
             PInvoke.PeekMessage(out _, default, 0, 0, PEEK_MESSAGE_REMOVE_TYPE.PM_NOREMOVE);
 
             using var module = PInvoke.GetModuleHandle((string)null!);
-            using var hook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_KEYBOARD_LL, callback, module, 0);
+            using var hook = PInvoke.SetWindowsHookEx(WINDOWS_HOOK_ID.WH_KEYBOARD_LL, &OnKeyboard, module, 0);
 
             if (hook.IsInvalid)
             {
@@ -63,32 +68,33 @@ internal sealed class KeyboardHookService : IDisposable
         }
         finally
         {
-            GC.KeepAlive(callback);
+            t_current = null;
         }
     }
 
-    private LRESULT OnKeyboard(int code, WPARAM message, LPARAM data)
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static LRESULT OnKeyboard(int code, WPARAM message, LPARAM data)
     {
         try
         {
-            if (code == PInvoke.HC_ACTION)
+            if (code == PInvoke.HC_ACTION && t_current is { } current)
             {
                 var key = (VIRTUAL_KEY)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data.Value).vkCode;
 
                 if (key == VIRTUAL_KEY.VK_SPACE && (message == PInvoke.WM_KEYUP || message == PInvoke.WM_SYSKEYUP))
                 {
-                    _spaceDown = false;
+                    current._spaceDown = false;
                 }
                 else if (message == PInvoke.WM_KEYDOWN &&
-                         (key == VIRTUAL_KEY.VK_ESCAPE || (key == VIRTUAL_KEY.VK_SPACE && !_spaceDown)))
+                         (key == VIRTUAL_KEY.VK_ESCAPE || (key == VIRTUAL_KEY.VK_SPACE && !current._spaceDown)))
                 {
-                    _spaceDown |= key == VIRTUAL_KEY.VK_SPACE;
+                    current._spaceDown |= key == VIRTUAL_KEY.VK_SPACE;
 
                     var foreground = PInvoke.GetForegroundWindow();
 
                     if (!HasModifier() && (key == VIRTUAL_KEY.VK_ESCAPE || ExplorerService.IsExplorer(foreground)))
                     {
-                        _dispatcher.TryEnqueue(() => _preview.HandleKey(key, foreground));
+                        current._dispatcher.TryEnqueue(() => current._preview.HandleKey(key, foreground));
                     }
                 }
             }
