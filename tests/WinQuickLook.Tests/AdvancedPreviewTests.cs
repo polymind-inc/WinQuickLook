@@ -166,30 +166,45 @@ public sealed class AdvancedPreviewTests
     public async Task LateShellInitializationCannotRetryAfterFallback(bool timeout)
     {
         using var selection = new CancellationTokenSource();
-        var initialization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var retried = false;
-        async Task OpenAsync(CancellationToken token)
+        using var release = new ManualResetEventSlim();
+        await using var dispatcher = new ShellDispatcher();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activations = 1;
+        HRESULT Initialize(int handler)
         {
-            // An in-flight native initializer ignores cancellation until it returns E_ABORT.
-            await initialization.Task;
-            token.ThrowIfCancellationRequested();
-            retried = true;
+            // Simulate a synchronous native call that only returns after the caller has fallen back.
+            started.TrySetResult();
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException("Test did not release the Shell initializer.");
+            }
+
+            return HRESULT.E_ABORT;
         }
 
         Task? work = null;
-        var wait = ShellPreviewHandler.OpenWithTimeoutAsync(token => work = OpenAsync(token),
-            timeout ? TimeSpan.FromMilliseconds(50) : Timeout.InfiniteTimeSpan, selection.Token);
-        if (!timeout)
+        var wait = ShellPreviewHandler.OpenWithTimeoutAsync(token => work = dispatcher.InvokeAsync(() =>
+            ShellPreviewHandler.InitializeFile(1, Initialize, () => { }, () => ++activations, token)),
+            timeout ? TimeSpan.FromMilliseconds(100) : Timeout.InfiniteTimeSpan, selection.Token);
+        try
         {
-            selection.Cancel();
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            if (!timeout)
+            {
+                selection.Cancel();
+            }
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.False(work!.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
         }
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
-        Assert.False(work!.IsCompleted);
-        initialization.SetResult();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
-        Assert.False(retried);
+        Assert.Equal(1, activations);
     }
 
     [Fact]
