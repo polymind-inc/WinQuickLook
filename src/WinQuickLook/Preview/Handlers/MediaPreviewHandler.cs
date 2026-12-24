@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -83,6 +84,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 player.MediaFailed -= Failed;
             }
 
+            var album = metadata?.Album;
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
             var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
             var playback = player.PlaybackSession;
@@ -104,11 +106,13 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                         .Background(Theme.Ref("ControlFillColorDefaultBrush")).CornerRadius(8)
                     : XamlHost(() => new Image { Source = cover });
                 return FlexColumn(
-                    PreviewHost.Center(
+                    PreviewHost.Center([
                         art.Width(256).Height(256).Flex(shrink: 1),
-                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0),
-                        TextBlock(subtitle).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0))
+                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
+                            .ToolTip(title).Flex(shrink: 0),
+                        .. AudioSubtitles(subtitle, album).Select(line => TextBlock(line).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
+                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(line).Flex(shrink: 0))
+                    ])
                         .Flex(grow: 1, basis: 0),
                     media.Height(100).Flex(shrink: 0));
             }
@@ -174,6 +178,9 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
 
         return null;
     }
+
+    internal static string[] AudioSubtitles(string subtitle, string? album) =>
+        string.IsNullOrWhiteSpace(album) ? [subtitle] : [subtitle, album];
 
     private static async Task<BitmapImage?> GetCoverAsync(StorageFile file, ThumbnailMode mode, CancellationToken token)
     {
