@@ -40,7 +40,8 @@ Perfect for quickly browsing through documents, images, videos, and more without
 ## 📦 Installation
 
 WinQuickLook 4 requires **Windows 11 24H2 (build 26100) or later** on x64
-or ARM64. Earlier Store releases have different system requirements.
+or ARM64. No separate .NET installation is needed. Earlier Store releases
+have different system requirements.
 
 ### Option 1: Microsoft Store (Recommended)
 
@@ -102,13 +103,20 @@ changes from v3.11.11.
 
 ## Development
 
-The [WinQuickLook project](src/WinQuickLook) uses .NET 10, WinUI 3 and Microsoft.UI.Reactor.
+The [WinQuickLook project](src/WinQuickLook) uses .NET 11, WinUI 3 and
+Microsoft.UI.Reactor. Native AOT compiles the app ahead of time into
+separate x64 and ARM64 executables for distribution.
 
 ### Build and test
 
-Use Windows with the .NET 10 SDK, the Windows 11 SDK (26100) and PowerShell 7.
+Use Windows with the .NET 11 SDK specified in [global.json](global.json),
+the Windows 11 SDK (26100) and PowerShell 7. When updating the SDK, regenerate
+the NuGet lock files with `dotnet restore WinQuickLook.slnx -p:Platform=x64 --force-evaluate`
+so the Native AOT compiler and linker versions match.
 Run the same x64 Release checks as CI from the repository root. This restores
 locked dependencies, builds the solution, runs tests and verifies formatting.
+It also checks that switching to an unpackaged build without cleaning includes
+the WinUI resources in the app's resource index.
 Use `-Configuration Debug` for a Debug build. See [AGENTS.md](AGENTS.md) for
 regression checks by area.
 
@@ -117,9 +125,11 @@ regression checks by area.
 ```
 
 To include the Explorer smoke test, exit WinQuickLook from the tray first.
-The script builds an unpackaged Debug app under `artifacts/Explorer` and sends
-keystrokes to a temporary Explorer window. Leave the x64 desktop unlocked and
-the keyboard and mouse idle until the test finishes.
+The script publishes the unpackaged x64 Native AOT app under `artifacts/Explorer/Release`
+and sends keystrokes to a temporary Explorer window. Install the Visual Studio
+Desktop development with C++ workload for native publishing. Use
+`-Configuration Debug -Explorer` to test a managed Debug build. Leave the x64
+desktop unlocked and the keyboard and mouse idle until the test finishes.
 
 ```powershell
 ./eng/Check.ps1 -Explorer
@@ -129,8 +139,11 @@ the keyboard and mouse idle until the test finishes.
 
 Run `./eng/Build-Store.ps1 -Version 4.0.0` with the intended three-part release
 version. The script generates a separate manifest and writes the verified
-`.msixupload` under `artifacts/Store/<version>/`. It bundles the .NET runtime
-for x64 and ARM64. Windows App Runtime is a package dependency.
+`.msixupload` under `artifacts/Store/<version>/`. Store and preview packages
+use Native AOT and require the MSVC build tools for both x64 and ARM64.
+The Store build declares the Windows App Runtime as a package dependency.
+Unsigned preview packages bundle it and use the separate `WinQuickLook.Preview`
+identity, so they cannot test upgrades from the Store version.
 
 The build workflow tests the solution and validates the Store bundle. A stable
 tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.

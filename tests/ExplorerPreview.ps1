@@ -1,8 +1,10 @@
 # Run on an interactive Windows desktop with WinQuickLook closed.
 # dotnet build src/WinQuickLook -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
 param(
-    [string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/WinQuickLook.exe",
-    [switch]$Gif
+    [string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/SelfContained/x64/Debug/net11.0-windows10.0.26100.0/win-x64/WinQuickLook.exe",
+    [switch]$Gif,
+    [switch]$ShellPreview,
+    [string]$OfficeSamples
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,7 +29,15 @@ function Send-ExplorerKey([string]$Key, [int]$Delay = 400) {
     Start-Sleep -Milliseconds $Delay
 }
 
-function Assert-Preview([string]$Name, [switch]$Image) {
+function Set-TestDetailsView {
+    if ($window.LocationURL -ne $url) { throw 'Test folder changed' }
+    $window.Document.CurrentViewMode = 4 # FVM_DETAILS
+    $window.Document.GroupBy = 'System.Null'
+    $window.Document.SortColumns = 'prop:System.ItemNameDisplay;'
+    Start-Sleep -Milliseconds 400
+}
+
+function Assert-Preview([string]$Name, [switch]$Image, [string]$Content) {
     for ($i = 0; $i -lt 25; $i++) {
         $app.Refresh()
         if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
@@ -48,9 +58,9 @@ function Assert-Preview([string]$Name, [switch]$Image) {
                 $namedImage = [System.Windows.Automation.AndCondition]::new($condition, $images)
                 if ($root.FindFirst($scope, $namedImage)) { return }
             } elseif ($Name.EndsWith('.txt') -and $matchesByName.Count -gt 0) {
-                $content = [System.IO.Path]::GetFileNameWithoutExtension($Name)
+                if (!$Content) { $Content = [System.IO.Path]::GetFileNameWithoutExtension($Name) }
                 $body = [System.Windows.Automation.PropertyCondition]::new(
-                    [System.Windows.Automation.AutomationElement]::NameProperty, $content)
+                    [System.Windows.Automation.AutomationElement]::NameProperty, $Content)
                 if ($root.FindFirst($scope, $body)) { return }
             } elseif ($matchesByName.Count -ge 2) {
                 $labels = $matchesByName | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text }
@@ -74,7 +84,9 @@ $app = $null
 
 try {
     Set-Content $first 'First' -NoNewline
-    Set-Content $second 'Second' -NoNewline
+    # Exercise CMultiLanguage activation and legacy decoding in the published app.
+    $legacy = '日本語のファイル'
+    [IO.File]::WriteAllText($second, $legacy, [Text.CodePagesEncodingProvider]::Instance.GetEncoding(932))
     New-Item -ItemType Directory -Path $subfolder | Out-Null
     $app = Start-Process -FilePath $Executable -WindowStyle Hidden -PassThru
     $shell.Explore($folder.FullName)
@@ -90,6 +102,7 @@ try {
     [void][PreviewTestWindow]::SetForegroundWindow($handle)
     Start-Sleep -Milliseconds 800
     Assert-Preview
+    Set-TestDetailsView
 
     # Select, deselect others, scroll into view and focus the item.
     $window.Document.SelectItem($window.Document.Folder.ParseName('First.txt'), 29)
@@ -102,13 +115,20 @@ try {
     Send-ExplorerKey ' '
     Assert-Preview 'First.txt'
     $original = $app.MainWindowHandle
+    # Exercise keyboard focus changes without a second Space, even on machines without Office.
+    Send-ExplorerKey '{DOWN}'
+    Assert-Preview 'Second.txt' -Content $legacy
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Down' }
+    Send-ExplorerKey '{UP}'
+    Assert-Preview 'First.txt'
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Up' }
     Send-ExplorerKey '{ESC}'
     Assert-Preview
 
     $window.Document.SelectItem($window.Document.Folder.ParseName('Second.txt'), 29)
     Start-Sleep -Milliseconds 300
     Send-ExplorerKey ' '
-    Assert-Preview 'Second.txt'
+    Assert-Preview 'Second.txt' -Content $legacy
     if ($original -ne $app.MainWindowHandle) { throw 'Preview window was recreated' }
 
     # Selection alone updates the visible preview. Duplicate notifications
@@ -121,7 +141,7 @@ try {
         Start-Sleep -Milliseconds 40
     }
     Start-Sleep -Milliseconds 500
-    Assert-Preview 'Second.txt'
+    Assert-Preview 'Second.txt' -Content $legacy
     if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed during rapid switching' }
     Send-ExplorerKey ' '
     Assert-Preview
@@ -129,12 +149,12 @@ try {
     $stream.Dispose()
 
     # Exercise the actual PreviewService chain, including text rejection and WinUI image creation.
-    $gif = [Convert]::FromBase64String('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')
+    $imageBytes = [Convert]::FromBase64String('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')
     foreach ($name in 'picture', 'picture.TXT', 'picture.unusual', 'corrupt.unusual') {
         $sample = Join-Path $folder.FullName $name
         try {
             $image = $name -ne 'corrupt.unusual'
-            $bytes = if ($image) { $gif } else { $gif[0..11] }
+            $bytes = if ($image) { $imageBytes } else { $imageBytes[0..11] }
             [IO.File]::WriteAllBytes($sample, $bytes)
             Start-Sleep -Milliseconds 600
             $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
@@ -156,7 +176,13 @@ try {
     Send-ExplorerKey '{ESC}'
     Assert-Preview
     if ($Gif) { & "$PSScriptRoot/ExplorerGif.ps1" }
-    Write-Output 'Explorer preview smoke test passed.'
+    if ($ShellPreview -or $OfficeSamples) { & "$PSScriptRoot/ExplorerShell.ps1" }
+    if ($OfficeSamples) {
+        Write-Output 'Automated Explorer checks passed. Office document content is unverified.'
+        Write-Output 'Manual check required before reporting Office navigation as passed: use the arrow keys in both directions and confirm the text inside each Word, Excel and PowerPoint document changes with the selection.'
+    } else {
+        Write-Output 'Explorer preview smoke test passed.'
+    }
 }
 finally {
     if ($app -and !$app.HasExited) {

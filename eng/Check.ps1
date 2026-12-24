@@ -2,10 +2,21 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [switch]$Explorer
+    [switch]$Explorer,
+    [string]$OfficeSamples
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($OfficeSamples) {
+    if (!$Explorer) { throw 'Use -OfficeSamples with -Explorer on an idle desktop.' }
+    $OfficeSamples = (Resolve-Path -LiteralPath $OfficeSamples).Path
+    foreach ($name in 'sample.docx', 'sample.xlsx', 'sample.pptx') {
+        if (!(Test-Path -LiteralPath (Join-Path $OfficeSamples $name) -PathType Leaf)) {
+            throw "Missing $name in the Office samples folder."
+        }
+    }
+}
 
 if ($Explorer -and (Get-Process -Name WinQuickLook -ErrorAction SilentlyContinue)) {
     throw 'Exit WinQuickLook from the tray before running the Explorer smoke test.'
@@ -30,12 +41,16 @@ try {
     Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
 
     & ./tests/PreviewVersion.ps1
+    & ./tests/NativePackage.ps1
     & ./tests/Localization.ps1
+    & ./tests/WinUIResources.ps1 -Configuration $Configuration
 
     if ($Explorer) {
-        Invoke-DotNet @('build', 'src/WinQuickLook', '-c', 'Debug', '-p:Platform=x64', '-o', 'artifacts/Explorer',
+        $command = if ($Configuration -eq 'Release') { 'publish' } else { 'build' }
+        $output = "artifacts/Explorer/$Configuration"
+        Invoke-DotNet @($command, 'src/WinQuickLook', '-c', $Configuration, '-p:Platform=x64', '-o', $output,
             '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
-        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path './artifacts/Explorer/WinQuickLook.exe').Path
+        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path "$output/WinQuickLook.exe").Path -OfficeSamples $OfficeSamples
     }
 }
 finally {
