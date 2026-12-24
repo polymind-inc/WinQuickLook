@@ -31,10 +31,31 @@ function New-LoopingGif([string]$Path, [int]$Width) {
     [IO.File]::WriteAllBytes($Path, $bytes)
 }
 
-function Assert-GifFrames([bool]$Animated) {
-    $app.Refresh()
-    $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-    $bounds = $root.Current.BoundingRectangle
+function Get-GifBounds([string]$Name) {
+    $file = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
+    $image = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Image)
+    $condition = [System.Windows.Automation.AndCondition]::new($file, $image)
+    for ($i = 0; $i -lt 25; $i++) {
+        $app.Refresh()
+        if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
+        if ($app.MainWindowHandle) {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            $element = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($element -and !$element.Current.IsOffscreen) {
+                $bounds = $element.Current.BoundingRectangle
+                if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { return $bounds }
+            }
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "Expected a visible image for $Name"
+}
+
+function Assert-GifFrames([string]$Name, [bool]$Animated) {
+    # The center of the window can be above a very wide image because of the title bar.
+    $bounds = Get-GifBounds $Name
     $pixel = [Drawing.Bitmap]::new(1, 1)
     $graphics = [Drawing.Graphics]::FromImage($pixel)
     try {
@@ -72,7 +93,7 @@ try {
         $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
         Start-Sleep -Milliseconds 700
         if ($name -eq $files[0]) { Send-ExplorerKey ' ' 700 }
-        Assert-GifFrames ($name -ne $files[0])
+        Assert-GifFrames $name ($name -ne $files[0])
     }
     foreach ($name in 'First.txt', 'Loop.gif', 'Second.txt', 'Wide.gif', 'First.txt') {
         $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
@@ -81,8 +102,7 @@ try {
     Assert-Preview 'First.txt'
     $window.Document.SelectItem($window.Document.Folder.ParseName('Loop.gif'), 29)
     Start-Sleep -Milliseconds 700
-    $name = 'Loop.gif'
-    Assert-GifFrames $true
+    Assert-GifFrames 'Loop.gif' $true
     Send-ExplorerKey '{ESC}'
     Assert-Preview
     foreach ($name in $files) {
