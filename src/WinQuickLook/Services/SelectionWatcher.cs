@@ -42,7 +42,8 @@ internal sealed class SelectionWatcher : IDisposable
 
         if (PInvoke.GetWindowThreadProcessId(source, out var process) != 0 && process != 0)
         {
-            _hook = PInvoke.SetWinEventHook(PInvoke.EVENT_OBJECT_SELECTION, PInvoke.EVENT_OBJECT_SELECTIONWITHIN,
+            // Explorer can move item focus without reporting the final selection event.
+            _hook = PInvoke.SetWinEventHook(PInvoke.EVENT_OBJECT_FOCUS, PInvoke.EVENT_OBJECT_SELECTIONWITHIN,
                 null!, _callback, process, 0, PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS);
         }
     }

@@ -84,12 +84,18 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
             }
         }
 
-        private unsafe void Open(string path, Guid clsid, CancellationToken token)
+        private NativeHandler Activate(Guid clsid, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             // Only activate out-of-process handlers. The surrogate owns the preview UI.
             PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
             _handler = handler;
+            return handler;
+        }
+
+        private unsafe void Open(string path, Guid clsid, CancellationToken token)
+        {
+            var handler = Activate(clsid, token);
             switch (handler)
             {
                 case IInitializeWithStream initializer:
@@ -110,7 +116,16 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
 
                     break;
                 case IInitializeWithFile initializer:
-                    initializer.Initialize(path, 0).ThrowOnFailure();
+                    var result = initializer.Initialize(path, 0);
+                    if (result == HRESULT.E_ABORT)
+                    {
+                        // Word can abort the first file initialization. Retry once with a fresh handler.
+                        Unload();
+                        handler = Activate(clsid, token);
+                        result = ((IInitializeWithFile)handler).Initialize(path, 0);
+                    }
+
+                    result.ThrowOnFailure();
                     break;
                 default:
                     throw new NotSupportedException();

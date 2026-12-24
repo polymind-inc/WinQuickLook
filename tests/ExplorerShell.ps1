@@ -19,14 +19,15 @@ function Assert-ShellPreview([string]$Name) {
     for ($i = 0; $i -lt 180; $i++) {
         $app.Refresh()
         if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
-        if ($app.MainWindowHandle) {
-            $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+        $hwnd = $app.MainWindowHandle
+        if ($hwnd -ne [IntPtr]::Zero) {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
             $labels = $root.FindAll($scope, $condition).Current.Name
             if ($Name -in $labels -and ($labels -like "$extension   ·   *")) { return }
         }
         Start-Sleep -Milliseconds 100
     }
-    throw "The registered handler did not display $Name"
+    throw "The registered handler did not display $Name (HWND $hwnd)"
 }
 
 try {
@@ -36,7 +37,8 @@ try {
         Copy-Item -LiteralPath (Join-Path $OfficeSamples $file) -Destination $folder.FullName
     }
     Start-Sleep -Milliseconds 800
-    foreach ($name in $files) {
+    for ($index = 0; $index -lt $files.Count; $index++) {
+        $name = $files[$index]
         Write-Output "Testing $name"
         $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
         Start-Sleep -Milliseconds 300
@@ -52,6 +54,14 @@ try {
             $root.Current.BoundingRectangle.Height -ge $size.Height) { throw "Could not resize $name" }
         [void][PreviewTestWindow]::SetForegroundWindow($handle)
         Start-Sleep -Milliseconds 250
+        if ($index -gt 0) {
+            # A new selection must replace the visible Office preview without another Space.
+            $originalHandle = $app.MainWindowHandle
+            $next = if ($index + 1 -lt $files.Count) { $files[$index + 1] } else { $files[1] }
+            $window.Document.SelectItem($window.Document.Folder.ParseName($next), 29)
+            Assert-ShellPreview $next
+            if ($app.MainWindowHandle -ne $originalHandle) { throw "Preview window changed while switching to $next" }
+        }
         foreach ($item in $binary, $name, $binary) {
             $window.Document.SelectItem($window.Document.Folder.ParseName($item), 29)
             Start-Sleep -Milliseconds 70
