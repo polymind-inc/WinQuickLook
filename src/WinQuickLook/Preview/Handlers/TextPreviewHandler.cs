@@ -31,7 +31,8 @@ internal sealed class TextPreviewHandler : IPreviewHandler
 
     public bool CanHandle(PreviewContext context) => !context.IsDirectory &&
         (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".csv" or ".tsv" or ".ini" or ".cfg" or
-            ".conf" or ".yml" or ".yaml" || DocumentPreviewHandler.Supports(context.Extension));
+            ".conf" or ".yml" or ".yaml" or ".gitignore" or ".gitattributes" or ".sh" or ".bat" or ".cmd" or
+            ".patch" or ".diff" or ".boo" or ".atg" or ".tex" || DocumentPreviewHandler.Supports(context.Extension));
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {

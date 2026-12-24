@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -32,7 +33,11 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         Supports(context.Extension);
 
     internal static bool Supports(string extension) =>
-        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" || Language(extension) is not null;
+        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" ||
+        IsServerSource(extension) || Language(extension) is not null;
+
+    private static bool IsServerSource(string extension) => extension.ToLowerInvariant() is
+        ".asp" or ".aspx" or ".asax" or ".asmx" or ".ascx" or ".master";
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
@@ -61,9 +66,20 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
             return ("Markdown", DocumentStyles + Markdown.ToHtml(text, s_markdown.Value));
         }
 
+        if (IsServerSource(extension))
+        {
+            return ("ASP", $"{CodeStyles}<main><pre>{WebUtility.HtmlEncode(text)}</pre></main>");
+        }
+
         if (Language(extension) is not { } language)
         {
             return ("HTML", text);
+        }
+
+        // Source maps, configuration files and build scripts can also be plain text.
+        if (language == Languages.Xml && !text.AsSpan().TrimStart().StartsWith("<"))
+        {
+            throw new InvalidDataException("Use the plain text preview for non-XML content.");
         }
 
         var formatter = new HtmlClassFormatter();
@@ -76,19 +92,21 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
     private static ILanguage? Language(string extension) => extension.ToLowerInvariant() switch
     {
         ".cs" or ".csx" => Languages.CSharp,
-        ".cpp" or ".c" or ".h" or ".hpp" => Languages.Cpp,
+        ".cpp" or ".cc" or ".c" or ".h" or ".hpp" => Languages.Cpp,
         ".css" => Languages.Css,
         ".fs" or ".fsx" => Languages.FSharp,
         ".java" => Languages.Java,
         ".js" or ".cjs" or ".mjs" or ".json" => Languages.JavaScript,
         ".php" => Languages.Php,
-        ".ps1" or ".psm1" => Languages.PowerShell,
-        ".py" => Languages.Python,
+        ".ps1" or ".psm1" or ".psd1" => Languages.PowerShell,
+        ".py" or ".pyw" => Languages.Python,
         ".sql" => Languages.Sql,
         ".ts" or ".tsx" => Languages.Typescript,
         ".vue" => Languages.Html,
         ".vb" => Languages.VbDotNet,
-        ".xml" or ".xaml" or ".csproj" => Languages.Xml,
+        ".xml" or ".xaml" or ".csproj" or ".xsl" or ".xslt" or ".xsd" or ".manifest" or ".config" or ".addin" or
+            ".xshd" or ".wxs" or ".wxi" or ".wxl" or ".proj" or ".vbproj" or ".ilproj" or ".booproj" or ".build" or
+            ".xfrm" or ".targets" or ".xpt" or ".xft" or ".map" or ".wsdl" or ".disco" or ".ps1xml" or ".nuspec" => Languages.Xml,
         _ => null
     };
 
