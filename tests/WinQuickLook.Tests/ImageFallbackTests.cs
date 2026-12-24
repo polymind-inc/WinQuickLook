@@ -62,10 +62,13 @@ public sealed class ImageFallbackTests : IDisposable
         using var text = new MemoryStream("an ordinary text file"u8.ToArray());
         Assert.False(ImagePreviewHandler.IsCandidate(text, ".unknown"));
         var path = Path.Combine(_folder.FullName, "corrupt.sample");
-        File.WriteAllBytes(path, "GIF89a broken data"u8.ToArray());
+        File.WriteAllBytes(path, "GIF89a\0broken data"u8.ToArray());
         var context = PreviewContext.Read(path);
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            _probe.CreateAsync(context, TestContext.Current.CancellationToken).AsTask());
+        var service = new PreviewService(new TextPreviewHandler(), _probe, new TextPreviewHandler(fallback: true),
+            new FileSystemHandler());
+        await service.ShowAsync(path);
+        Assert.Equal(PreviewSize.Summary, service.Session?.PreferredSize);
+        await service.CloseAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             _probe.CreateAsync(context, new CancellationToken(true)).AsTask());
         using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
