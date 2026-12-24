@@ -1,14 +1,28 @@
 #Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 
+function Get-Placeholders([string]$Value) {
+    [void][string]::Format($Value, 'sample')
+    # Consume escaped braces before looking for a format item, including in "{{{0}}}".
+    $items = foreach ($match in [regex]::Matches($Value, '\{\{|\}\}|(\{\d+[^{}]*\})')) {
+        if ($match.Groups[1].Success) { $match.Value }
+    }
+    return ($items | Sort-Object) -join '|'
+}
+
+if ((Get-Placeholders 'Open in {{0}}') -ne '' -or
+    (Get-Placeholders '{{{0}}}') -cne '{0}' -or
+    (Get-Placeholders '{{0:N0}} {0:N0}') -cne '{0:N0}') {
+    throw 'Escaped braces must remain literal when comparing format items'
+}
+
 function Read-Strings([string]$Locale) {
     $file = Join-Path $PSScriptRoot "../src/WinQuickLook/Strings/$Locale/Resources.resw"
     $xml = [xml](Get-Content -LiteralPath $file -Raw)
     $strings = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
     foreach ($entry in $xml.root.data) {
         if ([string]::IsNullOrWhiteSpace($entry.value)) { throw "$Locale has an empty $($entry.name)" }
-        [void][string]::Format($entry.value, 'sample')
-        $strings.Add($entry.name, ([regex]::Matches($entry.value, '\{\d+[^}]*\}').Value | Sort-Object) -join '|')
+        $strings.Add($entry.name, (Get-Placeholders $entry.value))
     }
     return $strings
 }
