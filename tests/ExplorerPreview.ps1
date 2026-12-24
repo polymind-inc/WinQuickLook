@@ -2,7 +2,9 @@
 # dotnet build src/WinQuickLook -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
 param(
     [string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/WinQuickLook.exe",
-    [switch]$Gif
+    [switch]$Gif,
+    [switch]$ShellPreview,
+    [string]$OfficeSamples
 )
 
 $ErrorActionPreference = 'Stop'
@@ -156,6 +158,7 @@ try {
     Send-ExplorerKey '{ESC}'
     Assert-Preview
     if ($Gif) { & "$PSScriptRoot/ExplorerGif.ps1" }
+    if ($ShellPreview -or $OfficeSamples) { & "$PSScriptRoot/ExplorerShell.ps1" }
     Write-Output 'Explorer preview smoke test passed.'
 }
 finally {
