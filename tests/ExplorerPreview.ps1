@@ -29,6 +29,14 @@ function Send-ExplorerKey([string]$Key, [int]$Delay = 400) {
     Start-Sleep -Milliseconds $Delay
 }
 
+function Set-TestDetailsView {
+    if ($window.LocationURL -ne $url) { throw 'Test folder changed' }
+    $window.Document.CurrentViewMode = 4 # FVM_DETAILS
+    $window.Document.GroupBy = 'System.Null'
+    $window.Document.SortColumns = 'prop:System.ItemNameDisplay;'
+    Start-Sleep -Milliseconds 400
+}
+
 function Assert-Preview([string]$Name, [switch]$Image) {
     for ($i = 0; $i -lt 25; $i++) {
         $app.Refresh()
@@ -92,6 +100,7 @@ try {
     [void][PreviewTestWindow]::SetForegroundWindow($handle)
     Start-Sleep -Milliseconds 800
     Assert-Preview
+    Set-TestDetailsView
 
     # Select, deselect others, scroll into view and focus the item.
     $window.Document.SelectItem($window.Document.Folder.ParseName('First.txt'), 29)
@@ -104,6 +113,13 @@ try {
     Send-ExplorerKey ' '
     Assert-Preview 'First.txt'
     $original = $app.MainWindowHandle
+    # Exercise keyboard focus changes without a second Space, even on machines without Office.
+    Send-ExplorerKey '{DOWN}'
+    Assert-Preview 'Second.txt'
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Down' }
+    Send-ExplorerKey '{UP}'
+    Assert-Preview 'First.txt'
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Up' }
     Send-ExplorerKey '{ESC}'
     Assert-Preview
 

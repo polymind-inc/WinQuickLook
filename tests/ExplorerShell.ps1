@@ -4,7 +4,8 @@ $files = @('sample.rtf')
 $binary = 'sample.wql-no-handler'
 Write-Output "Windows $([Environment]::OSVersion.Version) $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 if ($OfficeSamples) {
-    $files += 'sample.docx', 'sample.xlsx', 'sample.pptx'
+    # Keep the copies adjacent in name order even when Explorer hides extensions.
+    $files += '01-Word.docx', '02-Excel.xlsx', '03-PowerPoint.pptx'
     $office = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
     if ($office.VersionToReport) { Write-Output "Office $($office.VersionToReport) $($office.Platform)" }
     else { Write-Output 'Record the Office version and architecture from File > Account > About.' }
@@ -34,9 +35,11 @@ try {
     [IO.File]::WriteAllText((Join-Path $folder.FullName 'sample.rtf'), '{\rtf1\ansi WinQuickLook sample}')
     [IO.File]::WriteAllBytes((Join-Path $folder.FullName $binary), [byte[]](0, 1, 2, 3))
     foreach ($file in $files | Select-Object -Skip 1) {
-        Copy-Item -LiteralPath (Join-Path $OfficeSamples $file) -Destination $folder.FullName
+        $source = 'sample' + [IO.Path]::GetExtension($file)
+        Copy-Item -LiteralPath (Join-Path $OfficeSamples $source) -Destination (Join-Path $folder.FullName $file)
     }
     Start-Sleep -Milliseconds 800
+    Set-TestDetailsView
     for ($index = 0; $index -lt $files.Count; $index++) {
         $name = $files[$index]
         Write-Output "Testing $name"
@@ -54,13 +57,18 @@ try {
             $root.Current.BoundingRectangle.Height -ge $size.Height) { throw "Could not resize $name" }
         [void][PreviewTestWindow]::SetForegroundWindow($handle)
         Start-Sleep -Milliseconds 250
-        if ($index -gt 0) {
-            # A new selection must replace the visible Office preview without another Space.
+        if ($index -eq 1) {
+            # Follow keyboard focus through all three Office files in both directions.
             $originalHandle = $app.MainWindowHandle
-            $next = if ($index + 1 -lt $files.Count) { $files[$index + 1] } else { $files[1] }
-            $window.Document.SelectItem($window.Document.Folder.ParseName($next), 29)
-            Assert-ShellPreview $next
-            if ($app.MainWindowHandle -ne $originalHandle) { throw "Preview window changed while switching to $next" }
+            $current = 1
+            foreach ($next in 2, 3, 2, 1) {
+                $key = if ($next -gt $current) { '{DOWN}' } else { '{UP}' }
+                Send-ExplorerKey $key
+                Assert-ShellPreview $files[$next]
+                if ($app.MainWindowHandle -ne $originalHandle) { throw "Preview window changed on $key" }
+                $current = $next
+            }
+            Write-Output 'Office arrow-key navigation passed.'
         }
         foreach ($item in $binary, $name, $binary) {
             $window.Document.SelectItem($window.Document.Folder.ParseName($item), 29)

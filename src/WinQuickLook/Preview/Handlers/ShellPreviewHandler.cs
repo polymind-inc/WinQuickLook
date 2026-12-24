@@ -62,6 +62,23 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         await open(workToken).WaitAsync(workToken);
     }
 
+    internal static T InitializeFile<T>(T handler, Func<T, HRESULT> initialize, Action unload, Func<T> activate, CancellationToken token)
+    {
+        var result = initialize(handler);
+        if (result == HRESULT.E_ABORT)
+        {
+            // Word can abort the first file initialization. Retry once with a fresh handler.
+            token.ThrowIfCancellationRequested();
+            unload();
+            token.ThrowIfCancellationRequested();
+            handler = activate();
+            result = initialize(handler);
+        }
+
+        result.ThrowOnFailure();
+        return handler;
+    }
+
     private sealed class ShellHost
     {
         // The HWND and XAML surface belong to the UI thread. All COM objects
@@ -126,18 +143,9 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
                     }
 
                     break;
-                case IInitializeWithFile initializer:
-                    var result = initializer.Initialize(path, 0);
-                    if (result == HRESULT.E_ABORT)
-                    {
-                        // Word can abort the first file initialization. Retry once with a fresh handler.
-                        token.ThrowIfCancellationRequested();
-                        Unload();
-                        handler = Activate(clsid, token);
-                        result = ((IInitializeWithFile)handler).Initialize(path, 0);
-                    }
-
-                    result.ThrowOnFailure();
+                case IInitializeWithFile:
+                    handler = InitializeFile(handler, h => ((IInitializeWithFile)h).Initialize(path, 0),
+                        Unload, () => Activate(clsid, token), token);
                     break;
                 default:
                     throw new NotSupportedException();
