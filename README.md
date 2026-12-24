@@ -81,7 +81,7 @@ That's it! WinQuickLook will run in the background, ready whenever you need it.
 
 ## WinUI 3 development build
 
-The new [WinQuickLook project](src/WinQuickLook) uses .NET 10, WinUI 3 and Microsoft.UI.Reactor.
+The new [WinQuickLook project](src/WinQuickLook) uses .NET 11, WinUI 3 and Microsoft.UI.Reactor.
 It targets Windows 11 24H2 (build 26100) or later on x64 and ARM64. The Store listing
 may still offer an earlier version with different system requirements.
 
@@ -95,9 +95,11 @@ and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs
 
 ### Build and test
 
-Use Windows with the .NET 10 SDK, the Windows 11 SDK (26100) and PowerShell 7.
+Use Windows with the .NET 11 SDK, the Windows 11 SDK (26100) and PowerShell 7.
 Run the same x64 Release checks as CI from the repository root. This restores
 locked dependencies, builds the solution, runs tests and verifies formatting.
+It also checks that switching to an unpackaged build without cleaning includes
+the WinUI resources in the app's resource index.
 Use `-Configuration Debug` for a Debug build. See [AGENTS.md](AGENTS.md) for
 regression checks by area.
 

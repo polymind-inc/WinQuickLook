@@ -26,7 +26,7 @@ function Assert-Machine([ZipArchive]$Package, [string]$Name, [string]$Architectu
                 $exports = $reader.PEHeaders.PEHeader.ExportTableDirectory
                 if (!$exports.Size -or $reader.HasMetadata) { throw "Expected a Native AOT executable for $Architecture" }
                 $data = $reader.GetSectionData($exports.RelativeVirtualAddress).GetContent(0, $exports.Size)
-                if (![Text.Encoding]::ASCII.GetString([byte[]]$data).Contains("DotNetRuntimeDebugHeader`0")) {
+                if (![Text.Encoding]::ASCII.GetString([byte[]]$data).Contains("DotNetRuntimeContractDescriptor`0")) {
                     throw "Missing Native AOT runtime export in $Architecture executable"
                 }
             }

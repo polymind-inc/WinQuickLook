@@ -16,6 +16,13 @@
     <PublishAot>true</PublishAot>
   </PropertyGroup>
 
+  <!-- Self-contained WinUI builds merge the Windows App SDK resources into
+       the app PRI. Keep both the cached PRI inputs and the output distinct. -->
+  <PropertyGroup Condition="'$(WindowsAppSDKSelfContained)' == 'true'">
+    <IntermediateOutputPath>obj\SelfContained\$(Platform)\$(Configuration)\</IntermediateOutputPath>
+    <OutputPath>bin\SelfContained\$(Platform)\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+
   <ItemGroup>
     <AppxManifest Include="$(StoreManifest)" Condition="'$(StoreManifest)' != ''" />
     <InternalsVisibleTo Include="WinQuickLook.Tests" />

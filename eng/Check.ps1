@@ -31,6 +31,7 @@ try {
 
     & ./tests/PreviewVersion.ps1
     & ./tests/Localization.ps1
+    & ./tests/WinUIResources.ps1 -Configuration $Configuration
 
     if ($Explorer) {
         $command = if ($Configuration -eq 'Release') { 'publish' } else { 'build' }

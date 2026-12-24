@@ -1,7 +1,7 @@
 # Run on an interactive Windows desktop with WinQuickLook closed.
 # dotnet build src/WinQuickLook -p:Platform=x64 -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true
 param(
-    [string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/x64/Debug/net10.0-windows10.0.26100.0/win-x64/WinQuickLook.exe",
+    [string]$Executable = "$PSScriptRoot/../src/WinQuickLook/bin/SelfContained/x64/Debug/net11.0-windows10.0.26100.0/win-x64/WinQuickLook.exe",
     [switch]$Gif
 )
 
