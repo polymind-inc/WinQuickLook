@@ -23,3 +23,27 @@ foreach ($locale in 'de-DE', 'es-ES', 'es-MX', 'it-IT', 'ja-JP', 'pl-PL', 'pt-BR
     }
     if ($strings.Count -ne $english.Count) { throw "$locale contains unexpected keys" }
 }
+
+# A shared language is available to both apps. A platform-specific one is not.
+$manifest = [xml]@'
+<Package>
+  <Identity ProcessorArchitecture="x64" />
+  <Resources><Resource Language="en-US" /></Resources>
+</Package>
+'@
+$split = [xml]@'
+<Packages>
+  <Package><Resources><Resource Language="ja-JP" /></Resources></Package>
+  <Package Architecture="x64"><Resources><Resource Language="de-DE" /></Resources></Package>
+</Packages>
+'@
+$check = "$PSScriptRoot/../eng/Test-StoreLanguages.ps1"
+& $check -Application $manifest.Package -Resources $split.Packages.Package -Locales 'en-US', 'ja-JP', 'de-DE'
+$manifest.Package.Identity.ProcessorArchitecture = 'arm64'
+& $check -Application $manifest.Package -Resources $split.Packages.Package -Locales 'en-US', 'ja-JP'
+try {
+    & $check -Application $manifest.Package -Resources $split.Packages.Package -Locales 'de-DE'
+    throw 'The ARM64 app incorrectly accepted an x64-only language'
+} catch {
+    if ($_.Exception.Message -notlike 'Missing language for arm64 *de-DE') { throw }
+}

@@ -57,12 +57,10 @@ try {
     try {
         $index = Read-PackageXml $bundle 'AppxMetadata/AppxBundleManifest.xml'
         Assert-PackageIdentity $index.Bundle.Identity
-        # Language resources may be split out of both application packages.
-        $languages = $index.Bundle.Packages.Package.Resources.Resource.Language
-        foreach ($locale in Get-ChildItem -Directory -LiteralPath "$PSScriptRoot/../src/WinQuickLook/Strings") {
-            if ($locale.Name -notin $languages) {
-                throw "Missing language in the Store bundle: $($locale.Name)"
-            }
+        $locales = Get-ChildItem -Directory -LiteralPath "$PSScriptRoot/../src/WinQuickLook/Strings" -Name
+        $resources = @($index.Bundle.Packages.Package | Where-Object Type -EQ 'resource')
+        foreach ($resource in $resources) {
+            if ($bundle.GetEntry($resource.FileName).Length -le 0) { throw "Missing $($resource.FileName)" }
         }
         $apps = @($index.Bundle.Packages.Package | Where-Object Type -EQ 'application')
         if (($apps.Architecture | Sort-Object) -join ',' -ne 'arm64,x64') {
@@ -74,6 +72,7 @@ try {
             try {
                 $xml = Read-PackageXml $package 'AppxManifest.xml'
                 Assert-PackageIdentity $xml.Package.Identity
+                & "$PSScriptRoot/Test-StoreLanguages.ps1" -Application $xml.Package -Resources $resources -Locales $locales
                 $application = $xml.Package.Applications.Application
                 if ($xml.Package.Identity.ProcessorArchitecture -ne $app.Architecture -or
                     $application.Id -cne 'App' -or $application.Executable -cne 'WinQuickLook.exe' -or
