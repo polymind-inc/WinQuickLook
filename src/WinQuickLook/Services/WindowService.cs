@@ -309,14 +309,20 @@ internal sealed class WindowService
             {
                 ResizeVisiblePreview();
             }
-            else if (Previews.SelectedPath is { } path)
+            if (Previews.SelectedPath is { } path)
             {
+                var session = Previews.Session;
                 root.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {
                     if (!IsVisible && Previews.SelectedPath == path)
                     {
                         Show();
                         UpdateZOrder();
+                    }
+
+                    if (IsVisible && session is not null)
+                    {
+                        Previews.OnDisplayed(session);
                     }
                 });
             }

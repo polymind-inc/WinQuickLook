@@ -13,6 +13,53 @@ public sealed class PreviewServiceTests
 {
     private static readonly string s_file = typeof(PreviewServiceTests).Assembly.Location;
 
+    [Fact]
+    public async Task StartsOnlyTheVisibleSessionOnceEvenWhenAPathIsReopened()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plays = 0;
+        var releases = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.SetResult();
+                await finish.Task;
+            }
+
+            return new PreviewSession(context, () => throw new NotSupportedException(), () =>
+            {
+                releases++;
+                return ValueTask.CompletedTask;
+            })
+            {
+                StartPlayback = () => plays++
+            };
+        }));
+
+        await service.ShowAsync(s_file);
+        var first = Assert.IsType<PreviewSession>(service.Session);
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        service.OnDisplayed(first);
+        await service.ShowAsync(s_file);
+        finish.SetResult();
+        await pending;
+        service.OnDisplayed(first);
+        Assert.Equal(0, plays);
+        Assert.Equal(2, releases);
+
+        var current = Assert.IsType<PreviewSession>(service.Session);
+        service.OnDisplayed(current);
+        service.OnDisplayed(current);
+        Assert.Equal(1, plays);
+        await service.CloseAsync();
+        service.OnDisplayed(current);
+        Assert.Equal(1, plays);
+        Assert.Equal(3, releases);
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
@@ -33,6 +80,7 @@ public sealed class PreviewServiceTests
 
             return new PreviewSession(context, () => throw new NotSupportedException())
             {
+                StartPlayback = () => playing = true,
                 SuspendPlayback = () =>
                 {
                     if (!playing)
@@ -51,6 +99,9 @@ public sealed class PreviewServiceTests
         }));
 
         await service.ShowAsync(s_file);
+        var manuallyPaused = !playing;
+        service.OnDisplayed(service.Session!);
+        playing = !manuallyPaused;
         var shouldResume = playing && returnToMedia;
         var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -69,6 +120,7 @@ public sealed class PreviewServiceTests
         }
 
         await pending;
+        service.OnDisplayed(service.Session!);
         Assert.Equal(shouldResume, playing);
         Assert.Equal(shouldResume ? 1 : 0, resumeCount);
         await service.CloseAsync();

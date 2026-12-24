@@ -10,6 +10,7 @@ namespace WinQuickLook.Preview;
 internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotifyPropertyChanged
 {
     private CancellationTokenSource? _pending;
+    private Action? _startPlayback;
     private Action? _resumePlayback;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -21,6 +22,24 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     public bool Failed { get; private set; }
 
     public bool IsLoading => _pending is not null;
+
+    public void OnDisplayed(PreviewSession session)
+    {
+        if (IsLoading || Session != session || _startPlayback is not { } start)
+        {
+            return;
+        }
+
+        _startPlayback = null;
+        try
+        {
+            start();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+    }
 
     public Task FollowSelectionAsync(string? path)
     {
@@ -130,6 +149,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         _resumePlayback = null;
         var previous = Session;
         Session = next;
+        _startPlayback = next?.StartPlayback;
         Failed = next is null;
         NotifyChanged();
 
@@ -158,6 +178,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         _resumePlayback = null;
         SelectedPath = null;
         Session = null;
+        _startPlayback = null;
         Failed = false;
         Cancel(pending);
         NotifyChanged();
