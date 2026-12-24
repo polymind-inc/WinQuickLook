@@ -23,6 +23,55 @@ public sealed class AdvancedPreviewTests
     }
 
     [Theory]
+    [InlineData(".CC", ".cpp")]
+    [InlineData(".pyw", ".py")]
+    [InlineData(".Psd1", ".ps1")]
+    public void ReusesSourceHighlighters(string extension, string equivalent)
+    {
+        Assert.Equal(DocumentPreviewHandler.Format(equivalent, "test"), DocumentPreviewHandler.Format(extension, "test"));
+    }
+
+    [Fact]
+    public void EscapesServerMarkupAsSource()
+    {
+        foreach (var extension in ".ASP .aspx .asax .asmx .ascx .master".Split(' '))
+        {
+            Assert.True(DocumentPreviewHandler.Supports(extension));
+            var result = DocumentPreviewHandler.Format(extension, "<% code %><script>alert(1)</script>");
+            Assert.Contains("&lt;% code %&gt;&lt;script&gt;", result.Html);
+            Assert.DoesNotContain("<script>", result.Html);
+        }
+    }
+
+    [Fact]
+    public void ChecksXmlContentBeforeHighlightingAmbiguousExtensions()
+    {
+        const string extensions = ".xsl .xslt .xsd .manifest .config .addin .xshd .wxs .wxi .wxl .proj .vbproj .ilproj " +
+            ".booproj .build .xfrm .targets .xpt .xft .MAP .wsdl .disco .ps1xml .nuspec";
+        foreach (var extension in extensions.Split(' '))
+        {
+            var context = new PreviewContext("sample" + extension, 60, default, default);
+            Assert.True(new DocumentPreviewHandler().CanHandle(context));
+            Assert.False(new DocumentPreviewHandler().CanHandle(context with { Size = null }));
+            Assert.True(new TextPreviewHandler().CanHandle(context));
+            Assert.Equal(DocumentPreviewHandler.Format(".xml", "  <doc/>"), DocumentPreviewHandler.Format(extension, "  <doc/>"));
+            Assert.Throws<System.IO.InvalidDataException>(() => DocumentPreviewHandler.Format(extension, "{\"version\":3}"));
+        }
+    }
+
+    [Fact]
+    public void UsesPlainTextForScriptsPatchesAndDotfiles()
+    {
+        foreach (var name in ".gitignore .gitattributes a.SH a.bat a.cmd a.patch a.diff a.boo a.atg a.tex".Split(' '))
+        {
+            var context = new PreviewContext(name, 50, default, default);
+            Assert.False(new DocumentPreviewHandler().CanHandle(context));
+            Assert.True(new TextPreviewHandler().CanHandle(context));
+            Assert.False(new TextPreviewHandler().CanHandle(context with { Size = null }));
+        }
+    }
+
+    [Theory]
     [InlineData("Route.PDF", typeof(PdfPreviewHandler))]
     [InlineData("Audio.wav", typeof(MediaPreviewHandler))]
     [InlineData("Video.Mp4", typeof(MediaPreviewHandler))]
