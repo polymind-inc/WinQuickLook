@@ -19,10 +19,9 @@ public sealed class BasicPreviewTests : IDisposable
     public void IncludesOnlyAvailableAudioTagsAndPreservesLongAlbumNames()
     {
         var album = new string('A', 500);
-        Assert.Equal(["Artist", album], MediaPreviewHandler.AudioSubtitles("Artist", album, "Audio"));
-        Assert.Equal(["Audio", album], MediaPreviewHandler.AudioSubtitles(null, album, "Audio"));
-        Assert.Equal(["Artist"], MediaPreviewHandler.AudioSubtitles("Artist", " ", "Audio"));
-        Assert.Equal(["Audio"], MediaPreviewHandler.AudioSubtitles("", null, "Audio"));
+        Assert.Equal(["Artist", album], MediaPreviewHandler.AudioSubtitles("Artist", album));
+        Assert.Equal(["Artist"], MediaPreviewHandler.AudioSubtitles("Artist", " "));
+        Assert.Equal(["Audio"], MediaPreviewHandler.AudioSubtitles("Audio", null));
     }
 
     [Theory]

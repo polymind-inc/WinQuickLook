@@ -84,8 +84,9 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 player.MediaFailed -= Failed;
             }
 
+            var album = metadata?.Album;
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
-            var subtitles = AudioSubtitles(metadata?.Artist, metadata?.Album, file.DisplayType);
+            var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
             var detail = context.Extension.TrimStart('.').ToUpperInvariant();
 
             Element Render()
@@ -106,7 +107,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                         art.Width(256).Height(256).Flex(shrink: 1),
                         TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
                             .ToolTip(title).Flex(shrink: 0),
-                        .. subtitles.Select(line => TextBlock(line).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
+                        .. AudioSubtitles(subtitle, album).Select(line => TextBlock(line).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
                             .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(line).Flex(shrink: 0))
                     ])
                         .Flex(grow: 1, basis: 0),
@@ -168,11 +169,8 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         return null;
     }
 
-    internal static string[] AudioSubtitles(string? artist, string? album, string fileType)
-    {
-        var first = string.IsNullOrWhiteSpace(artist) ? fileType : artist;
-        return string.IsNullOrWhiteSpace(album) ? [first] : [first, album];
-    }
+    internal static string[] AudioSubtitles(string subtitle, string? album) =>
+        string.IsNullOrWhiteSpace(album) ? [subtitle] : [subtitle, album];
 
     private static async Task<BitmapImage?> GetCoverAsync(StorageFile file, ThumbnailMode mode, CancellationToken token)
     {
