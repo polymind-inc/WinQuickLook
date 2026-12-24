@@ -83,7 +83,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 TextBlock(details).FontSize(12).MaxLines(1)
                     .TextTrimming(TextTrimming.CharacterEllipsis)
                     .Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                    .ToolTip(current is null ? details : Strings.Format("Modified", current.Modified)))
+                    .ToolTip(current is null ? details : details + Environment.NewLine + Strings.Format("Modified", current.Modified)))
                 .MaxWidth(Math.Max(64, width - (compact ? 358 : 490)))
                 .VerticalAlignment(VerticalAlignment.Center))
             .Margin(left: 12);

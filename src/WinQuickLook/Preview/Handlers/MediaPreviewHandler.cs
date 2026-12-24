@@ -85,7 +85,6 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
 
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
             var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
-            var detail = context.Extension.TrimStart('.').ToUpperInvariant();
             var playback = player.PlaybackSession;
             PreviewSize? video = !audio && playback.NaturalVideoWidth > 0 && playback.NaturalVideoHeight > 0
                 ? new PreviewSize(playback.NaturalVideoWidth, playback.NaturalVideoHeight, PreviewSizeKind.Video)
@@ -132,7 +131,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             })
             {
                 Glyph = audio ? "\uE8D6" : "\uE714",
-                Detail = detail,
+                Detail = FormatDetail(context.Extension, video),
                 PreferredSize = audio ? PreviewSize.Audio : video,
                 SuspendPlayback = SuspendPlayback
             };
@@ -142,6 +141,12 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             Release();
             throw;
         }
+    }
+
+    internal static string FormatDetail(string extension, PreviewSize? video)
+    {
+        var format = extension.TrimStart('.').ToUpperInvariant();
+        return video is { Width: > 0, Height: > 0 } size ? $"{size.Width} × {size.Height}   ·   {format}" : format;
     }
 
     private static async Task<BitmapImage?> GetArtworkAsync(string path, CancellationToken token)
