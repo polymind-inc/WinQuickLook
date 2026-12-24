@@ -21,7 +21,7 @@ function Invoke-WebRequest {
     [CmdletBinding()]
     param($Uri, $Headers, $Method = 'Get', $Body, $ContentType, $InFile, $MaximumRedirection)
 
-    $state.calls++
+    if ($case -eq 'preview') { throw 'Unexpected network request for preview.' }
     if ($Uri -like "$appUrl*" -and $Headers.Authorization -ne 'Bearer store-token') { throw 'Missing access token.' }
     $result = switch ("$Method $Uri") {
         'Get https://oidc.invalid/?test=1&audience=api%3A%2F%2FAzureADTokenExchange' { @{ value = 'assertion' } }
@@ -38,6 +38,8 @@ function Invoke-WebRequest {
         }
         "Get $appUrl/submissions/10" {
             if ($case -eq 'free') { $draft.pricing.priceId = 'Free' }
+            if ($case -eq 'base') { $draft.pricing.priceId = 'Base' }
+            if ($case -eq 'unknown') { $draft.applicationPackages[0].version = $null }
             if ($case -eq 'old') { $draft.applicationPackages[0].version = '4.0.0.0' }
             $draft
         }
@@ -62,6 +64,7 @@ function Invoke-WebRequest {
         }
         "Get $appUrl/submissions/11" {
             if ($case -eq 'market') { $state.saved.pricing.marketSpecificPricings.JP = 'Free' }
+            if ($case -eq 'missing') { $state.saved.applicationPackages = @() }
             $state.saved
         }
         "Post $appUrl/submissions/11/commit" { $state.committed = $true }
@@ -84,16 +87,21 @@ try {
     $output = New-Item -ItemType Directory -Path "$root/artifacts/Store/4.0.0"
     Set-Content -LiteralPath "$output/$file" -Value 'test package'
     $cases = [ordered]@{
+        preview = 'stable WinQuickLook tag'
         busy = 'already pending'
         free = 'paid Store price'
+        base = 'paid Store price'
+        unknown = 'Cannot verify'
         old = 'newer than'
         changed = 'pricing differs'
         market = 'pricing differs'
+        missing = 'Unexpected Store draft'
         rejected = 'CommitFailed'
         success = ''
     }
     foreach ($case in $cases.Keys) {
-        $state = @{ calls = 0 }
+        $env:GITHUB_REF = if ($case -eq 'preview') { 'refs/tags/v4.0.0-rc2' } else { $environment.GITHUB_REF }
+        $state = @{}
         $draft = @{
             id = '11'
             status = 'PendingCommit'
@@ -105,14 +113,16 @@ try {
         $failure = ''
         try { & "$eng/Publish-Store.ps1" -Version 4.0.0 6>$null } catch { $failure = $_.Exception.Message }
         if ($failure -notmatch $cases[$case] -or ($case -eq 'success' -and $failure)) { throw "$case failed: $failure" }
-        if ($case -in 'busy', 'free', 'old' -and $state.created) { throw "$case created a draft." }
+        if ($case -in 'busy', 'free', 'base', 'unknown', 'old' -and $state.created) { throw "$case created a draft." }
         if ([bool]$state.committed -ne ($case -in 'rejected', 'success')) { throw "$case unexpected commit." }
         if ($state.upload -and (Test-Path -LiteralPath $state.upload)) { throw 'Temporary ZIP left behind.' }
     }
     $saved = $state.saved
     if (!$state.upload -or $saved.listings.'ja-jp'.title -ne 'テスト' -or $saved.targetPublishMode -ne 'Immediate' -or
         $saved.applicationPackages[0].fileStatus -ne 'Uploaded' -or $saved.applicationPackages[1].fileName -ne $file -or
-        $saved.applicationPackages[1].fileStatus -ne 'PendingUpload') { throw 'Unexpected Store update.' }
+        $saved.applicationPackages[1].fileStatus -ne 'PendingUpload' -or
+        $saved.applicationPackages[1].minimumDirectXVersion -ne 'None' -or
+        $saved.applicationPackages[1].minimumSystemRam -ne 'None') { throw 'Unexpected Store update.' }
     Write-Host 'Verified Store submission and paid pricing guards.'
 } finally {
     foreach ($key in $original.Keys) { [Environment]::SetEnvironmentVariable($key, $original[$key]) }

@@ -88,7 +88,9 @@ if ($published.pricing.priceId -notmatch '^Tier[1-9][0-9]*$') {
     throw 'Cannot confirm a paid Store price tier. Check Partner Center.'
 }
 $publishedPricing = [JsonNode]::Parse((ConvertTo-Json $published.pricing -Depth 100))
+if (!$published.applicationPackages) { throw 'No published package versions to compare.' }
 foreach ($existing in $published.applicationPackages) {
+    if (!($existing.version -as [version])) { throw 'Cannot verify a published package version.' }
     if ([version]$existing.version -ge [version]"$Version.0") {
         throw 'The release must be newer than all published packages.'
     }
@@ -105,7 +107,12 @@ if ($upload.Scheme -ne 'https' -or $upload.Host -notlike '*.blob.core.windows.ne
     throw 'Unexpected Store upload URL.'
 }
 $draft.targetPublishMode = 'Immediate'
-$draft.applicationPackages += @(@{ fileName = $fileName; fileStatus = 'PendingUpload' })
+$draft.applicationPackages += @(@{
+    fileName = $fileName
+    fileStatus = 'PendingUpload'
+    minimumDirectXVersion = 'None'
+    minimumSystemRam = 'None'
+})
 $null = Invoke-Store Put $path $draft
 
 # The API expects an outer ZIP. Send only the SAS to Blob Storage.
@@ -130,8 +137,10 @@ try {
 
 $saved = Invoke-Store Get $path
 Assert-Price $saved
+$pending = @($saved.applicationPackages | Where-Object fileStatus -eq 'PendingUpload')
 if ($saved.status -ne 'PendingCommit' -or $saved.targetPublishMode -ne 'Immediate' -or
-    $fileName -notin $saved.applicationPackages.fileName) {
+    $pending.Count -ne 1 -or $pending[0].fileName -cne $fileName -or
+    $saved.applicationPackages.fileStatus -contains 'PendingDelete') {
     throw 'Unexpected Store draft state. Check Partner Center before committing.'
 }
 $null = Invoke-Store Post "$path/commit"
