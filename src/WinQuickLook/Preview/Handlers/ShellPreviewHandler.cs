@@ -12,8 +12,6 @@ using Windows.Foundation;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.System.Com;
-using Windows.Win32.UI.Shell;
-using Windows.Win32.UI.Shell.PropertiesSystem;
 using Windows.Win32.UI.WindowsAndMessaging;
 
 using WinQuickLook.Shell;
@@ -62,30 +60,13 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         await open(workToken).WaitAsync(workToken);
     }
 
-    internal static T InitializeFile<T>(T handler, Func<T, HRESULT> initialize, Action unload, Func<T> activate, CancellationToken token)
-    {
-        var result = initialize(handler);
-        if (result == HRESULT.E_ABORT)
-        {
-            // Word can abort the first file initialization. Retry once with a fresh handler.
-            token.ThrowIfCancellationRequested();
-            unload();
-            token.ThrowIfCancellationRequested();
-            handler = activate();
-            result = initialize(handler);
-        }
-
-        result.ThrowOnFailure();
-        return handler;
-    }
-
     private sealed class ShellHost
     {
         // The HWND and XAML surface belong to the UI thread. All COM objects
         // stay on one dedicated dispatcher thread with its own message pump.
         private readonly ShellDispatcher _dispatcher = new();
+        private readonly ShellPreviewSource _source = new();
         private NativeHandler? _handler;
-        private IStream? _stream;
         private HWND _child;
         private RECT _bounds;
 
@@ -115,41 +96,16 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         {
             token.ThrowIfCancellationRequested();
             // Only activate out-of-process handlers. The surrogate owns the preview UI.
-            PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
+            ShellInterfaces.CoCreateInstance(clsid, 0, CLSCTX.CLSCTX_LOCAL_SERVER,
+                typeof(NativeHandler).GUID, out NativeHandler handler).ThrowOnFailure();
             _handler = handler;
             token.ThrowIfCancellationRequested();
             return handler;
         }
 
-        private unsafe void Open(string path, Guid clsid, CancellationToken token)
+        private void Open(string path, Guid clsid, CancellationToken token)
         {
-            var handler = Activate(clsid, token);
-            switch (handler)
-            {
-                case IInitializeWithStream initializer:
-                    PInvoke.SHCreateStreamOnFileEx(path, (uint)(STGM.STGM_READ | STGM.STGM_SHARE_DENY_NONE),
-                        0, false, null, out _stream).ThrowOnFailure();
-                    initializer.Initialize(_stream, 0).ThrowOnFailure();
-                    break;
-                case IInitializeWithItem initializer:
-                    PInvoke.SHCreateItemFromParsingName(path, null, out IShellItem item).ThrowOnFailure();
-                    try
-                    {
-                        initializer.Initialize(item, 0).ThrowOnFailure();
-                    }
-                    finally
-                    {
-                        Marshal.ReleaseComObject(item);
-                    }
-
-                    break;
-                case IInitializeWithFile:
-                    handler = InitializeFile(handler, h => ((IInitializeWithFile)h).Initialize(path, 0),
-                        Unload, () => Activate(clsid, token), token);
-                    break;
-                default:
-                    throw new NotSupportedException();
-            }
+            var handler = _source.Initialize(path, Unload, () => Activate(clsid, token), token);
 
             token.ThrowIfCancellationRequested();
             handler.SetWindow(_child, new RECT { right = 640, bottom = 360 }).ThrowOnFailure();
@@ -199,24 +155,12 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
 
         private void Unload()
         {
-            try
-            {
-                _handler?.Unload();
-            }
-            finally
-            {
-                if (_handler is not null)
-                {
-                    Marshal.ReleaseComObject(_handler);
-                    _handler = null;
-                }
-
-                if (_stream is not null)
-                {
-                    Marshal.ReleaseComObject(_stream);
-                    _stream = null;
-                }
-            }
+            // Dispose in reverse order on the Shell STA, including on a retry.
+            using var source = _source;
+            var handler = _handler;
+            _handler = null;
+            using var handlerScope = new UniqueComScope(handler);
+            handler?.Unload();
         }
 
         public async ValueTask CloseAsync()

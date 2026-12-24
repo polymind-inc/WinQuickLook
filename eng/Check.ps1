@@ -41,12 +41,16 @@ try {
     Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
 
     & ./tests/PreviewVersion.ps1
+    & ./tests/NativePackage.ps1
     & ./tests/Localization.ps1
+    & ./tests/WinUIResources.ps1 -Configuration $Configuration
 
     if ($Explorer) {
-        Invoke-DotNet @('build', 'src/WinQuickLook', '-c', 'Debug', '-p:Platform=x64', '-o', 'artifacts/Explorer',
+        $command = if ($Configuration -eq 'Release') { 'publish' } else { 'build' }
+        $output = "artifacts/Explorer/$Configuration"
+        Invoke-DotNet @($command, 'src/WinQuickLook', '-c', $Configuration, '-p:Platform=x64', '-o', $output,
             '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
-        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path './artifacts/Explorer/WinQuickLook.exe').Path -OfficeSamples $OfficeSamples
+        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path "$output/WinQuickLook.exe").Path -OfficeSamples $OfficeSamples
     }
 }
 finally {

@@ -1,6 +1,7 @@
 {
   "$schema": "https://aka.ms/CsWin32.schema.json",
   "comInterop": {
+    "useComSourceGenerators": true,
     "preserveSigMethods": [ "*" ]
   },
   "wideCharOnly": true

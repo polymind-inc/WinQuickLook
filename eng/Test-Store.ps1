@@ -28,27 +28,6 @@ function Assert-PackageIdentity($Identity) {
     }
 }
 
-function Assert-Machine([ZipArchive]$Package, [string]$Name, [string]$Architecture) {
-    $stream = $Package.GetEntry($Name).Open()
-    $image = [IO.MemoryStream]::new()
-    try {
-        $stream.CopyTo($image)
-        $image.Position = 0
-        $reader = [System.Reflection.PortableExecutable.PEReader]::new($image)
-        try {
-            $expected = if ($Architecture -eq 'arm64') { 'Arm64' } else { 'Amd64' }
-            if ($reader.PEHeaders.CoffHeader.Machine.ToString() -ne $expected) {
-                throw "Wrong CPU architecture for $Name in $Architecture package"
-            }
-        } finally {
-            $reader.Dispose()
-        }
-    } finally {
-        $image.Dispose()
-        $stream.Dispose()
-    }
-}
-
 $upload = [ZipFile]::OpenRead((Resolve-Path -LiteralPath $Path).Path)
 try {
     $bundles = @($upload.Entries | Where-Object Name -Like '*.msixbundle')
@@ -80,13 +59,7 @@ try {
                     throw "Invalid application registration in $($app.FileName)"
                 }
 
-                foreach ($name in 'WinQuickLook.exe', 'WinQuickLook.dll', 'Icon.ico', 'resources.pri',
-                                  'Reactor.dll', 'Reactor.pri', 'coreclr.dll', 'System.Private.CoreLib.dll', 'hostfxr.dll', 'WebView2Loader.dll') {
-                    if ($package.GetEntry($name).Length -le 0) { throw "Missing $name in $($app.FileName)" }
-                }
-                foreach ($native in 'WinQuickLook.exe', 'coreclr.dll', 'WebView2Loader.dll') {
-                    Assert-Machine $package $native $app.Architecture
-                }
+                & "$PSScriptRoot/Test-NativePackage.ps1" -Package $package -Architecture $app.Architecture
                 Write-Host "Verified $($app.FileName)"
             } finally {
                 $package.Dispose()

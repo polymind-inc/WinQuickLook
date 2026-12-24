@@ -130,7 +130,7 @@ public sealed class AdvancedPreviewTests
         var current = 0;
         var failure = Record.Exception(() =>
         {
-            current = ShellPreviewHandler.InitializeFile(Activate(), Initialize,
+            current = ShellPreviewSource.InitializeFile(Activate(), Initialize,
                 () => calls.Add("unload"), Activate, TestContext.Current.CancellationToken);
         });
 
@@ -152,7 +152,7 @@ public sealed class AdvancedPreviewTests
     {
         using var selection = new CancellationTokenSource();
         var activations = 1;
-        Assert.ThrowsAny<OperationCanceledException>(() => ShellPreviewHandler.InitializeFile(1, _ =>
+        Assert.ThrowsAny<OperationCanceledException>(() => ShellPreviewSource.InitializeFile(1, _ =>
         {
             selection.Cancel();
             return HRESULT.E_ABORT;
@@ -184,7 +184,7 @@ public sealed class AdvancedPreviewTests
 
         Task? work = null;
         var wait = ShellPreviewHandler.OpenWithTimeoutAsync(token => work = dispatcher.InvokeAsync(() =>
-            ShellPreviewHandler.InitializeFile(1, Initialize, () => { }, () => ++activations, token)),
+            ShellPreviewSource.InitializeFile(1, Initialize, () => { }, () => ++activations, token)),
             timeout ? TimeSpan.FromMilliseconds(100) : Timeout.InfiniteTimeSpan, selection.Token);
         try
         {

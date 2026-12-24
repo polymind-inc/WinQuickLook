@@ -1,4 +1,7 @@
 ﻿using System;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using Microsoft.UI.Dispatching;
 
@@ -12,47 +15,73 @@ namespace WinQuickLook.Services;
 // view after selection changes settle, outside the WinEvent callback.
 internal sealed class SelectionWatcher : IDisposable
 {
-    private readonly WINEVENTPROC _callback;
+    // Out-of-context events are delivered to the installing UI thread.
+    [ThreadStatic]
+    private static SelectionWatcher? t_current;
+
+    private readonly HWND _source;
+    private readonly Action _updateZOrder;
     private readonly UnhookWinEventSafeHandle? _hook;
     private readonly UnhookWinEventSafeHandle _foreground;
     private readonly DispatcherQueueTimer _timer;
 
-    public SelectionWatcher(HWND source, Action refresh, Action updateZOrder)
+    public unsafe SelectionWatcher(HWND source, Action refresh, Action updateZOrder)
     {
+        _source = source;
+        _updateZOrder = updateZOrder;
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         // Group closely spaced key repeats while keeping individual steps responsive.
         _timer.Interval = TimeSpan.FromMilliseconds(40);
         _timer.IsRepeating = false;
         _timer.Tick += (_, _) => refresh();
 
-        _callback = (_, eventId, _, _, _, _, _) =>
-        {
-            if (eventId == PInvoke.EVENT_SYSTEM_FOREGROUND)
-            {
-                updateZOrder();
-            }
-            else if (PInvoke.GetForegroundWindow() == source)
-            {
-                _timer.Start();
-            }
-        };
-
         _foreground = PInvoke.SetWinEventHook(PInvoke.EVENT_SYSTEM_FOREGROUND, PInvoke.EVENT_SYSTEM_FOREGROUND,
-            null!, _callback, 0, 0, PInvoke.WINEVENT_OUTOFCONTEXT);
+            null!, &OnEvent, 0, 0, PInvoke.WINEVENT_OUTOFCONTEXT);
 
         if (PInvoke.GetWindowThreadProcessId(source, out var process) != 0 && process != 0)
         {
             // Explorer can move item focus without reporting the final selection event.
             _hook = PInvoke.SetWinEventHook(PInvoke.EVENT_OBJECT_FOCUS, PInvoke.EVENT_OBJECT_SELECTIONWITHIN,
-                null!, _callback, process, 0, PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS);
+                null!, &OnEvent, process, 0, PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS);
+        }
+
+        t_current = this;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static void OnEvent(HWINEVENTHOOK hook, uint eventId, HWND window, int idObject, int idChild, uint thread, uint time)
+    {
+        if (t_current is not { } current)
+        {
+            return;
+        }
+
+        try
+        {
+            if ((nint)hook == current._foreground.DangerousGetHandle())
+            {
+                current._updateZOrder();
+            }
+            else if ((nint)hook == current._hook?.DangerousGetHandle() && PInvoke.GetForegroundWindow() == current._source)
+            {
+                current._timer.Start();
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
         }
     }
 
     public void Dispose()
     {
+        if (t_current == this)
+        {
+            t_current = null;
+        }
+
         _foreground.Dispose();
         _hook?.Dispose();
         _timer.Stop();
-        GC.KeepAlive(_callback);
     }
 }

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Buffers;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -147,27 +146,20 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
 
     private static unsafe int DetectCodePage(ReadOnlySpan<byte> bytes)
     {
-        var detector = (IMultiLanguage2)new CMultiLanguage();
-        try
+        var detector = CMultiLanguage.CreateInstance<IMultiLanguage2>();
+        var length = bytes.Length;
+        var count = 1;
+        DetectEncodingInfo info;
+        fixed (byte* input = bytes)
         {
-            var length = bytes.Length;
-            var count = 1;
-            DetectEncodingInfo info;
-            fixed (byte* input = bytes)
+            if (detector.DetectInputCodepage(0, 0, new PSTR(input), ref length, &info, ref count).Succeeded &&
+                count > 0 && info.nCodePage != 0)
             {
-                if (detector.DetectInputCodepage(0, 0, new PSTR(input), ref length, &info, ref count).Succeeded &&
-                    count > 0 && info.nCodePage != 0)
-                {
-                    return (int)info.nCodePage;
-                }
+                return (int)info.nCodePage;
             }
+        }
 
-            return 1252;
-        }
-        finally
-        {
-            Marshal.ReleaseComObject(detector);
-        }
+        return 1252;
     }
 
     private static Encoding? DetectBom(ReadOnlySpan<byte> bytes)
