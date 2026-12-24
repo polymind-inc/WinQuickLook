@@ -44,6 +44,11 @@ internal sealed class App : IDisposable
             Text = Strings.Get(preview.IsVisible ? "Hide" : "Show"),
             Icon = new FontIcon { Glyph = preview.IsVisible ? "\uED1A" : "\uE890" }
         };
+        var startup = new ToggleMenuFlyoutItem
+        {
+            Text = Strings.Get("Startup"),
+            IsEnabled = false
+        };
         var exit = new MenuFlyoutItem
         {
             Text = Strings.Get("Exit"),
@@ -54,6 +59,20 @@ internal sealed class App : IDisposable
         {
             tray.HideFlyout();
             preview.Toggle();
+        };
+        async Task UpdateStartupAsync(bool? enable = null)
+        {
+            startup.IsEnabled = false;
+            var state = await StartupService.GetStateAsync(enable);
+            (startup.IsChecked, startup.IsEnabled) = StartupService.MenuState(state);
+        }
+
+        startup.Click += async (_, _) =>
+        {
+            var requested = startup.IsChecked;
+            // ToggleMenuFlyoutItem toggles optimistically. Wait for Windows to confirm.
+            startup.IsChecked = !requested;
+            await UpdateStartupAsync(requested);
         };
         exit.Click += async (_, _) =>
         {
@@ -67,12 +86,13 @@ internal sealed class App : IDisposable
             MinWidth = 180,
             MinHeight = 0,
             Padding = new Thickness(4),
-            ItemsSource = new MenuFlyoutItemBase[] { toggle, new MenuFlyoutSeparator(), exit }
+            ItemsSource = new MenuFlyoutItemBase[] { toggle, startup, new MenuFlyoutSeparator(), exit }
         };
-        menu.Loaded += (_, _) =>
+        menu.Loaded += async (_, _) =>
         {
             FitTrayWindow(menu);
             toggle.Focus(FocusState.Programmatic);
+            await UpdateStartupAsync();
         };
         return menu;
     }
