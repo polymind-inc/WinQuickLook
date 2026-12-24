@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -84,7 +85,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             }
 
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
-            var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
+            var subtitles = AudioSubtitles(metadata?.Artist, metadata?.Album, file.DisplayType);
             var detail = context.Extension.TrimStart('.').ToUpperInvariant();
 
             Element Render()
@@ -101,11 +102,13 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                         .Background(Theme.Ref("ControlFillColorDefaultBrush")).CornerRadius(8)
                     : XamlHost(() => new Image { Source = cover });
                 return FlexColumn(
-                    PreviewHost.Center(
+                    PreviewHost.Center([
                         art.Width(256).Height(256).Flex(shrink: 1),
-                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0),
-                        TextBlock(subtitle).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).Flex(shrink: 0))
+                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
+                            .ToolTip(title).Flex(shrink: 0),
+                        .. subtitles.Select(line => TextBlock(line).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
+                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(line).Flex(shrink: 0))
+                    ])
                         .Flex(grow: 1, basis: 0),
                     media.Height(100).Flex(shrink: 0));
             }
@@ -163,6 +166,12 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         }
 
         return null;
+    }
+
+    internal static string[] AudioSubtitles(string? artist, string? album, string fileType)
+    {
+        var first = string.IsNullOrWhiteSpace(artist) ? fileType : artist;
+        return string.IsNullOrWhiteSpace(album) ? [first] : [first, album];
     }
 
     private static async Task<BitmapImage?> GetCoverAsync(StorageFile file, ThumbnailMode mode, CancellationToken token)
