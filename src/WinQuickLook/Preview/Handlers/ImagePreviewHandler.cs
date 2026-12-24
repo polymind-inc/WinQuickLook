@@ -31,7 +31,7 @@ internal sealed class ImagePreviewHandler : IPreviewHandler
         input.Seek(0);
         await image.SetSourceAsync(input).AsTask(cancellationToken);
 
-        return ImagePreview.Create(context, image, width, height);
+        return ImagePreview.Create(context, image, new PreviewSize(width, height, PreviewSizeKind.Image));
     }
 
     internal static BitmapImage CreateBitmap(uint width, uint height, int limit)

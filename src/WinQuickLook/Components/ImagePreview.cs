@@ -46,15 +46,17 @@ internal sealed class ImagePreview
         PreviewShortcuts.AddZoom(_viewer, () => Zoom(_viewer.ZoomFactor * 1.25f), () => Zoom(_viewer.ZoomFactor / 1.25f), Fit);
     }
 
-    public static PreviewSession Create(PreviewContext context, ImageSource source, double width = 0, double height = 0)
+    public static PreviewSession Create(PreviewContext context, ImageSource source, PreviewSize? size)
     {
-        var preview = new ImagePreview(source, width, height);
+        var preview = size is { Kind: PreviewSizeKind.Image } bitmap
+            ? new ImagePreview(source, bitmap.Width, bitmap.Height)
+            : new ImagePreview(source, 0, 0);
         AutomationProperties.SetName(preview._image, context.Name);
         return new PreviewSession(context, () => XamlHost(() => preview._viewer), preview.ReleaseAsync)
         {
             Glyph = "\uEB9F",
-            PreferredSize = width > 0 && height > 0 ? new PreviewSize(width, height, IsImage: true) : null,
-            Detail = width == 0 ? "SVG" : $"{width} × {height}",
+            PreferredSize = size,
+            Detail = preview._width == 0 ? "SVG" : $"{preview._width} × {preview._height}",
             Commands = preview.Commands
         };
     }

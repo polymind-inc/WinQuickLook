@@ -86,6 +86,10 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
             var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
             var detail = context.Extension.TrimStart('.').ToUpperInvariant();
+            var playback = player.PlaybackSession;
+            PreviewSize? video = !audio && playback.NaturalVideoWidth > 0 && playback.NaturalVideoHeight > 0
+                ? new PreviewSize(playback.NaturalVideoWidth, playback.NaturalVideoHeight, PreviewSizeKind.Video)
+                : null;
 
             Element Render()
             {
@@ -129,7 +133,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             {
                 Glyph = audio ? "\uE8D6" : "\uE714",
                 Detail = detail,
-                PreferredSize = audio ? PreviewSize.Audio : null,
+                PreferredSize = audio ? PreviewSize.Audio : video,
                 SuspendPlayback = SuspendPlayback
             };
         }

@@ -12,22 +12,43 @@ internal static class PreviewBounds
     public const int MinHeight = 320;
 
     public static SizeInt32 RememberNormalSize(SizeInt32 normal, uint dpi, PreviewSize? previous, SizeInt32 current) =>
-        Fit(normal, dpi, previous).Equals(normal) ? current : normal;
+        current.Equals(Fit(normal, dpi, previous)) ? normal : current;
 
     public static SizeInt32 Fit(SizeInt32 normal, uint dpi, PreviewSize? preferred)
     {
-        if (preferred is not { } size)
+        if (preferred is not { Width: > 0, Height: > 0 } size ||
+            !double.IsFinite(size.Width) || !double.IsFinite(size.Height))
         {
             return normal;
         }
 
         var scale = dpi / 96d;
-        // Image dimensions are physical pixels. Allow for the tall title bar and margins.
-        var width = size.IsImage ? size.Width + 48 * scale : size.Width * scale;
-        var height = size.IsImage ? size.Height + 96 * scale : size.Height * scale;
-        if (size.IsImage && (width > normal.Width || height > normal.Height))
+        var width = size.Width * scale;
+        var height = size.Height * scale;
+        if (size.Kind == PreviewSizeKind.Image)
         {
-            return normal;
+            // Bitmap dimensions are physical pixels. Keep large images in the normal window.
+            width = size.Width + 48 * scale;
+            height = size.Height + 96 * scale;
+            if (width > normal.Width || height > normal.Height)
+            {
+                return normal;
+            }
+        }
+        else if (size.Kind != PreviewSizeKind.Window)
+        {
+            // Fit the content, excluding the window frame and tall title bar.
+            var frame = 16 * scale;
+            var title = 64 * scale;
+            var fit = Math.Min((normal.Width - frame) / size.Width, (normal.Height - title) / size.Height);
+            var factor = size.Kind switch
+            {
+                PreviewSizeKind.Video => Math.Min(fit, 1),
+                PreviewSizeKind.Document => Math.Min(fit, scale),
+                _ => fit
+            };
+            width = size.Width * factor + frame;
+            height = size.Height * factor + title;
         }
 
         return new SizeInt32(
