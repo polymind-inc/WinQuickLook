@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using System.Threading;
 
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -20,25 +21,42 @@ internal sealed partial class ShellPreviewSource : IDisposable
     private static partial HRESULT SHCreateStreamOnFileW(string path, STGM mode,
         [MarshalUsing(typeof(UniqueComInterfaceMarshaller<IStream>))] out IStream stream);
 
-    public void Initialize(object handler, string path)
+    public T Initialize<T>(string path, Action unload, Func<T> activate, CancellationToken token) where T : class
     {
+        var handler = activate();
         switch (handler)
         {
             case IInitializeWithStream initializer:
                 SHCreateStreamOnFileW(path, STGM.STGM_READ | STGM.STGM_SHARE_DENY_NONE, out var stream).ThrowOnFailure();
                 _stream = (ComObject)(object)stream;
                 initializer.Initialize(stream, 0).ThrowOnFailure();
-                break;
+                return handler;
             case IInitializeWithItem initializer:
                 PInvoke.SHCreateItemFromParsingName(path, null, out IShellItem item).ThrowOnFailure();
                 initializer.Initialize(item, 0).ThrowOnFailure();
-                break;
-            case IInitializeWithFile initializer:
-                initializer.Initialize(path, 0).ThrowOnFailure();
-                break;
+                return handler;
+            case IInitializeWithFile:
+                return InitializeFile(handler, h => ((IInitializeWithFile)h).Initialize(path, 0), unload, activate, token);
             default:
                 throw new NotSupportedException();
         }
+    }
+
+    internal static T InitializeFile<T>(T handler, Func<T, HRESULT> initialize, Action unload, Func<T> activate, CancellationToken token)
+    {
+        var result = initialize(handler);
+        if (result == HRESULT.E_ABORT)
+        {
+            // Word can abort the first file initialization. Retry once with a fresh handler.
+            token.ThrowIfCancellationRequested();
+            unload();
+            token.ThrowIfCancellationRequested();
+            handler = activate();
+            result = initialize(handler);
+        }
+
+        result.ThrowOnFailure();
+        return handler;
     }
 
     public void Dispose()

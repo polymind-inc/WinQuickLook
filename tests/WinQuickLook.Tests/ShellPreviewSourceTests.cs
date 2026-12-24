@@ -26,13 +26,15 @@ public sealed class ShellPreviewSourceTests
         await WithSourceAsync((source, path) =>
         {
             var handler = new StreamHandler(fail);
+            void Initialize() => source.Initialize(path, source.Dispose, () => handler, TestContext.Current.CancellationToken);
+
             if (fail)
             {
-                Assert.Throws<COMException>(() => source.Initialize(handler, path));
+                Assert.Throws<COMException>(Initialize);
             }
             else
             {
-                source.Initialize(handler, path);
+                Initialize();
             }
 
             Assert.True(handler.Read);
@@ -44,19 +46,22 @@ public sealed class ShellPreviewSourceTests
     {
         await WithSourceAsync((source, path) =>
         {
-            var handler = new ItemHandler();
-            source.Initialize(handler, path);
+            var handler = source.Initialize(path, source.Dispose, () => new ItemHandler(), TestContext.Current.CancellationToken);
             Assert.True(handler.IsFile);
         });
     }
 
-    [Fact]
-    public async Task PassesOriginalPathToFileInitializer()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PassesOriginalPathToFileInitializer(bool abortFirst)
     {
         await WithSourceAsync((source, path) =>
         {
-            var handler = new FileHandler();
-            source.Initialize(handler, path);
+            var activations = 0;
+            FileHandler Activate() => new(++activations == 1 && abortFirst);
+            var handler = source.Initialize(path, source.Dispose, Activate, TestContext.Current.CancellationToken);
+            Assert.Equal(abortFirst ? 2 : 1, activations);
             Assert.Equal(path, handler.Path);
         });
     }
@@ -106,14 +111,14 @@ public sealed class ShellPreviewSourceTests
         }
     }
 
-    private sealed class FileHandler : IInitializeWithFile
+    private sealed class FileHandler(bool abort) : IInitializeWithFile
     {
         public string? Path { get; private set; }
 
         public HRESULT Initialize(PCWSTR path, uint mode)
         {
             Path = path.ToString();
-            return default;
+            return abort ? HRESULT.E_ABORT : default;
         }
     }
 }

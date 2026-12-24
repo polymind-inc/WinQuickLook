@@ -37,13 +37,14 @@ IInitializeWithStream
 SHCreateItemFromParsingName
 STGM
 CoCreateInstance
+E_ABORT
 CreateWindowEx
 DestroyWindow
 SetWindowPos
 SetLayeredWindowAttributes
 SetWinEventHook
 UnhookWinEvent
-EVENT_OBJECT_SELECTION
+EVENT_OBJECT_FOCUS
 EVENT_OBJECT_SELECTIONWITHIN
 WINEVENT_OUTOFCONTEXT
 WINEVENT_SKIPOWNPROCESS

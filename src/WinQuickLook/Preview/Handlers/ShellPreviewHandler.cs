@@ -51,6 +51,15 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         }
     }
 
+    internal static async Task OpenWithTimeoutAsync(Func<CancellationToken, Task> open, TimeSpan timeout, CancellationToken token)
+    {
+        // A blocked COM call may return after fallback. Its next activation must see the same deadline as the wait.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(timeout);
+        var workToken = deadline.Token;
+        await open(workToken).WaitAsync(workToken);
+    }
+
     private sealed class ShellHost
     {
         // The HWND and XAML surface belong to the UI thread. All COM objects
@@ -66,7 +75,8 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         public async Task OpenAsync(string path, Guid clsid, CancellationToken token)
         {
             CreateChild();
-            await _dispatcher.InvokeAsync(() => Open(path, clsid, token)).WaitAsync(TimeSpan.FromSeconds(15), token);
+            await OpenWithTimeoutAsync(workToken => _dispatcher.InvokeAsync(() => Open(path, clsid, workToken)),
+                TimeSpan.FromSeconds(15), token);
             Surface.LayoutUpdated += UpdateBounds;
         }
 
@@ -82,13 +92,19 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
             }
         }
 
-        private void Open(string path, Guid clsid, CancellationToken token)
+        private NativeHandler Activate(Guid clsid, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             // Only activate out-of-process handlers. The surrogate owns the preview UI.
             PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
             _handler = handler;
-            _source.Initialize(handler, path);
+            token.ThrowIfCancellationRequested();
+            return handler;
+        }
+
+        private void Open(string path, Guid clsid, CancellationToken token)
+        {
+            var handler = _source.Initialize(path, Unload, () => Activate(clsid, token), token);
 
             token.ThrowIfCancellationRequested();
             handler.SetWindow(_child, new RECT { right = 640, bottom = 360 }).ThrowOnFailure();

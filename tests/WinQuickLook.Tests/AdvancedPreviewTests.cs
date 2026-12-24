@@ -1,6 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+
+using Windows.Win32.Foundation;
 
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
@@ -103,6 +106,105 @@ public sealed class AdvancedPreviewTests
         var context = new PreviewContext(name, size, default, default);
         Assert.False(new DocumentPreviewHandler().CanHandle(context));
         Assert.True(new TextPreviewHandler().CanHandle(context));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ShellFileAbortReplacesTheHandlerOnlyOnce(bool abortAgain)
+    {
+        var calls = new List<string>();
+        var activations = 0;
+        int Activate()
+        {
+            calls.Add("activate");
+            return ++activations;
+        }
+
+        HRESULT Initialize(int handler)
+        {
+            calls.Add($"initialize {handler}");
+            return handler == 1 || abortAgain ? HRESULT.E_ABORT : default;
+        }
+
+        var current = 0;
+        var failure = Record.Exception(() =>
+        {
+            current = ShellPreviewSource.InitializeFile(Activate(), Initialize,
+                () => calls.Add("unload"), Activate, TestContext.Current.CancellationToken);
+        });
+
+        Assert.Equal(["activate", "initialize 1", "unload", "activate", "initialize 2"], calls);
+        if (abortAgain)
+        {
+            Assert.NotNull(failure);
+            Assert.Equal(HRESULT.E_ABORT.Value, failure.HResult);
+        }
+        else
+        {
+            Assert.Null(failure);
+            Assert.Equal(2, current);
+        }
+    }
+
+    [Fact]
+    public void CancellationDuringFileInitializationPreventsReplacement()
+    {
+        using var selection = new CancellationTokenSource();
+        var activations = 1;
+        Assert.ThrowsAny<OperationCanceledException>(() => ShellPreviewSource.InitializeFile(1, _ =>
+        {
+            selection.Cancel();
+            return HRESULT.E_ABORT;
+        }, () => { }, () => ++activations, selection.Token));
+        Assert.Equal(1, activations);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateShellInitializationCannotRetryAfterFallback(bool timeout)
+    {
+        using var selection = new CancellationTokenSource();
+        using var release = new ManualResetEventSlim();
+        await using var dispatcher = new ShellDispatcher();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var activations = 1;
+        HRESULT Initialize(int handler)
+        {
+            // Simulate a synchronous native call that only returns after the caller has fallen back.
+            started.TrySetResult();
+            if (!release.Wait(TimeSpan.FromSeconds(10)))
+            {
+                throw new TimeoutException("Test did not release the Shell initializer.");
+            }
+
+            return HRESULT.E_ABORT;
+        }
+
+        Task? work = null;
+        var wait = ShellPreviewHandler.OpenWithTimeoutAsync(token => work = dispatcher.InvokeAsync(() =>
+            ShellPreviewSource.InitializeFile(1, Initialize, () => { }, () => ++activations, token)),
+            timeout ? TimeSpan.FromMilliseconds(100) : Timeout.InfiniteTimeSpan, selection.Token);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            if (!timeout)
+            {
+                selection.Cancel();
+            }
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.False(work!.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
+        Assert.Equal(1, activations);
     }
 
     [Fact]
