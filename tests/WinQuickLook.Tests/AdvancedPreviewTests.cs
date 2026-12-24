@@ -105,6 +105,38 @@ public sealed class AdvancedPreviewTests
         Assert.True(new TextPreviewHandler().CanHandle(context));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LateShellInitializationCannotRetryAfterFallback(bool timeout)
+    {
+        using var selection = new CancellationTokenSource();
+        var initialization = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var retried = false;
+        async Task OpenAsync(CancellationToken token)
+        {
+            // An in-flight native initializer ignores cancellation until it returns E_ABORT.
+            await initialization.Task;
+            token.ThrowIfCancellationRequested();
+            retried = true;
+        }
+
+        Task? work = null;
+        var wait = ShellPreviewHandler.OpenWithTimeoutAsync(token => work = OpenAsync(token),
+            timeout ? TimeSpan.FromMilliseconds(50) : Timeout.InfiniteTimeSpan, selection.Token);
+        if (!timeout)
+        {
+            selection.Cancel();
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            wait.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+        Assert.False(work!.IsCompleted);
+        initialization.SetResult();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => work);
+        Assert.False(retried);
+    }
+
     [Fact]
     public async Task ShellOperationsShareADedicatedSta()
     {

@@ -53,6 +53,15 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         }
     }
 
+    internal static async Task OpenWithTimeoutAsync(Func<CancellationToken, Task> open, TimeSpan timeout, CancellationToken token)
+    {
+        // A blocked COM call may return after fallback. Its next activation must see the same deadline as the wait.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(timeout);
+        var workToken = deadline.Token;
+        await open(workToken).WaitAsync(workToken);
+    }
+
     private sealed class ShellHost
     {
         // The HWND and XAML surface belong to the UI thread. All COM objects
@@ -68,7 +77,8 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         public async Task OpenAsync(string path, Guid clsid, CancellationToken token)
         {
             CreateChild();
-            await _dispatcher.InvokeAsync(() => Open(path, clsid, token)).WaitAsync(TimeSpan.FromSeconds(15), token);
+            await OpenWithTimeoutAsync(workToken => _dispatcher.InvokeAsync(() => Open(path, clsid, workToken)),
+                TimeSpan.FromSeconds(15), token);
             Surface.LayoutUpdated += UpdateBounds;
         }
 
@@ -90,6 +100,7 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
             // Only activate out-of-process handlers. The surrogate owns the preview UI.
             PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
             _handler = handler;
+            token.ThrowIfCancellationRequested();
             return handler;
         }
 
@@ -120,6 +131,7 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
                     if (result == HRESULT.E_ABORT)
                     {
                         // Word can abort the first file initialization. Retry once with a fresh handler.
+                        token.ThrowIfCancellationRequested();
                         Unload();
                         handler = Activate(clsid, token);
                         result = ((IInitializeWithFile)handler).Initialize(path, 0);
