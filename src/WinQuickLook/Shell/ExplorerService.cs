@@ -37,12 +37,24 @@ internal static class ExplorerService
             return null;
         }
 
+        return GetSourceSelection(foreground);
+    }
+
+    // Playback can finish loading after the preview takes focus. Read the original
+    // Explorer window's active view without using keyboard eligibility as a filter.
+    public static Selection? GetSourceSelection(HWND source)
+    {
+        if (source.IsNull)
+        {
+            return null;
+        }
+
         try
         {
             var windows = (IShellWindows)new ShellWindows();
             using var owner = new ComReference(windows);
 
-            if (GetClassName(foreground) is "Progman" or "WorkerW")
+            if (GetClassName(source) is "Progman" or "WorkerW")
             {
                 object empty = null!;
                 var hr = windows.FindWindowSW(empty, empty, ShellWindowTypeConstants.SWC_DESKTOP, out _,
@@ -63,7 +75,7 @@ internal static class ExplorerService
                 using var itemOwner = new ComReference(item);
 
                 if (hr.Value == 0 && item is IWebBrowserApp browser &&
-                    browser.get_HWND(out var handle).Succeeded && new HWND(handle.Value) == foreground &&
+                    browser.get_HWND(out var handle).Succeeded && new HWND(handle.Value) == source &&
                     GetPath(item) is { } path)
                 {
                     return path;

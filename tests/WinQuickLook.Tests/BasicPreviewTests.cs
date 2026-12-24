@@ -15,6 +15,15 @@ public sealed class BasicPreviewTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-");
 
+    [Fact]
+    public void IncludesOnlyAvailableAudioTagsAndPreservesLongAlbumNames()
+    {
+        var album = new string('A', 500);
+        Assert.Equal(["Artist", album], MediaPreviewHandler.AudioSubtitles("Artist", album));
+        Assert.Equal(["Artist"], MediaPreviewHandler.AudioSubtitles("Artist", " "));
+        Assert.Equal(["Audio"], MediaPreviewHandler.AudioSubtitles("Audio", null));
+    }
+
     [Theory]
     [InlineData(1024, 32768, 0, 512)]
     [InlineData(32768, 1024, 512, 0)]
@@ -170,14 +179,27 @@ public sealed class BasicPreviewTests : IDisposable
         Assert.True(result.Truncated);
     }
 
-    [Fact]
-    public async Task BinaryDataDoesNotBecomeText()
+    [Theory]
+    [InlineData("binary.txt")]
+    [InlineData("binary.map")]
+    [InlineData("binary.ASPX")]
+    [InlineData("binary.psd1")]
+    [InlineData(".gitignore")]
+    public async Task BinaryDataDoesNotBecomeText(string name)
     {
-        var path = Path.Combine(_directory.FullName, "binary.txt");
+        var path = Path.Combine(_directory.FullName, name);
         File.WriteAllBytes(path, [0, 1, 2, 3]);
 
+        var context = PreviewContext.Read(path);
+        if (new DocumentPreviewHandler().CanHandle(context))
+        {
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                new DocumentPreviewHandler().CreateAsync(context, TestContext.Current.CancellationToken).AsTask());
+        }
+
         await Assert.ThrowsAsync<InvalidDataException>(() =>
-            TextPreviewHandler.ReadAsync(path, TestContext.Current.CancellationToken));
+            new TextPreviewHandler().CreateAsync(context, TestContext.Current.CancellationToken).AsTask());
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }
 
     public void Dispose() => _directory.Delete(recursive: true);

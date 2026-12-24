@@ -6,7 +6,9 @@ using Microsoft.UI.Reactor.Core;
 
 namespace WinQuickLook.Preview;
 
-internal readonly record struct PreviewSize(double Width, double Height, bool IsImage = false)
+internal enum PreviewSizeKind { Window, Image, Video, Document, AspectRatio }
+
+internal readonly record struct PreviewSize(double Width, double Height, PreviewSizeKind Kind = PreviewSizeKind.Window)
 {
     public static PreviewSize Summary => new(520, 340);
     public static PreviewSize Audio => new(520, 540);
@@ -20,6 +22,8 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     // Selecting A again before B loads must not reuse A's disposed XamlHost.
     public string RenderKey { get; } = Guid.NewGuid().ToString("N");
+
+    public Action? StartPlayback { get; init; }
 
     // Return a continuation only if playback was interrupted by a selection change.
     public Func<Action?>? SuspendPlayback { get; init; }

@@ -16,6 +16,9 @@ internal sealed record PreviewContext(string Path, long? Size, DateTime Created,
 
     public string Extension => System.IO.Path.GetExtension(Path);
 
+    public bool CanProbe => !IsDirectory &&
+        Extension.ToLowerInvariant() is not (".exe" or ".dll" or ".lnk" or ".url" or ".html" or ".htm" or ".xhtml");
+
     public string? DefaultApp { get; private init; }
 
     public static PreviewContext Read(string path)
