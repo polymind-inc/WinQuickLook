@@ -35,7 +35,7 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
         {
             var document = await PdfDocument.LoadFromStreamAsync(stream).AsTask(cancellationToken);
             var viewer = new PdfViewer(document);
-            await viewer.RenderAsync(0, cancellationToken);
+            var firstPage = await viewer.RenderAsync(0, cancellationToken);
 
             return new PreviewSession(context, viewer.Content, () =>
             {
@@ -43,7 +43,7 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
                 stream.Dispose();
                 return ValueTask.CompletedTask;
             })
-            { Glyph = "\uEA90", Detail = "PDF", Commands = viewer.Commands };
+            { Glyph = "\uEA90", Detail = "PDF", Commands = viewer.Commands, PreferredSize = firstPage };
         }
         catch
         {
@@ -150,7 +150,7 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
             }
         }
 
-        public async Task RenderAsync(int index, CancellationToken token)
+        public async Task<PreviewSize> RenderAsync(int index, CancellationToken token)
         {
             using var page = _document.GetPage((uint)index);
             using var output = new InMemoryRandomAccessStream();
@@ -172,6 +172,8 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
             _image.Source = bitmap;
             _index = index;
             AutomationProperties.SetName(_image, $"PDF {Counter}");
+            // The rendered page already accounts for cropping and rotation.
+            return new PreviewSize(bitmap.PixelWidth, bitmap.PixelHeight, PreviewSizeKind.AspectRatio);
         }
 
         public void Close()

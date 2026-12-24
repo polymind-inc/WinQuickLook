@@ -6,7 +6,9 @@ using Microsoft.UI.Reactor.Core;
 
 namespace WinQuickLook.Preview;
 
-internal readonly record struct PreviewSize(double Width, double Height, bool IsImage = false)
+internal enum PreviewSizeKind { Window, Image, Video, Document, AspectRatio }
+
+internal readonly record struct PreviewSize(double Width, double Height, PreviewSizeKind Kind = PreviewSizeKind.Window)
 {
     public static PreviewSize Summary => new(520, 340);
     public static PreviewSize Audio => new(520, 540);

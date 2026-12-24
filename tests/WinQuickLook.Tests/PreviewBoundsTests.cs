@@ -1,6 +1,10 @@
-﻿using Windows.Graphics;
+﻿using System.IO;
+using System.Text;
+
+using Windows.Graphics;
 
 using WinQuickLook.Preview;
+using WinQuickLook.Preview.Handlers;
 using WinQuickLook.Services;
 
 using Xunit;
@@ -9,12 +13,52 @@ namespace WinQuickLook.Tests;
 
 public sealed class PreviewBoundsTests
 {
+    [Theory]
+    [InlineData(1920, 1080, 96, 1296, 784)]
+    [InlineData(1080, 1920, 96, 421, 784)]
+    [InlineData(1080, 1920, 144, 632, 1176)]
+    [InlineData(640, 480, 144, 664, 576)]
+    public void FitsDisplayedVideoInsideScaledFrame(int width, int height, int dpi, int w, int h)
+    {
+        var normal = new SizeInt32(1440 * dpi / 96, 784 * dpi / 96);
+        var video = new PreviewSize(width, height, PreviewSizeKind.Video);
+        Assert.Equal(new SizeInt32(w, h), PreviewBounds.Fit(normal, (uint)dpi, video));
+    }
+
+    [Fact]
+    public void RemembersManualSizeWhenSwitchingBetweenPagesOfDifferentOrientations()
+    {
+        var normal = new SizeInt32(1250, 864);
+        var page = new PreviewSize(3, 4, PreviewSizeKind.AspectRatio);
+        var fitted = PreviewBounds.Fit(normal, 96, page);
+        Assert.Equal(new SizeInt32(616, 864), fitted);
+        Assert.Equal(normal, PreviewBounds.RememberNormalSize(normal, 96, page, fitted));
+        var manual = new SizeInt32(1100, 814);
+        Assert.Equal(manual, PreviewBounds.RememberNormalSize(normal, 96, page, manual));
+        Assert.Equal(new SizeInt32(1016, 814), PreviewBounds.Fit(manual, 96, new PreviewSize(4, 3, PreviewSizeKind.AspectRatio)));
+    }
+
+    [Theory]
+    [InlineData("width='600px' height='320' viewBox='0 0 1 2'", 924, 576)]
+    [InlineData("width='6.25in' height='240pt'", 924, 576)]
+    [InlineData("width='600' viewBox='0 0 15 8'", 924, 576)]
+    [InlineData("width='100%' viewBox='-1,-2,3,4'", 699, 996)]
+    [InlineData("viewBox='0 0 0 32'", 1440, 996)]
+    [InlineData("width='NaN' height='Infinity'", 1440, 996)]
+    [InlineData("", 1440, 996)]
+    public void SizesSvgFromBoundedHeader(string attributes, int width, int height)
+    {
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes($"<svg {attributes}/>"));
+        var size = SvgPreviewHandler.ReadSize(stream);
+        Assert.Equal(new SizeInt32(width, height), PreviewBounds.Fit(new SizeInt32(1440, 996), 144, size));
+    }
+
     [Fact]
     public void RestoresManualSizeAfterLargeImageAndCompactSummary()
     {
         var normal = new SizeInt32(1306, 790);
         var manual = new SizeInt32(1000, 700);
-        var image = new PreviewSize(1920, 1080, IsImage: true);
+        var image = new PreviewSize(1920, 1080, PreviewSizeKind.Image);
         normal = PreviewBounds.RememberNormalSize(normal, 96, image, manual);
         var summary = PreviewBounds.Fit(normal, 96, PreviewSize.Summary);
         normal = PreviewBounds.RememberNormalSize(normal, 96, PreviewSize.Summary, summary);
@@ -28,7 +72,7 @@ public sealed class PreviewBoundsTests
     [InlineData(96, 1920, 1080, 1306, 790)]
     public void FitsImagePixelsWithScaledWindowChrome(int dpi, int width, int height, int expectedWidth, int expectedHeight)
     {
-        var size = PreviewBounds.Fit(new SizeInt32(1306, 790), (uint)dpi, new PreviewSize(width, height, IsImage: true));
+        var size = PreviewBounds.Fit(new SizeInt32(1306, 790), (uint)dpi, new PreviewSize(width, height, PreviewSizeKind.Image));
 
         Assert.Equal(expectedWidth, size.Width);
         Assert.Equal(expectedHeight, size.Height);
