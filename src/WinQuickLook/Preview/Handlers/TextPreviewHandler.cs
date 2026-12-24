@@ -19,7 +19,7 @@ using static Microsoft.UI.Reactor.Factories;
 
 namespace WinQuickLook.Preview.Handlers;
 
-internal sealed class TextPreviewHandler : IPreviewHandler
+internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandler
 {
     internal const int MaxBytes = 256 * 1024;
 
@@ -29,7 +29,11 @@ internal sealed class TextPreviewHandler : IPreviewHandler
     private static readonly Encoding[] s_encodings =
         [Encoding.UTF8, Encoding.UTF32, new UTF32Encoding(true, true), Encoding.Unicode, Encoding.BigEndianUnicode];
 
-    public bool CanHandle(PreviewContext context) => !context.IsDirectory &&
+    public bool CanHandle(PreviewContext context) => fallback
+        ? context.CanProbe && !IsKnownText(context)
+        : !context.IsDirectory && IsKnownText(context);
+
+    private static bool IsKnownText(PreviewContext context) =>
         (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".csv" or ".tsv" or ".ini" or ".cfg" or
             ".conf" or ".yml" or ".yaml" or ".gitignore" or ".gitattributes" or ".sh" or ".bat" or ".cmd" or
             ".patch" or ".diff" or ".boo" or ".atg" or ".tex" || DocumentPreviewHandler.Supports(context.Extension));
@@ -37,6 +41,7 @@ internal sealed class TextPreviewHandler : IPreviewHandler
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
         var (text, encoding, truncated) = await Task.Run(() => ReadAsync(context.Path, cancellationToken), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var detail = truncated ? $"{encoding}   ·   {Strings.Get("Truncated")}" : encoding;
 
         return new PreviewSession(context, () => text.Length == 0
