@@ -24,7 +24,7 @@ function Send-ExplorerKey([string]$Key, [int]$Delay = 400) {
     Start-Sleep -Milliseconds $Delay
 }
 
-function Assert-Preview([string]$Name) {
+function Assert-Preview([string]$Name, [switch]$Image) {
     for ($i = 0; $i -lt 25; $i++) {
         $app.Refresh()
         if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
@@ -38,12 +38,21 @@ function Assert-Preview([string]$Name) {
             # Text previews show the file contents. Folder summaries repeat the name.
             $scope = [System.Windows.Automation.TreeScope]::Descendants
             $matchesByName = $root.FindAll($scope, $condition)
-            if ($Name.EndsWith('.txt') -and $matchesByName.Count -gt 0) {
+            if ($Image) {
+                $images = [System.Windows.Automation.PropertyCondition]::new(
+                    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                    [System.Windows.Automation.ControlType]::Image)
+                $namedImage = [System.Windows.Automation.AndCondition]::new($condition, $images)
+                if ($root.FindFirst($scope, $namedImage)) { return }
+            } elseif ($Name.EndsWith('.txt') -and $matchesByName.Count -gt 0) {
                 $content = [System.IO.Path]::GetFileNameWithoutExtension($Name)
                 $body = [System.Windows.Automation.PropertyCondition]::new(
                     [System.Windows.Automation.AutomationElement]::NameProperty, $content)
                 if ($root.FindFirst($scope, $body)) { return }
-            } elseif ($matchesByName.Count -ge 2) { return }
+            } elseif ($matchesByName.Count -ge 2) {
+                $labels = $matchesByName | Where-Object { $_.Current.ControlType -eq [System.Windows.Automation.ControlType]::Text }
+                if (@($labels).Count -ge 2) { return }
+            }
         }
         Start-Sleep -Milliseconds 100
     }
@@ -115,6 +124,29 @@ try {
     Assert-Preview
     $stream = [System.IO.File]::Open($first, 'Open', 'ReadWrite', 'None')
     $stream.Dispose()
+
+    # Exercise the actual PreviewService chain, including text rejection and WinUI image creation.
+    $gif = [Convert]::FromBase64String('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')
+    foreach ($name in 'picture', 'picture.TXT', 'picture.unusual', 'corrupt.unusual') {
+        $sample = Join-Path $folder.FullName $name
+        try {
+            $image = $name -ne 'corrupt.unusual'
+            $bytes = if ($image) { $gif } else { $gif[0..11] }
+            [IO.File]::WriteAllBytes($sample, $bytes)
+            Start-Sleep -Milliseconds 600
+            $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
+            Start-Sleep -Milliseconds 300
+            Send-ExplorerKey ' '
+            Assert-Preview $name -Image:$image
+            Send-ExplorerKey '{ESC}'
+            Assert-Preview
+            $stream = [IO.File]::Open($sample, 'Open', 'ReadWrite', 'None')
+            $stream.Dispose()
+        } finally {
+            Remove-Item -LiteralPath $sample -ErrorAction SilentlyContinue
+        }
+    }
+
     $window.Document.SelectItem($window.Document.Folder.ParseName('SampleFolder'), 29)
     Send-ExplorerKey ' '
     Assert-Preview 'SampleFolder'
