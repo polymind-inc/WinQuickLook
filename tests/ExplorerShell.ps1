@@ -11,7 +11,9 @@ if ($OfficeSamples) {
     else { Write-Output 'Record the Office version and architecture from File > Account > About.' }
 }
 
-function Assert-ShellPreview([string]$Name) {
+# These labels belong to WinQuickLook. They cannot establish that an external
+# handler has rendered the new document inside its own window.
+function Assert-ShellHeader([string]$Name) {
     $extension = [IO.Path]::GetExtension($Name).TrimStart('.').ToUpperInvariant()
     $scope = [System.Windows.Automation.TreeScope]::Descendants
     $condition = [System.Windows.Automation.PropertyCondition]::new(
@@ -28,7 +30,7 @@ function Assert-ShellPreview([string]$Name) {
         }
         Start-Sleep -Milliseconds 100
     }
-    throw "The registered handler did not display $Name (HWND $hwnd)"
+    throw "Missing Shell preview header for $Name (HWND $hwnd)"
 }
 
 try {
@@ -46,13 +48,13 @@ try {
         $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
         Start-Sleep -Milliseconds 300
         Send-ExplorerKey ' '
-        Assert-ShellPreview $name
+        Assert-ShellHeader $name
         $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
         $transform = $root.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
         $size = $root.Current.BoundingRectangle
         $transform.Resize($size.Width * 0.9, $size.Height * 0.9)
         Start-Sleep -Milliseconds 300
-        Assert-ShellPreview $name
+        Assert-ShellHeader $name
         if ($root.Current.BoundingRectangle.Width -ge $size.Width -and
             $root.Current.BoundingRectangle.Height -ge $size.Height) { throw "Could not resize $name" }
         [void][PreviewTestWindow]::SetForegroundWindow($handle)
@@ -64,11 +66,11 @@ try {
             foreach ($next in 2, 3, 2, 1) {
                 $key = if ($next -gt $current) { '{DOWN}' } else { '{UP}' }
                 Send-ExplorerKey $key
-                Assert-ShellPreview $files[$next]
+                Assert-ShellHeader $files[$next]
                 if ($app.MainWindowHandle -ne $originalHandle) { throw "Preview window changed on $key" }
                 $current = $next
             }
-            Write-Output 'Office arrow-key navigation passed.'
+            Write-Output 'Office header changes and window reuse verified with Up/Down.'
         }
         foreach ($item in $binary, $name, $binary) {
             $window.Document.SelectItem($window.Document.Folder.ParseName($item), 29)
@@ -79,7 +81,7 @@ try {
         Assert-Preview
         $stream = [IO.File]::Open((Join-Path $folder.FullName $name), 'Open', 'ReadWrite', 'None')
         $stream.Dispose()
-        Write-Output "Shell preview passed for $name"
+        Write-Output "Shell header, resize, switching and file release verified for $name"
     }
 
     # Force a sharing violation on a file whose registered handler just worked.

@@ -175,7 +175,12 @@ try {
     Assert-Preview
     if ($Gif) { & "$PSScriptRoot/ExplorerGif.ps1" }
     if ($ShellPreview -or $OfficeSamples) { & "$PSScriptRoot/ExplorerShell.ps1" }
-    Write-Output 'Explorer preview smoke test passed.'
+    if ($OfficeSamples) {
+        Write-Output 'Automated Explorer checks passed. Office document content is unverified.'
+        Write-Output 'Manual check required before reporting Office navigation as passed: use the arrow keys in both directions and confirm the text inside each Word, Excel and PowerPoint document changes with the selection.'
+    } else {
+        Write-Output 'Explorer preview smoke test passed.'
+    }
 }
 finally {
     if ($app -and !$app.HasExited) {
