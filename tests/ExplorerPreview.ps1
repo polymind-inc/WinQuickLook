@@ -131,12 +131,12 @@ try {
     $stream.Dispose()
 
     # Exercise the actual PreviewService chain, including text rejection and WinUI image creation.
-    $gif = [Convert]::FromBase64String('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')
+    $imageBytes = [Convert]::FromBase64String('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==')
     foreach ($name in 'picture', 'picture.TXT', 'picture.unusual', 'corrupt.unusual') {
         $sample = Join-Path $folder.FullName $name
         try {
             $image = $name -ne 'corrupt.unusual'
-            $bytes = if ($image) { $gif } else { $gif[0..11] }
+            $bytes = if ($image) { $imageBytes } else { $imageBytes[0..11] }
             [IO.File]::WriteAllBytes($sample, $bytes)
             Start-Sleep -Milliseconds 600
             $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)

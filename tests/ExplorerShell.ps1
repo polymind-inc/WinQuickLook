@@ -2,10 +2,12 @@
 # -OfficeSamples pointing to a folder with sample.docx, sample.xlsx and sample.pptx.
 $files = @('sample.rtf')
 $binary = 'sample.wql-no-handler'
+Write-Output "Windows $([Environment]::OSVersion.Version) $([Runtime.InteropServices.RuntimeInformation]::OSArchitecture)"
 if ($OfficeSamples) {
     $files += 'sample.docx', 'sample.xlsx', 'sample.pptx'
-    Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue |
-        Select-Object VersionToReport, Platform
+    $office = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
+    if ($office.VersionToReport) { Write-Output "Office $($office.VersionToReport) $($office.Platform)" }
+    else { Write-Output 'Record the Office version and architecture from File > Account > About.' }
 }
 
 function Assert-ShellPreview([string]$Name) {
@@ -13,7 +15,8 @@ function Assert-ShellPreview([string]$Name) {
     $scope = [System.Windows.Automation.TreeScope]::Descendants
     $condition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
-    for ($i = 0; $i -lt 80; $i++) {
+    # Allow for cold activation and the Shell host's 15 second timeout.
+    for ($i = 0; $i -lt 180; $i++) {
         $app.Refresh()
         if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
         if ($app.MainWindowHandle) {
@@ -34,6 +37,7 @@ try {
     }
     Start-Sleep -Milliseconds 800
     foreach ($name in $files) {
+        Write-Output "Testing $name"
         $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
         Start-Sleep -Milliseconds 300
         Send-ExplorerKey ' '
@@ -44,6 +48,8 @@ try {
         $transform.Resize($size.Width * 0.9, $size.Height * 0.9)
         Start-Sleep -Milliseconds 300
         Assert-ShellPreview $name
+        if ($root.Current.BoundingRectangle.Width -ge $size.Width -and
+            $root.Current.BoundingRectangle.Height -ge $size.Height) { throw "Could not resize $name" }
         [void][PreviewTestWindow]::SetForegroundWindow($handle)
         Start-Sleep -Milliseconds 250
         foreach ($item in $binary, $name, $binary) {
@@ -57,6 +63,20 @@ try {
         $stream.Dispose()
         Write-Output "Shell preview passed for $name"
     }
+
+    # Force a sharing violation on a file whose registered handler just worked.
+    $locked = [IO.File]::Open((Join-Path $folder.FullName 'sample.rtf'), 'Open', 'ReadWrite', 'None')
+    try {
+        $window.Document.SelectItem($window.Document.Folder.ParseName('sample.rtf'), 29)
+        Start-Sleep -Milliseconds 300
+        Send-ExplorerKey ' '
+        Assert-Preview 'sample.rtf'
+        Send-ExplorerKey '{ESC}'
+        Assert-Preview
+    } finally {
+        $locked.Dispose()
+    }
+    Write-Output 'Locked RTF fell back to file details.'
 } finally {
     foreach ($name in ($files + $binary)) {
         Remove-Item -LiteralPath (Join-Path $folder.FullName $name) -ErrorAction SilentlyContinue
