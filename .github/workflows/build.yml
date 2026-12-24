@@ -32,9 +32,7 @@ jobs:
         if: ${{ !contains(inputs.release-version, '-') }}
         env:
           STORE_VERSION: ${{ inputs.release-version || '4.0.0' }}
-        run: |
-          ./eng/Build-Store.ps1 -Version $env:STORE_VERSION
-          "PACKAGE_PATH=artifacts/Store/$env:STORE_VERSION/*.msixupload" >> $env:GITHUB_ENV
+        run: ./eng/Build-Store.ps1 -Version $env:STORE_VERSION
 
       - name: Build and verify unsigned x64 and ARM64 packages
         if: contains(inputs.release-version, '-')
@@ -43,13 +41,12 @@ jobs:
         run: |
           # The last release before switching to Publish run numbers was 4.0.0.2.
           ./eng/Build-Preview.ps1 -Tag $env:TAG -Revision (2 + [int]$env:GITHUB_RUN_NUMBER)
-          "PACKAGE_PATH=artifacts/Preview/$env:TAG/*.msix" >> $env:GITHUB_ENV
 
-      - name: Upload verified release packages
-        if: inputs.release-version != ''
+      - name: Upload verified preview packages
+        if: contains(inputs.release-version, '-')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: WinQuickLook-${{ inputs.release-version }}
-          path: ${{ env.PACKAGE_PATH }}
+          path: artifacts/Preview/v${{ inputs.release-version }}/*.msix
           if-no-files-found: error
           compression-level: 0

@@ -129,11 +129,46 @@ version. The script generates a separate manifest and writes the verified
 use Native AOT and require the MSVC build tools for both x64 and ARM64.
 Windows App Runtime is a package dependency for the Store build.
 
-The build workflow tests the solution and validates the Store bundle. A stable
-tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.
-Before submitting that file in Partner Center, check the version against published
-packages and test installation, upgrades, startup registration and previews on
-both architectures. Store submission remains a separate manual step.
+### Publishing to the Microsoft Store
+
+Pushing a stable tag such as `v4.0.0` to this repository starts a **production
+submission** for the paid WinQuickLook listing (`9NJMTKK6JC0Q`). Complete install,
+upgrade, startup and preview checks on both architectures before tagging a
+reviewed commit. The Publish workflow tests, builds and verifies the bundle,
+then submits it directly from the same Windows runner. The Store publishes it
+automatically after certification. GitHub Actions success means the Store
+accepted the submission for processing. Track certification in Partner Center.
+
+Stable packages are never uploaded as Actions artifacts or GitHub release assets.
+Tags such as `v4.0.0-rc2` still create a draft GitHub pre-release with unsigned
+preview packages under a separate identity.
+
+Configure once before pushing a stable tag.
+
+1. Protect release tags with a repository ruleset. Create a GitHub environment
+   named `microsoft-store` and restrict deployments to release tags (for example,
+   a tags-only rule for `v*.*.*`). Limit tag creation and updates to trusted
+   release maintainers. Any job allowed into this environment can request its
+   identity token.
+2. [Link a Microsoft Entra application to Partner Center](https://learn.microsoft.com/windows/uwp/monetize/create-and-manage-submissions-using-windows-store-services)
+   with the Manager role for the submission API.
+3. Add a [federated credential](https://learn.microsoft.com/entra/workload-id/workload-identity-federation-create-trust-github)
+   to the app for the GitHub environment. Use issuer
+   `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange`
+   and the repository's [OIDC subject](https://docs.github.com/en/actions/reference/security/oidc).
+   The name-based subject is `repo:polymind-inc/WinQuickLook:environment:microsoft-store`.
+   Include the owner and repository IDs if immutable subjects are enabled.
+4. Set `STORE_TENANT_ID` and `STORE_CLIENT_ID` as environment **variables** using
+   the directory and application (client) IDs. No client secret is needed.
+
+The [submission API](https://learn.microsoft.com/windows/uwp/monetize/manage-app-submissions)
+clones the current listing. The publisher (PowerShell 7.5+) keeps existing
+packages for older devices and checks the paid price tier, regional pricing
+and trial settings before committing. It stops if a submission is pending,
+the version is stale or pricing cannot be verified (including a `Base` price).
+Check Partner Center before retrying. The workflow never deletes a draft.
+If the API cannot represent the current pricing, submit the locally verified
+package in Partner Center to preserve it.
 
 ## 🤝 Contributing
 
