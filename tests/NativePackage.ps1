@@ -2,7 +2,8 @@
 using namespace System.IO.Compression
 
 $ErrorActionPreference = 'Stop'
-foreach ($name in 'nested/CoreCLR.dll', 'clrjit.dll', 'System.Runtime.dll', 'nested/renamed.EXE') {
+foreach ($name in 'nested/CoreCLR.dll', 'clrjit.dll', 'Reactor.dll', 'nested/Microsoft.UI.Reactor.dll',
+    'System.Runtime.dll', 'nested/renamed.EXE') {
     $archive = [ZipArchive]::new([IO.MemoryStream]::new(), [ZipArchiveMode]::Update)
     try {
         $entry = $archive.CreateEntry($name)

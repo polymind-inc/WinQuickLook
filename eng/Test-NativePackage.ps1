@@ -11,8 +11,8 @@ $ErrorActionPreference = 'Stop'
 function Assert-NativeImage([ZipArchiveEntry]$Entry, [string]$Architecture) {
     $name = $Entry.FullName
     $file = [IO.Path]::GetFileName($name)
-    if ($file -in 'WinQuickLook.dll', 'Reactor.dll', 'System.Private.CoreLib.dll', 'coreclr.dll', 'clrjit.dll',
-        'hostfxr.dll', 'hostpolicy.dll', 'mscordaccore.dll', 'mscordbi.dll', 'createdump.exe') {
+    if ($file -in 'WinQuickLook.dll', 'Reactor.dll', 'Microsoft.UI.Reactor.dll', 'System.Private.CoreLib.dll',
+        'coreclr.dll', 'clrjit.dll', 'hostfxr.dll', 'hostpolicy.dll', 'mscordaccore.dll', 'mscordbi.dll', 'createdump.exe') {
         throw "Unexpected runtime component $name in $Architecture package"
     }
     $stream = $Entry.Open()
@@ -53,6 +53,6 @@ foreach ($entry in $Package.Entries) {
         Assert-NativeImage $entry $Architecture
     }
 }
-foreach ($name in 'WinQuickLook.exe', 'Icon.ico', 'resources.pri', 'Reactor.pri', 'WebView2Loader.dll') {
+foreach ($name in 'WinQuickLook.exe', 'Icon.ico', 'resources.pri', 'Microsoft.UI.Reactor.pri', 'WebView2Loader.dll') {
     if ($Package.GetEntry($name).Length -le 0) { throw "Missing $name in $Architecture package" }
 }

@@ -71,7 +71,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
             Border(TextBlock(session?.Glyph ?? "\uE7C3").FontFamily("Segoe Fluent Icons").FontSize(18)
                 .HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center)
                 .Foreground(Theme.Ref("AccentTextFillColorPrimaryBrush")))
-                .Width(32).Height(32).CornerRadius(8)
+                .Size(32, 32).CornerRadius(8)
                 .Background(Theme.Ref("ControlFillColorDefaultBrush"))
                 .VerticalAlignment(VerticalAlignment.Center),
             VStack(0,
@@ -136,7 +136,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         menu.Items.Add(themes);
 
         return Button(Icon(FontIcon("\uE712", fontSize: 16)), () => { })
-            .SubtleButton().Width(34).Height(32).Padding(0)
+            .SubtleButton().Size(34, 32).Padding(0)
             .AccessKey("T").AutomationName(Strings.Get("More")).ToolTip(Strings.Get("More"))
             .Set(button => button.Flyout = menu);
     }

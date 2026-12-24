@@ -64,14 +64,14 @@ internal sealed class ImagePreview
     private Element Commands() => HStack(4,
         ZoomButton("\uE71F", "ZoomOut", () => Zoom(_viewer.ZoomFactor / 1.25f)),
         Button(TextBlock(Percentage).FontSize(13).SemiBold().Set(label => _percentage = label), () => Zoom((float)(1 / _baseScale)))
-            .SubtleButton().Padding(0).Width(68).Height(32).AutomationName(Strings.Get("OriginalSize")).ToolTip(Strings.Get("OriginalSize")),
+            .SubtleButton().Padding(0).Size(68, 32).AutomationName(Strings.Get("OriginalSize")).ToolTip(Strings.Get("OriginalSize")),
         ZoomButton("\uE8A3", "ZoomIn", () => Zoom(_viewer.ZoomFactor * 1.25f)),
         PreviewCommandBar.Divider(),
         ZoomButton("\uE9A6", "Fit", Fit));
 
     private static Element ZoomButton(string glyph, string key, Action click) =>
         Button(Icon(FontIcon(glyph, fontSize: 14)), click)
-            .SubtleButton().Padding(0).Width(34).Height(32)
+            .SubtleButton().Padding(0).Size(34, 32)
             .AutomationName(Strings.Get(key)).ToolTip(PreviewShortcuts.ToolTip(key));
 
     private string Percentage => $"{_baseScale * _viewer.ZoomFactor * 100:0.#}%";

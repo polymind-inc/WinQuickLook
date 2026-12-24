@@ -13,7 +13,7 @@ namespace WinQuickLook.Components;
 internal static class PreviewCommandBar
 {
     public static Element Divider() =>
-        Border(TextBlock(string.Empty)).Width(1).Height(16)
+        Border(TextBlock(string.Empty)).Size(1, 16)
             .Background(Theme.Ref("DividerStrokeColorDefaultBrush"))
             .VerticalAlignment(VerticalAlignment.Center);
 
