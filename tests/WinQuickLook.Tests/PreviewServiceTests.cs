@@ -191,6 +191,46 @@ public sealed class PreviewServiceTests
     }
 
     [Fact]
+    public async Task SlowMediaChecksTheSourceEvenAfterThePreviewTakesFocus()
+    {
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var plays = 0;
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            await finish.Task;
+            return new PreviewSession(context, () => throw new NotSupportedException()) { StartPlayback = () => plays++ };
+        }));
+
+        var previewFocused = false;
+        var queries = 0;
+        Action? display = null;
+        service.PropertyChanged += (_, _) =>
+        {
+            display = service.CreateDisplayCallback(() => true, () =>
+            {
+                Assert.True(previewFocused);
+                queries++;
+                return s_file;
+            });
+            loading.TrySetResult();
+        };
+
+        var pending = service.ShowAsync(s_file);
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        display!();
+        Assert.Equal(0, queries);
+        previewFocused = true;
+        finish.SetResult();
+        await pending;
+        display();
+        display();
+        Assert.Equal(1, queries);
+        Assert.Equal(1, plays);
+        await service.CloseAsync();
+    }
+
+    [Fact]
     public async Task ChecksLiveSelectionBeforeDebouncedRefreshAndRetriesWhenItSettles()
     {
         var plays = 0;

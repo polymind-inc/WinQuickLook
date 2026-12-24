@@ -312,7 +312,8 @@ internal sealed class WindowService
 
             if (Previews.SelectedPath is not null)
             {
-                var display = Previews.CreateDisplayCallback(EnsureVisible, () => ExplorerService.GetSelection(_source)?.Path);
+                var source = _source;
+                var display = Previews.CreateDisplayCallback(EnsureVisible, () => ExplorerService.GetSourceSelection(source)?.Path);
                 root.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => display());
             }
         };

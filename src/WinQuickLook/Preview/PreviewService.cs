@@ -26,7 +26,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     // A queued reveal (including a slow-load indicator) belongs to one notification,
     // even when the same path is closed and reopened before the dispatcher runs.
-    public Action CreateDisplayCallback(Func<bool> ensureVisible, Func<string?> getSelection)
+    public Action CreateDisplayCallback(Func<bool> ensureVisible, Func<string?> getSourceSelection)
     {
         var version = _displayVersion;
         return () =>
@@ -38,7 +38,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             }
 
             // Explorer may have moved on before the selection debounce timer fires.
-            if (getSelection() != SelectedPath || version != _displayVersion)
+            if (getSourceSelection() != SelectedPath || version != _displayVersion)
             {
                 return;
             }
