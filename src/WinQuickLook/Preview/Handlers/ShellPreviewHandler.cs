@@ -96,7 +96,8 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         {
             token.ThrowIfCancellationRequested();
             // Only activate out-of-process handlers. The surrogate owns the preview UI.
-            PInvoke.CoCreateInstance(clsid, null, CLSCTX.CLSCTX_LOCAL_SERVER, out NativeHandler handler).ThrowOnFailure();
+            ShellInterfaces.CoCreateInstance(clsid, 0, CLSCTX.CLSCTX_LOCAL_SERVER,
+                typeof(NativeHandler).GUID, out NativeHandler handler).ThrowOnFailure();
             _handler = handler;
             token.ThrowIfCancellationRequested();
             return handler;
@@ -154,15 +155,12 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
 
         private void Unload()
         {
-            try
-            {
-                _handler?.Unload();
-            }
-            finally
-            {
-                _handler = null;
-                _source.Dispose();
-            }
+            // Dispose in reverse order on the Shell STA, including on a retry.
+            using var source = _source;
+            var handler = _handler;
+            _handler = null;
+            using var handlerScope = new UniqueComScope(handler);
+            handler?.Unload();
         }
 
         public async ValueTask CloseAsync()

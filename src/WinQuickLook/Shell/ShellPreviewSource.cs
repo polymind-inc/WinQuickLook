@@ -13,7 +13,7 @@ namespace WinQuickLook.Shell;
 
 internal sealed partial class ShellPreviewSource : IDisposable
 {
-    private ComObject? _stream;
+    private ComObject? _source;
 
     // CsWin32 normally shares COM wrappers. Only a unique wrapper can be
     // released deterministically to close the file after the handler unloads.
@@ -28,11 +28,12 @@ internal sealed partial class ShellPreviewSource : IDisposable
         {
             case IInitializeWithStream initializer:
                 SHCreateStreamOnFileW(path, STGM.STGM_READ | STGM.STGM_SHARE_DENY_NONE, out var stream).ThrowOnFailure();
-                _stream = (ComObject)(object)stream;
+                _source = (ComObject)(object)stream;
                 initializer.Initialize(stream, 0).ThrowOnFailure();
                 return handler;
             case IInitializeWithItem initializer:
-                PInvoke.SHCreateItemFromParsingName(path, null, out IShellItem item).ThrowOnFailure();
+                ShellInterfaces.SHCreateItemFromParsingName(path, 0, typeof(IShellItem).GUID, out var item).ThrowOnFailure();
+                _source = (ComObject)(object)item;
                 initializer.Initialize(item, 0).ThrowOnFailure();
                 return handler;
             case IInitializeWithFile:
@@ -61,7 +62,7 @@ internal sealed partial class ShellPreviewSource : IDisposable
 
     public void Dispose()
     {
-        _stream?.FinalRelease();
-        _stream = null;
+        _source?.FinalRelease();
+        _source = null;
     }
 }

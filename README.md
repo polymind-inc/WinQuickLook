@@ -95,7 +95,10 @@ and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs
 
 ### Build and test
 
-Use Windows with the .NET 11 SDK, the Windows 11 SDK (26100) and PowerShell 7.
+Use Windows with the .NET 11 SDK specified in [global.json](global.json),
+the Windows 11 SDK (26100) and PowerShell 7. When updating the SDK, regenerate
+the NuGet lock files with `dotnet restore WinQuickLook.slnx -p:Platform=x64 --force-evaluate`
+so the Native AOT compiler and linker versions match.
 Run the same x64 Release checks as CI from the repository root. This restores
 locked dependencies, builds the solution, runs tests and verifies formatting.
 It also checks that switching to an unpackaged build without cleaning includes

@@ -9,8 +9,6 @@ using Windows.Win32.System.SystemServices;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.WindowsAndMessaging;
 
-using IServiceProvider = Windows.Win32.System.Com.IServiceProvider;
-
 namespace WinQuickLook.Shell;
 
 internal static class ExplorerService
@@ -53,13 +51,16 @@ internal static class ExplorerService
 
         try
         {
-            var windows = ShellWindows.CreateInstance<IShellWindows>();
+            ShellInterfaces.CoCreateInstance(typeof(ShellWindows).GUID, 0, CLSCTX.CLSCTX_SERVER,
+                typeof(IShellWindows).GUID, out IShellWindows windows).ThrowOnFailure();
+            using var windowsScope = new UniqueComScope(windows);
 
             if (GetClassName(source) is "Progman" or "WorkerW")
             {
                 var empty = default(ComVariant);
                 var hr = windows.FindWindowSW(empty, empty, ShellWindowTypeConstants.SWC_DESKTOP, out _,
                     ShellWindowFindWindowOptions.SWFO_NEEDDISPATCH, out var desktop);
+                using var desktopScope = new UniqueComScope(desktop);
 
                 return hr.Value == 0 ? GetPath(desktop) : null;
             }
@@ -72,6 +73,7 @@ internal static class ExplorerService
             for (var i = 0; i < count; i++)
             {
                 var hr = windows.Item(ComVariant.Create(i), out var item);
+                using var itemScope = new UniqueComScope(item);
 
                 if (hr.Value == 0 && item is IWebBrowserApp browser &&
                     browser.get_HWND(out var handle).Succeeded && new HWND(handle.Value) == source &&
@@ -91,17 +93,19 @@ internal static class ExplorerService
 
     private static unsafe Selection? GetPath(IDispatch window)
     {
-        if (window is not IServiceProvider provider ||
-            provider.QueryService<IShellBrowser>(PInvoke.SID_STopLevelBrowser, out var browser).Failed)
+        if (window is not IShellServiceProvider provider ||
+            provider.QueryService(PInvoke.SID_STopLevelBrowser, typeof(IShellBrowser).GUID, out var browser).Failed)
         {
             return null;
         }
 
+        using var browserScope = new UniqueComScope(browser);
         if (browser.QueryActiveShellView(out var view).Failed)
         {
             return null;
         }
 
+        using var viewScope = new UniqueComScope(view);
         // Multiple Explorer tabs can share a top-level HWND.
         if (view is not IFolderView2 folder || view.GetWindow(out var hwnd).Failed ||
             !PInvoke.IsWindowVisible(hwnd) || folder.GetSelection(false, out var selection).Failed)
@@ -109,6 +113,7 @@ internal static class ExplorerService
             return null;
         }
 
+        using var selectionScope = new UniqueComScope(selection);
         if (selection is null)
         {
             return new Selection(null);
@@ -129,6 +134,7 @@ internal static class ExplorerService
             return null;
         }
 
+        using var fileScope = new UniqueComScope(file);
         if (file.GetDisplayName(SIGDN.SIGDN_FILESYSPATH, out var name).Failed)
         {
             return file.GetAttributes(SFGAO_FLAGS.SFGAO_FILESYSTEM, out var attributes).Succeeded &&

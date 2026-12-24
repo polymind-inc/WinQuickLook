@@ -1,4 +1,8 @@
 {
+  "sdk": {
+    "version": "11.0.101",
+    "rollForward": "disable"
+  },
   "test": {
     "runner": "Microsoft.Testing.Platform"
   }
