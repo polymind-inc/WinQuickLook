@@ -146,7 +146,7 @@ if ($saved.status -ne 'PendingCommit' -or $saved.targetPublishMode -ne 'Immediat
 $null = Invoke-Store Post "$path/commit"
 for ($attempt = 0; $attempt -lt 60; $attempt++) {
     $result = Invoke-Store Get "$path/status"
-    if ($result.status -in 'PreProcessing', 'Certification', 'Release', 'Publishing', 'Published') {
+    if ($result.status -in 'PreProcessing', 'Certification', 'Release', 'PendingPublication', 'Publishing', 'Published') {
         Write-Host "Store accepted submission $($draft.id) ($($result.status)). Track certification in Partner Center."
         return
     }

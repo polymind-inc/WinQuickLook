@@ -69,7 +69,12 @@ function Invoke-WebRequest {
         }
         "Post $appUrl/submissions/11/commit" { $state.committed = $true }
         "Get $appUrl/submissions/11/status" {
-            @{ status = $(if ($case -eq 'rejected') { 'CommitFailed' } else { 'PreProcessing' }) }
+            $status = switch ($case) {
+                rejected { 'CommitFailed' }
+                awaiting { 'PendingPublication' }
+                default { 'PreProcessing' }
+            }
+            @{ status = $status }
         }
         default { throw "Unexpected call to $Uri" }
     }
@@ -97,6 +102,7 @@ try {
         market = 'pricing differs'
         missing = 'Unexpected Store draft'
         rejected = 'CommitFailed'
+        awaiting = ''
         success = ''
     }
     foreach ($case in $cases.Keys) {
@@ -112,9 +118,9 @@ try {
         }
         $failure = ''
         try { & "$eng/Publish-Store.ps1" -Version 4.0.0 6>$null } catch { $failure = $_.Exception.Message }
-        if ($failure -notmatch $cases[$case] -or ($case -eq 'success' -and $failure)) { throw "$case failed: $failure" }
+        if ($failure -notmatch $cases[$case] -or (!$cases[$case] -and $failure)) { throw "$case failed: $failure" }
         if ($case -in 'busy', 'free', 'base', 'unknown', 'old' -and $state.created) { throw "$case created a draft." }
-        if ([bool]$state.committed -ne ($case -in 'rejected', 'success')) { throw "$case unexpected commit." }
+        if ([bool]$state.committed -ne ($case -in 'rejected', 'awaiting', 'success')) { throw "$case unexpected commit." }
         if ($state.upload -and (Test-Path -LiteralPath $state.upload)) { throw 'Temporary ZIP left behind.' }
     }
     $saved = $state.saved
