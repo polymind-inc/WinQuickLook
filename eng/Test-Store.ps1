@@ -51,6 +51,9 @@ try {
             try {
                 $xml = Read-PackageXml $package 'AppxManifest.xml'
                 Assert-PackageIdentity $xml.Package.Identity
+                if ($xml.Package.Properties.PublisherDisplayName -cne 'Tatsuro Shibamura') {
+                    throw "Unexpected PublisherDisplayName in $($app.FileName)"
+                }
                 & "$PSScriptRoot/Test-StoreLanguages.ps1" -Application $xml.Package -Resources $resources -Locales $locales
                 $application = $xml.Package.Applications.Application
                 if ($xml.Package.Identity.ProcessorArchitecture -ne $app.Architecture -or
