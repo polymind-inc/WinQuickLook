@@ -252,6 +252,18 @@ public sealed class AdvancedPreviewTests
         Assert.Contains("font-src https://a.invalid;", WebPreview.Header(null, new Uri("https://a.invalid/font")));
     }
 
+    [Fact]
+    public void FollowsOnlyLinksInsideTheDocument()
+    {
+        var assets = new HtmlAssets(@"C:\docs");
+        Assert.EndsWith(" + \"#usage\"", WebPreview.FragmentScript(assets, assets.BaseUri + "#usage"));
+        Assert.EndsWith(" + \"#\"", WebPreview.FragmentScript(assets, assets.BaseUri + "#"));
+        Assert.DoesNotContain("\"+alert", WebPreview.FragmentScript(assets, assets.BaseUri + "#\"+alert(1)+\""));
+        Assert.Null(WebPreview.FragmentScript(assets, assets.BaseUri + "other.html#usage"));
+        Assert.Null(WebPreview.FragmentScript(assets, "https://example.com/#usage"));
+        Assert.Null(WebPreview.FragmentScript(null, "https://example.com/#usage"));
+    }
+
     [Theory]
     [InlineData("582.4", 647)]
     [InlineData("40", 340)]

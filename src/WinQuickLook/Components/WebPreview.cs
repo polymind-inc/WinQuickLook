@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -119,6 +120,25 @@ internal static class WebPreview
     private static Task<string> RunAsync(CoreWebView2 core, string script, CancellationToken token) =>
         core.ExecuteScriptAsync(script).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
 
+    // The base address for assets turns a link inside the document into a link to another page.
+    internal static string? FragmentScript(HtmlAssets? assets, string uri) =>
+        assets is not null && uri.StartsWith(assets.BaseUri.AbsoluteUri + "#", StringComparison.Ordinal)
+            ? $"location.href = location.href.split('#')[0] + \"{JsonEncodedText.Encode(uri[assets.BaseUri.AbsoluteUri.Length..])}\""
+            : null;
+
+    private static async Task FollowFragmentAsync(CoreWebView2 core, string script)
+    {
+        try
+        {
+            await RunAsync(core, script, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // The preview can close in the meantime.
+            Debug.WriteLine(ex);
+        }
+    }
+
     private static async Task UpdatePageBackgroundAsync(CoreWebView2 core, bool dark)
     {
         try
@@ -211,10 +231,14 @@ internal static class WebPreview
             }
 
             var initial = true;
-            core.NavigationStarting += (_, args) =>
+            core.NavigationStarting += (sender, args) =>
             {
                 args.Cancel = !initial || !(args.Uri == "about:blank" || args.Uri.StartsWith("data:text/html", StringComparison.Ordinal));
                 initial = false;
+                if (FragmentScript(assets, args.Uri) is { } script)
+                {
+                    _ = FollowFragmentAsync(sender, script);
+                }
             };
 
             void OnLoaded(object sender, RoutedEventArgs args) => ApplyTheme(view, args);
