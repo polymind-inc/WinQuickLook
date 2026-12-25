@@ -86,8 +86,8 @@ It targets Windows 11 24H2 (build 26100) or later on x64 and ARM64. The Store li
 may still offer an earlier version with different system requirements.
 
 Press **Space** in Explorer, then use the arrow keys to preview other files in the
-same window. Press **Space** again or **Esc** to close it. The palette menu switches
-between system, light and dark themes for this session.
+same window. Press **Space** again or **Esc** to close it. Choose the system,
+light or dark theme from **Settings** in the tray menu.
 
 With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom images
 and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs.
