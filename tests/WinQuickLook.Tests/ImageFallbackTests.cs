@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -77,18 +78,22 @@ public sealed class ImageFallbackTests : IDisposable
         Assert.Equal((expectedWidth, expectedHeight), (transform.ScaledWidth, transform.ScaledHeight));
     }
 
-    [Fact]
-    public async Task ComparesIconPicturesByArea()
+    [Theory]
+    [InlineData(16, 1, 32, 1)]
+    [InlineData(32, 1, 32, 200)]
+    [InlineData(32, 200, 32, 1)]
+    public async Task PrefersLargeAndColorfulIconPictures(int height, int colors, int otherHeight, int otherColors)
     {
-        // Both pictures are 32 pixels wide. The first is 16 pixels high, the second 32.
-        byte[][] pictures = [Picture(32, 16), Picture(32, 32)];
+        // Both pictures are 32 pixels wide.
+        byte[][] pictures = [Picture(32, height, colors), Picture(32, otherHeight, otherColors)];
+        int[] heights = [height, otherHeight];
         using var icon = new MemoryStream();
         using var writer = new BinaryWriter(icon);
         writer.Write([0, 0, 1, 0, 2, 0]);
         var offset = 6 + 2 * 16;
         for (var i = 0; i < 2; i++)
         {
-            writer.Write([32, (byte)(16 * (i + 1)), 0, 0, 1, 0, 32, 0]);
+            writer.Write([32, (byte)heights[i], 0, 0, 1, 0, 32, 0]);
             writer.Write(pictures[i].Length);
             writer.Write(offset);
             offset += pictures[i].Length;
@@ -102,8 +107,10 @@ public sealed class ImageFallbackTests : IDisposable
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(TestContext.Current.CancellationToken);
         var frame = await ImagePreviewHandler.GetLargestFrameAsync(decoder, TestContext.Current.CancellationToken);
         Assert.Equal((32u, 32u), (frame.PixelWidth, frame.PixelHeight));
+        var pixels = (await frame.GetPixelDataAsync().AsTask(TestContext.Current.CancellationToken)).DetachPixelData();
+        Assert.Equal(Math.Max(colors, otherColors), pixels.Chunk(4).Select(pixel => pixel[0]).Distinct().Count());
 
-        static byte[] Picture(int width, int height)
+        static byte[] Picture(int width, int height, int colors)
         {
             // An icon stores a bitmap header with twice the height, the pixels and a one-bit mask.
             var bytes = new byte[40 + width * height * 4 + width / 8 * height];
@@ -112,6 +119,12 @@ public sealed class ImageFallbackTests : IDisposable
             bytes[8] = (byte)(height * 2);
             bytes[12] = 1;
             bytes[14] = 32;
+            for (var i = 0; i < width * height; i++)
+            {
+                bytes[40 + i * 4] = (byte)(i % colors);
+                bytes[43 + i * 4] = 255;
+            }
+
             return bytes;
         }
     }
