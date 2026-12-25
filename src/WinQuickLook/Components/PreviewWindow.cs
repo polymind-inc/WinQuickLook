@@ -4,6 +4,7 @@ using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
 
 using WinQuickLook.Preview;
 using WinQuickLook.Services;
@@ -65,6 +66,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         var (width, _) = UseWindowSize();
         var compact = width < 680;
         var details = Details(session);
+        var detailsTip = current is null ? details : details + Environment.NewLine + Strings.Format("Modified", current.Modified);
         // WinUI treats the entire LeftHeader as interactive. Content lets us reserve
         // pointer input for the button while keeping the file information draggable.
         var titleContent = Grid([GridSize.Auto, GridSize.Star(), GridSize.Auto], [GridSize.Star()],
@@ -75,15 +77,11 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 .Background(Theme.Ref("ControlFillColorDefaultBrush"))
                 .VerticalAlignment(VerticalAlignment.Center),
             VStack(0,
-                TextBlock(name).FontSize(14).SemiBold().MaxLines(1)
-                    .TextTrimming(TextTrimming.CharacterEllipsis)
-                    .ToolTip(path ?? name).AutomationName(name)
+                UseTitleText(name, path ?? name).FontSize(14).SemiBold().AutomationName(name)
                     .HeadingLevel(AutomationHeadingLevel.Level1)
                     .LiveRegion(AutomationLiveSetting.Polite),
-                TextBlock(details).FontSize(12).MaxLines(1)
-                    .TextTrimming(TextTrimming.CharacterEllipsis)
-                    .Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                    .ToolTip(current is null ? details : details + Environment.NewLine + Strings.Format("Modified", current.Modified)))
+                UseTitleText(details, detailsTip).FontSize(12)
+                    .Foreground(Theme.Ref("TextFillColorSecondaryBrush")))
                 .Margin(10, 0, 12, 0).VerticalAlignment(VerticalAlignment.Center).Grid(column: 1),
             current is null ? Empty() : OpenWithButton(current, Open, compact)
                 .IsEnabled(!switching).IsDragRegion(false).VerticalAlignment(VerticalAlignment.Center).Grid(column: 2))
@@ -115,6 +113,16 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         return Grid([GridSize.Star()], [GridSize.Star()],
             XamlHost(() => preview.Documents.Staging).Width(1).Height(1), layout)
             .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
+    }
+
+    private TextBlockElement UseTitleText(string text, string tip)
+    {
+        var tooltip = UseMemo(() => new ToolTip { Content = tip }, tip);
+        return TextBlock(text).MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
+            .HorizontalAlignment(HorizontalAlignment.Left)
+            .Set(label => ToolTipService.SetToolTip(label, tooltip))
+            // WinUI can keep a wide tooltip open as the pointer moves into the adjacent drag area.
+            .OnPointerExited((_, _) => tooltip.IsOpen = false);
     }
 
     private static Element OpenWithButton(PreviewContext item, Action<bool> open, bool compact)
