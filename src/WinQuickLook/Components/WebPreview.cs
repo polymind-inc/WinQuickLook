@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -19,15 +20,32 @@ namespace WinQuickLook.Components;
 
 internal static class WebPreview
 {
-    private static string Header(HtmlAssets? assets)
+    // The 800 px column of a Markdown document with its padding, and the tallest text that gets a smaller window.
+    private const double MarkdownWidth = 864;
+    private const double MarkdownHeight = 720;
+
+    // WebView2 fills an unstyled page with the dark color even if its text stays black.
+    // Canvas follows the color scheme of the page instead.
+    private const string PageBackground = """
+        if (![document.documentElement, document.body].some(e => {
+            const style = e && getComputedStyle(e);
+            return style && (style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none');
+        })) document.documentElement.style.backgroundColor = 'Canvas';
+        """;
+
+    // Pages with a font name it by this family.
+    internal const string FontFamily = "preview-font";
+
+    internal static string Header(HtmlAssets? assets, Uri? font)
     {
         var origin = assets?.BaseUri.GetLeftPart(UriPartial.Authority);
         var baseTag = assets is null ? "" : $"<base href=\"{assets.BaseUri}\">";
+        var fontRule = font is null ? "" : $"<style>@font-face {{ font-family:{FontFamily}; src:url({font}) }}</style>";
         return $"""
             <!doctype html><meta charset="utf-8">
             <meta http-equiv="x-dns-prefetch-control" content="off">
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' {origin}; img-src data: {origin}; base-uri {origin ?? "'none'"}; form-action 'none'">
-            {baseTag}
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline' {origin}; img-src data: {origin}; font-src {font?.GetLeftPart(UriPartial.Authority) ?? "'none'"}; base-uri {origin ?? "'none'"}; form-action 'none'">
+            {baseTag}{fontRule}
             """;
     }
 
@@ -68,8 +86,48 @@ internal static class WebPreview
         };
     }
 
+    // The font comes from memory. Every other request is denied.
+    private static void EnableFont(CoreWebView2 core, Uri uri, byte[] font)
+    {
+        var environment = core.Environment;
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, args) =>
+        {
+            // The document has an opaque origin, so the font needs a cross-origin header.
+            args.Response = args.Request.Method == "GET" && args.Request.Uri == uri.AbsoluteUri &&
+                args.ResourceContext == CoreWebView2WebResourceContext.Font
+                ? environment.CreateWebResourceResponse(new MemoryStream(font, writable: false).AsRandomAccessStream(), 200, "OK",
+                    "Content-Type: application/octet-stream\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: no-store")
+                : environment.CreateWebResourceResponse(null, 403, "Forbidden", "");
+        };
+    }
+
+    // Scripts from the app still run while the scripts of the page are disabled.
+    private static Task<string> RunAsync(CoreWebView2 core, string script, CancellationToken token) =>
+        core.ExecuteScriptAsync(script).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
+
+    private static async Task CheckFontAsync(CoreWebView2 core, CancellationToken token)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            switch (await RunAsync(core, "[...document.fonts][0]?.status", token))
+            {
+                case "\"loaded\"":
+                    return;
+                case "\"loading\"":
+                    await Task.Delay(50, token);
+                    break;
+                default:
+                    // The browser would silently show the samples in another font.
+                    throw new InvalidDataException("Unable to load the font.");
+            }
+        }
+
+        throw new TimeoutException();
+    }
+
     public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
-        PreviewSize? size, CancellationToken token)
+        PreviewSize? size, CancellationToken token, byte[]? font = null)
     {
         if (Encoding.UTF8.GetByteCount(html) >= 2_000_000)
         {
@@ -78,10 +136,17 @@ internal static class WebPreview
 
         var view = new WebView2 { IsTabStop = false };
         var page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
+        var markdown = context.Extension.ToLowerInvariant() is ".md" or ".markdown";
         if (!page)
         {
             // Generated documents share the window surface. HTML files keep the browser's page color.
             view.DefaultBackgroundColor = Colors.Transparent;
+        }
+
+        if (markdown)
+        {
+            // Lay out the text at its full column width to measure the height below.
+            (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
         }
 
         staging.Children.Add(view);
@@ -102,10 +167,17 @@ internal static class WebPreview
             core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
             core.DownloadStarting += (_, args) => args.Cancel = true;
             HtmlAssets? assets = null;
-            if (page && Path.GetDirectoryName(context.Path) is { } directory)
+            if ((page || markdown) && Path.GetDirectoryName(context.Path) is { } directory)
             {
                 assets = new HtmlAssets(directory);
                 EnableAssets(core, assets);
+            }
+
+            Uri? fontUri = null;
+            if (font is not null)
+            {
+                fontUri = new Uri($"https://{Guid.NewGuid():N}.invalid/font");
+                EnableFont(core, fontUri, font);
             }
 
             var initial = true;
@@ -136,7 +208,7 @@ internal static class WebPreview
             core.NavigationCompleted += OnNavigationCompleted;
             try
             {
-                core.NavigateToString(Header(assets) + html);
+                core.NavigateToString(Header(assets, fontUri) + html);
                 if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10), token))
                 {
                     throw new InvalidDataException("Unable to load the preview document.");
@@ -145,6 +217,21 @@ internal static class WebPreview
             finally
             {
                 core.NavigationCompleted -= OnNavigationCompleted;
+            }
+
+            if (page)
+            {
+                await RunAsync(core, PageBackground, token);
+            }
+            else if (markdown)
+            {
+                var text = await RunAsync(core, "document.body.getBoundingClientRect().height", token);
+                size = FitMarkdown(text);
+                (view.Width, view.Height) = (double.NaN, double.NaN);
+            }
+            else if (font is not null)
+            {
+                await CheckFontAsync(core, token);
             }
 
             view.IsTabStop = true;
@@ -167,4 +254,9 @@ internal static class WebPreview
             staging.Children.Remove(view);
         }
     }
+
+    internal static PreviewSize? FitMarkdown(string height) =>
+        double.TryParse(height, CultureInfo.InvariantCulture, out var value) && value is > 0 and <= MarkdownHeight
+            ? new PreviewSize(MarkdownWidth + 16, Math.Max(PreviewSize.Summary.Height, Math.Ceiling(value) + 64))
+            : null;
 }

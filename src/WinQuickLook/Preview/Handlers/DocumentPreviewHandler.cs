@@ -18,8 +18,9 @@ namespace WinQuickLook.Preview.Handlers;
 
 internal sealed class DocumentPreviewHandler : IPreviewHandler
 {
+    // Raw HTML has the same limits as an HTML file. WebPreview blocks its scripts and network access.
     private static readonly Lazy<MarkdownPipeline> s_markdown = new(() => new MarkdownPipelineBuilder()
-        .UsePipeTables().UseTaskLists().UseEmphasisExtras().DisableHtml().Build());
+        .UsePipeTables().UseTaskLists().UseEmphasisExtras().Build());
 
     private Grid? _staging;
 
@@ -124,7 +125,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
     };
 
     // LayerFillColorDefault, so generated documents match the native previews over Mica.
-    private const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
+    internal const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
 
     private const string CodeStyles = """
         <style>
@@ -149,6 +150,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         p { margin:.65em 0 } a { color:var(--accent) } img { max-width:100% }
         pre,code { background:#8882; border-radius:5px; font:14px/1.6 Consolas,monospace }
         pre { overflow:auto; padding:12px 16px } code { padding:2px 4px } pre code { background:none; padding:0 }
+        kbd { background:#8881; border:1px solid #8886; border-radius:4px; padding:1px 5px; font:13px/1.4 Consolas,monospace }
         blockquote { border-left:3px solid var(--accent); padding:2px 16px; margin:1em 0; background:#8881 }
         table { border-collapse:collapse } td,th { border:1px solid #8886; padding:5px 12px }
         th { background:#8881 } ul,ol { padding-left:24px }

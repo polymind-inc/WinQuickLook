@@ -32,12 +32,17 @@ internal static class PreviewBounds
         if (size.Kind == PreviewSizeKind.Image)
         {
             minWidth = MinImageWidth;
-            // Bitmap dimensions are physical pixels. Keep large images in the normal window.
+            // Bitmap dimensions are physical pixels.
             width = size.Width + 48 * scale;
             height = size.Height + 96 * scale;
             if (width > normal.Width || height > normal.Height)
             {
-                return normal;
+                // Large images fill the window, so it takes their shape. The title bar and frame need the rest.
+                var frame = 16 * scale;
+                var title = 56 * scale;
+                var fit = Math.Min(1, Math.Min((normal.Width - frame) / size.Width, (normal.Height - title) / size.Height));
+                width = size.Width * fit + frame;
+                height = size.Height * fit + title;
             }
         }
         else if (size.Kind != PreviewSizeKind.Window)

@@ -69,7 +69,12 @@ public sealed class PreviewBoundsTests
     [InlineData(96, 16, 16, 480, 320)]
     [InlineData(96, 640, 480, 688, 576)]
     [InlineData(144, 640, 480, 720, 624)]
-    [InlineData(96, 1920, 1080, 1306, 790)]
+    // Large images give the window their shape within the normal size.
+    [InlineData(96, 1920, 1080, 1306, 782)]
+    [InlineData(96, 1300, 200, 1306, 320)]
+    [InlineData(96, 2400, 300, 1306, 320)]
+    [InlineData(96, 300, 2000, 480, 790)]
+    [InlineData(144, 4000, 3000, 965, 790)]
     public void FitsImagePixelsWithScaledWindowChrome(int dpi, int width, int height, int expectedWidth, int expectedHeight)
     {
         var size = PreviewBounds.Fit(new SizeInt32(1306, 790), (uint)dpi, new PreviewSize(width, height, PreviewSizeKind.Image));

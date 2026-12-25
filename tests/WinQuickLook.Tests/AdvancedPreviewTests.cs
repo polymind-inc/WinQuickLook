@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 using Windows.Win32.Foundation;
 
+using WinQuickLook.Components;
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
 using WinQuickLook.Shell;
@@ -86,9 +87,13 @@ public sealed class AdvancedPreviewTests
     [InlineData("app.vue", typeof(DocumentPreviewHandler))]
     [InlineData("Guide.HTM", typeof(DocumentPreviewHandler))]
     [InlineData("Code.cs", typeof(DocumentPreviewHandler))]
+    [InlineData("Sans.TTF", typeof(FontPreviewHandler))]
+    [InlineData("Gothic.ttc", typeof(FontPreviewHandler))]
+    [InlineData("web.woff2", typeof(FontPreviewHandler))]
     public void RoutesFilesButSkipsDirectories(string name, Type expected)
     {
-        IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new PdfPreviewHandler(), new MediaPreviewHandler()];
+        IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new FontPreviewHandler(new DocumentPreviewHandler()),
+            new PdfPreviewHandler(), new MediaPreviewHandler()];
         var context = new PreviewContext(name, 100, default, default);
         Assert.IsType(expected, Assert.Single(handlers, handler => handler.CanHandle(context)));
         Assert.DoesNotContain(handlers, handler => handler.CanHandle(context with { Size = null }));
@@ -224,12 +229,40 @@ public sealed class AdvancedPreviewTests
     }
 
     [Fact]
-    public void FormatsMarkdownTablesAndEscapesRawHtml()
+    public void FormatsMarkdownTablesAndKeepsRawHtml()
     {
-        var result = DocumentPreviewHandler.Format(".MD", "# Title\n\nA | B\n--- | ---\n1 | 2\n\n<script>alert(1)</script>");
+        var result = DocumentPreviewHandler.Format(".MD", "# Title\n\nA | B\n--- | ---\n1 | 2\n\n<p align=\"center\">Press <kbd>Space</kbd></p>");
         Assert.Contains("<h1>Title</h1>", result.Html);
         Assert.Contains("<table>", result.Html);
-        Assert.DoesNotContain("<script>", result.Html);
+        Assert.Contains("<p align=\"center\">Press <kbd>Space</kbd></p>", result.Html);
+    }
+
+    [Fact]
+    public void BlocksScriptsAndLimitsRequestsToThePreview()
+    {
+        var plain = WebPreview.Header(null, null);
+        Assert.Contains("default-src 'none'", plain);
+        Assert.Contains("font-src 'none'", plain);
+        Assert.DoesNotContain("script-src", plain);
+        Assert.DoesNotContain("https:", plain);
+
+        var assets = new HtmlAssets(@"C:\docs");
+        var origin = assets.BaseUri.GetLeftPart(UriPartial.Authority);
+        Assert.Contains($"img-src data: {origin};", WebPreview.Header(assets, null));
+        Assert.Contains("font-src https://a.invalid;", WebPreview.Header(null, new Uri("https://a.invalid/font")));
+    }
+
+    [Theory]
+    [InlineData("582.4", 647)]
+    [InlineData("40", 340)]
+    [InlineData("720", 784)]
+    [InlineData("720.5", null)]
+    [InlineData("null", null)]
+    public void ShrinksForShortMarkdown(string measured, int? expectedHeight)
+    {
+        var size = WebPreview.FitMarkdown(measured);
+        Assert.Equal(expectedHeight, (int?)size?.Height);
+        Assert.Equal(expectedHeight is null ? null : 880, (int?)size?.Width);
     }
 
     [Fact]

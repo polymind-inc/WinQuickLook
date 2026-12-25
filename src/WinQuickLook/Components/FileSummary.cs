@@ -58,7 +58,7 @@ internal static class FileSummary
             {
                 TextBlock(row.Label).FontSize(12).Margin(0, 2, 12, 2)
                     .Foreground(Theme.Ref("TextFillColorSecondaryBrush")).Grid(row: index, column: 0),
-                TextBlock(row.Value).FontSize(12).Margin(0, 2, 0, 2).MaxLines(1)
+                TextBlock(row.Value).FontSize(12).Margin(0, 2, 0, 2).MaxLines(2).TextWrapping(TextWrapping.Wrap)
                     .TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(row.Value).Grid(row: index, column: 1)
             })]);
     }

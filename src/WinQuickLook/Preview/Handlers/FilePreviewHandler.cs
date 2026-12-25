@@ -40,7 +40,8 @@ internal sealed class FilePreviewHandler : IPreviewHandler
 
         return new PreviewSession(context, () => FileSummary.Render(context, type, image))
         {
-            PreferredSize = PreviewSize.Summary
+            PreferredSize = PreviewSize.Summary,
+            Detail = detail
         };
     }
 }
