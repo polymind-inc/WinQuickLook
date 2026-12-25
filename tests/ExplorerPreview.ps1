@@ -17,6 +17,8 @@ public static class PreviewTestWindow
 {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr hwnd);
 }
 '@
 
@@ -173,6 +175,13 @@ try {
     $window.Document.SelectItem($window.Document.Folder.ParseName('SampleFolder'), 29)
     Send-ExplorerKey ' '
     Assert-Preview 'SampleFolder'
+    # Both depend on the OverlappedPresenter cast, which Native AOT can trim.
+    $app.Refresh()
+    $preview = $app.MainWindowHandle
+    $width = [System.Windows.Automation.AutomationElement]::FromHandle($preview).Current.BoundingRectangle.Width
+    $limit = 640 * [PreviewTestWindow]::GetDpiForWindow($preview) / 96
+    if ($width -gt $limit) { throw "Folder preview did not shrink to its content ($width px)" }
+    if (!([PreviewTestWindow]::GetWindowLong($preview, -20) -band 8)) { throw 'Preview is not above Explorer' }
     Send-ExplorerKey '{ESC}'
     Assert-Preview
     if ($Gif) { & "$PSScriptRoot/ExplorerGif.ps1" }
