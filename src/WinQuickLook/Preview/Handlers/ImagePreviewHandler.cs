@@ -42,6 +42,15 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
         using var input = stream.AsRandomAccessStream();
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        if (decoder.FrameCount > 1 && context.Extension.Equals(".ico", StringComparison.OrdinalIgnoreCase))
+        {
+            var largest = await GetLargestFrameAsync(decoder, cancellationToken);
+            using var bitmap = await largest.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied).AsTask(cancellationToken);
+            var source = new SoftwareBitmapSource();
+            await source.SetBitmapAsync(bitmap).AsTask(cancellationToken);
+            return ImagePreview.Create(context, source, new PreviewSize(largest.PixelWidth, largest.PixelHeight, PreviewSizeKind.Image));
+        }
+
         var width = decoder.OrientedPixelWidth;
         var height = decoder.OrientedPixelHeight;
         var image = CreateBitmap(width, height, MaxDecodeSize);
@@ -50,6 +59,22 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
         await image.SetSourceAsync(input).AsTask(cancellationToken);
 
         return ImagePreview.Create(context, image, new PreviewSize(width, height, PreviewSizeKind.Image));
+    }
+
+    // Icons hold one picture in several sizes and usually list the smallest first.
+    internal static async Task<BitmapFrame> GetLargestFrameAsync(BitmapDecoder decoder, CancellationToken cancellationToken)
+    {
+        var largest = await decoder.GetFrameAsync(0).AsTask(cancellationToken);
+        for (var i = 1u; i < decoder.FrameCount; i++)
+        {
+            var frame = await decoder.GetFrameAsync(i).AsTask(cancellationToken);
+            if (frame.PixelWidth > largest.PixelWidth)
+            {
+                largest = frame;
+            }
+        }
+
+        return largest;
     }
 
     internal static bool IsCandidate(Stream stream, string extension)

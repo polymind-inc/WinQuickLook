@@ -57,6 +57,17 @@ public sealed class ImageFallbackTests : IDisposable
     }
 
     [Fact]
+    public async Task ShowsTheLargestPictureInAnIcon()
+    {
+        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "Icon.ico"));
+        using var input = stream.AsRandomAccessStream();
+        var decoder = await BitmapDecoder.CreateAsync(input).AsTask(TestContext.Current.CancellationToken);
+        Assert.True(decoder.PixelWidth < 256);
+        var frame = await ImagePreviewHandler.GetLargestFrameAsync(decoder, TestContext.Current.CancellationToken);
+        Assert.Equal(256u, frame.PixelWidth);
+    }
+
+    [Fact]
     public async Task SkipsOrdinaryTextAndReleasesCorruptAndCancelledImages()
     {
         using var text = new MemoryStream("an ordinary text file"u8.ToArray());

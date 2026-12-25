@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>Нажмите пробел для предварительного просмотра.</value></data>
   <data name="Modified" xml:space="preserve"><value>Последнее изменение {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Создано {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Изменено</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Создано</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Расположение</value></data>
   <data name="Hide" xml:space="preserve"><value>Скрыть просмотр</value></data>
   <data name="Show" xml:space="preserve"><value>Показать просмотр</value></data>
   <data name="Startup" xml:space="preserve"><value>Запуск при входе в систему</value></data>

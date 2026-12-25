@@ -24,7 +24,7 @@ internal sealed class FilePreviewHandler : IPreviewHandler
             ? await StorageFolder.GetFolderFromPathAsync(context.Path).AsTask(cancellationToken)
             : await StorageFile.GetFileFromPathAsync(context.Path).AsTask(cancellationToken);
 
-        var type = detail is null ? item.DisplayType : $"{item.DisplayType}   ·   {detail}";
+        var type = detail is null ? item.DisplayType : $"{item.DisplayType} · {detail}";
 
         using var thumbnail = await item.GetThumbnailAsync(ThumbnailMode.SingleItem, 192, ThumbnailOptions.UseCurrentScale)
             .AsTask(cancellationToken);

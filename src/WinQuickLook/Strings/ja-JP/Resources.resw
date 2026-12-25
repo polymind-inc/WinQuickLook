@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>スペースキーを押すとここにプレビューが表示されます。</value></data>
   <data name="Modified" xml:space="preserve"><value>更新日時  {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>作成日  {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>更新日時</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>作成日時</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>場所</value></data>
   <data name="Hide" xml:space="preserve"><value>プレビューを隠す</value></data>
   <data name="Show" xml:space="preserve"><value>プレビューを表示</value></data>
   <data name="Startup" xml:space="preserve"><value>サインイン時に自動で起動する</value></data>

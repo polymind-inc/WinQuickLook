@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>按空格键在此处预览。</value></data>
   <data name="Modified" xml:space="preserve"><value>最后修改 {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>创建于 {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>修改时间</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>创建时间</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>位置</value></data>
   <data name="Hide" xml:space="preserve"><value>隐藏预览</value></data>
   <data name="Show" xml:space="preserve"><value>显示预览</value></data>
   <data name="Startup" xml:space="preserve"><value>登录时启动</value></data>

@@ -1,10 +1,13 @@
 ﻿using System;
+using System.Numerics;
 
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+
+using Windows.UI.ViewManagement;
 
 using static Microsoft.UI.Reactor.Factories;
 
@@ -20,16 +23,27 @@ internal static class PreviewCommandBar
     public static Element Render(Element commands) =>
         Border(commands)
             .Background(Theme.Ref("AcrylicInAppFillColorDefaultBrush"))
-            .WithBorder(Theme.Ref("CardStrokeColorDefaultBrush"))
-            .CornerRadius(10).Padding(4).Margin(bottom: 16)
+            .WithBorder(Theme.Ref("SurfaceStrokeColorFlyoutBrush"))
+            .CornerRadius(8).Padding(4).Margin(bottom: 16)
             .HorizontalAlignment(HorizontalAlignment.Center)
             .VerticalAlignment(VerticalAlignment.Bottom)
-            .OnMountAdd(bar => bar.Loaded += OnLoaded)
+            .OnMountAdd(bar =>
+            {
+                bar.Shadow = new ThemeShadow();
+                bar.Translation = new Vector3(0, 0, 32);
+                bar.OpacityTransition = new UISettings().AnimationsEnabled
+                    ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(167) }
+                    : null;
+                bar.Loaded += OnLoaded;
+            })
             .OnUnmountAdd(bar =>
             {
                 bar.Loaded -= OnLoaded;
                 bar.IsHitTestVisible = true;
+                bar.OpacityTransition = null;
                 bar.Opacity = 1;
+                bar.Shadow = null;
+                bar.Translation = default;
             });
 
     private static void OnLoaded(object sender, RoutedEventArgs args)

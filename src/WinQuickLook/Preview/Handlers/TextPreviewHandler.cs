@@ -41,24 +41,53 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
     {
         var (text, encoding, truncated) = await Task.Run(() => ReadAsync(context.Path, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var detail = truncated ? $"{encoding}   ·   {Strings.Get("Truncated")}" : encoding;
+        var detail = truncated ? $"{encoding} · {Strings.Get("Truncated")}" : encoding;
 
         return new PreviewSession(context, () => text.Length == 0
             ? PreviewHost.Center(TextBlock(Strings.Get("EmptyText")))
             : ScrollViewer(TextBlock(text)
                 .FontFamily("Consolas")
-                .FontSize(15)
-                .LineHeight(23)
+                .FontSize(14)
+                .LineHeight(22)
                 .TextWrapping(TextWrapping.Wrap)
                 .IsTextSelectionEnabled()
-                .Margin(22, 18))
+                .Margin(24, 16))
                 .HorizontalScrollMode(ScrollMode.Disabled)
                 .Set(viewer => viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled)
                 .HorizontalContentAlignment(HorizontalAlignment.Stretch))
         {
+            PreferredSize = text.Length == 0 ? PreviewSize.Summary : FitText(text, wrap: true),
             Glyph = "\uE8A5",
             Detail = detail
         };
+    }
+
+    // Short files do not need the full window. Longer files keep the normal size.
+    internal static PreviewSize? FitText(string text, bool wrap)
+    {
+        const int columns = 88;
+        const int maxRows = 32;
+        var rows = 0;
+        var widest = columns;
+        foreach (var line in text.AsSpan().TrimEnd().EnumerateLines())
+        {
+            var cells = 0;
+            foreach (var character in line)
+            {
+                // CJK characters take two columns in the fallback font.
+                cells += character == '\t' ? 4 : character >= 0x1100 ? 2 : 1;
+            }
+
+            rows += wrap ? Math.Max(1, (cells + columns - 1) / columns) : 1;
+            if (rows > maxRows)
+            {
+                return null;
+            }
+
+            widest = wrap ? columns : Math.Max(widest, cells);
+        }
+
+        return new PreviewSize(widest * 8 + 96, Math.Max(PreviewSize.Summary.Height, rows * 22 + 112));
     }
 
     internal static async Task<(string Text, string EncodingName, bool Truncated)> ReadAsync(string path, CancellationToken token)

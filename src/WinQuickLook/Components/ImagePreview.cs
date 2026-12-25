@@ -1,12 +1,14 @@
 ﻿using System;
 using System.Threading.Tasks;
 
+using Microsoft.UI;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 
 using WinQuickLook.Preview;
 
@@ -51,6 +53,12 @@ internal sealed class ImagePreview
         var preview = size is { Kind: PreviewSizeKind.Image } bitmap
             ? new ImagePreview(source, bitmap.Width, bitmap.Height)
             : new ImagePreview(source, 0, 0);
+        if (source is SvgImageSource)
+        {
+            // Drawings usually assume a light page. Dark strokes disappear on the dark theme.
+            preview._viewer.Background = new SolidColorBrush(Colors.White);
+        }
+
         AutomationProperties.SetName(preview._image, context.Name);
         return new PreviewSession(context, () => XamlHost(() => preview._viewer), preview.ReleaseAsync)
         {
@@ -63,7 +71,7 @@ internal sealed class ImagePreview
 
     private Element Commands() => HStack(4,
         ZoomButton("\uE71F", "ZoomOut", () => Zoom(_viewer.ZoomFactor / 1.25f)),
-        Button(TextBlock(Percentage).FontSize(13).SemiBold().Set(label => _percentage = label), () => Zoom((float)(1 / _baseScale)))
+        Button(TextBlock(Percentage).FontSize(14).SemiBold().Set(label => _percentage = label), () => Zoom((float)(1 / _baseScale)))
             .SubtleButton().Padding(0).Size(68, 32).AutomationName(Strings.Get("OriginalSize")).ToolTip(Strings.Get("OriginalSize")),
         ZoomButton("\uE8A3", "ZoomIn", () => Zoom(_viewer.ZoomFactor * 1.25f)),
         PreviewCommandBar.Divider(),

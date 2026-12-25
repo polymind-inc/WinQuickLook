@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>Premi la barra spaziatrice per visualizzare qui l'anteprima.</value></data>
   <data name="Modified" xml:space="preserve"><value>Ultima modifica {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Creato il {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Ultima modifica</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Data creazione</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Percorso</value></data>
   <data name="Hide" xml:space="preserve"><value>Nascondi anteprima</value></data>
   <data name="Show" xml:space="preserve"><value>Mostra anteprima</value></data>
   <data name="Startup" xml:space="preserve"><value>Avvia all'accesso</value></data>

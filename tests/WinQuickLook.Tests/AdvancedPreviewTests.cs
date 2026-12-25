@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -19,7 +20,7 @@ public sealed class AdvancedPreviewTests
     public void ShowsDisplayedResolutionOnlyForTheCurrentVideo()
     {
         var portrait = new PreviewSize(1080, 1920, PreviewSizeKind.Video);
-        Assert.Equal("1080 × 1920   ·   MP4", MediaPreviewHandler.FormatDetail(".Mp4", portrait));
+        Assert.Equal("1080 × 1920 · MP4", MediaPreviewHandler.FormatDetail(".Mp4", portrait));
         Assert.Equal("MOV", MediaPreviewHandler.FormatDetail(".mov", portrait with { Width = 0 }));
         Assert.Equal("MKV", MediaPreviewHandler.FormatDetail(".mkv", null));
         Assert.Equal("FLAC", MediaPreviewHandler.FormatDetail(".flac", null));
@@ -85,6 +86,8 @@ public sealed class AdvancedPreviewTests
     [InlineData("app.vue", typeof(DocumentPreviewHandler))]
     [InlineData("Guide.HTM", typeof(DocumentPreviewHandler))]
     [InlineData("Code.cs", typeof(DocumentPreviewHandler))]
+    [InlineData("data.CSV", typeof(DocumentPreviewHandler))]
+    [InlineData("data.tsv", typeof(DocumentPreviewHandler))]
     public void RoutesFilesButSkipsDirectories(string name, Type expected)
     {
         IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new PdfPreviewHandler(), new MediaPreviewHandler()];
@@ -101,6 +104,8 @@ public sealed class AdvancedPreviewTests
     [InlineData("page.html", 0)]
     [InlineData("notes.markdown", TextPreviewHandler.MaxBytes + 1)]
     [InlineData("code.csx", TextPreviewHandler.MaxBytes + 1)]
+    [InlineData("data.csv", 0)]
+    [InlineData("data.csv", TextPreviewHandler.MaxBytes + 1)]
     public void FallsBackToTextForEmptyOrOversizedDocuments(string name, long size)
     {
         var context = new PreviewContext(name, size, default, default);
@@ -229,6 +234,17 @@ public sealed class AdvancedPreviewTests
         Assert.Contains("<h1>Title</h1>", result.Html);
         Assert.Contains("<table>", result.Html);
         Assert.DoesNotContain("<script>", result.Html);
+    }
+
+    [Fact]
+    public void NamesJsonAndUsesAnIconForEachKindOfDocument()
+    {
+        Assert.Equal("JSON", DocumentPreviewHandler.Format(".JSON", "{}").Kind);
+        Assert.Equal("JavaScript", DocumentPreviewHandler.Format(".js", "{}").Kind);
+        string[] glyphs = [DocumentPreviewHandler.Glyph(".Html"), DocumentPreviewHandler.Glyph(".MD"),
+            DocumentPreviewHandler.Glyph(".csv"), DocumentPreviewHandler.Glyph(".cs")];
+        Assert.Equal(glyphs.Length, glyphs.Distinct().Count());
+        Assert.Equal(DocumentPreviewHandler.Glyph(".cs"), DocumentPreviewHandler.Glyph(".json"));
     }
 
     [Fact]

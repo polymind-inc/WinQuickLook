@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -67,7 +68,8 @@ internal static class WebPreview
         };
     }
 
-    public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, CancellationToken token)
+    public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
+        PreviewSize? size, CancellationToken token)
     {
         if (Encoding.UTF8.GetByteCount(html) >= 2_000_000)
         {
@@ -75,6 +77,13 @@ internal static class WebPreview
         }
 
         var view = new WebView2 { IsTabStop = false };
+        var page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
+        if (!page)
+        {
+            // Generated documents share the window surface. HTML files keep the browser's page color.
+            view.DefaultBackgroundColor = Colors.Transparent;
+        }
+
         staging.Children.Add(view);
 
         try
@@ -93,8 +102,7 @@ internal static class WebPreview
             core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
             core.DownloadStarting += (_, args) => args.Cancel = true;
             HtmlAssets? assets = null;
-            if (context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml" &&
-                Path.GetDirectoryName(context.Path) is { } directory)
+            if (page && Path.GetDirectoryName(context.Path) is { } directory)
             {
                 assets = new HtmlAssets(directory);
                 EnableAssets(core, assets);
@@ -147,7 +155,7 @@ internal static class WebPreview
                 view.Close();
                 return ValueTask.CompletedTask;
             })
-            { Glyph = "\uE774", Detail = detail };
+            { Glyph = glyph, Detail = detail, PreferredSize = size };
         }
         catch
         {

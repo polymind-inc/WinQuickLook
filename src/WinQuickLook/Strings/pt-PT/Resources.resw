@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>Prima a barra de espaço para pré-visualizar o ficheiro aqui.</value></data>
   <data name="Modified" xml:space="preserve"><value>Última modificação {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Criado em {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Modificado em</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Criado em</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Localização</value></data>
   <data name="Hide" xml:space="preserve"><value>Ocultar pré-visualização</value></data>
   <data name="Show" xml:space="preserve"><value>Mostrar pré-visualização</value></data>
   <data name="Startup" xml:space="preserve"><value>Iniciar com o Windows</value></data>

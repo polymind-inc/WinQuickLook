@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>Drücken Sie die Leertaste, um hier eine Vorschau anzuzeigen.</value></data>
   <data name="Modified" xml:space="preserve"><value>Zuletzt geändert {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Erstellt {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Geändert am</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Erstellt am</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Ort</value></data>
   <data name="Hide" xml:space="preserve"><value>Vorschau ausblenden</value></data>
   <data name="Show" xml:space="preserve"><value>Vorschau anzeigen</value></data>
   <data name="Startup" xml:space="preserve"><value>Bei Anmeldung starten</value></data>

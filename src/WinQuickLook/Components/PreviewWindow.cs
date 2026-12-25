@@ -172,7 +172,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
         if (session?.Detail is { } detail)
         {
-            details = $"{detail}   ·   {details}";
+            details = $"{detail} · {details}";
         }
 
         return details;

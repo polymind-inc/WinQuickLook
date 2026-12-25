@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>Naciśnij spację, aby zobaczyć tutaj podgląd.</value></data>
   <data name="Modified" xml:space="preserve"><value>Ostatnia zmiana {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Utworzono {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Zmodyfikowano</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Utworzono</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Lokalizacja</value></data>
   <data name="Hide" xml:space="preserve"><value>Ukryj podgląd</value></data>
   <data name="Show" xml:space="preserve"><value>Pokaż podgląd</value></data>
   <data name="Startup" xml:space="preserve"><value>Uruchamiaj przy logowaniu</value></data>

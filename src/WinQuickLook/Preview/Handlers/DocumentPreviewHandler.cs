@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using ColorCode;
+using ColorCode.Styling;
 
 using Markdig;
 
@@ -33,15 +34,25 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         Supports(context.Extension);
 
     internal static bool Supports(string extension) =>
-        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" ||
-        IsServerSource(extension) || Language(extension) is not null;
+        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" or ".csv" or ".tsv" ||
+        IsCode(extension);
+
+    private static bool IsCode(string extension) => IsServerSource(extension) || Language(extension) is not null;
+
+    internal static string Glyph(string extension) => extension.ToLowerInvariant() switch
+    {
+        ".html" or ".htm" or ".xhtml" => "\uE774",
+        ".md" or ".markdown" => "\uE8A5",
+        ".csv" or ".tsv" => "\uE80A",
+        _ => "\uE943"
+    };
 
     private static bool IsServerSource(string extension) => extension.ToLowerInvariant() is
         ".asp" or ".aspx" or ".asax" or ".asmx" or ".ascx" or ".master";
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
-        var (html, detail) = await Task.Run(async () =>
+        var (html, detail, size) = await Task.Run(async () =>
         {
             var (text, encoding, truncated) = await TextPreviewHandler.ReadAsync(context.Path, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
@@ -52,23 +63,29 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
             }
 
             var document = Format(context.Extension, text);
-            return (document.Html, $"{document.Kind}   ·   {encoding}");
+            return (document.Html, $"{document.Kind} · {encoding}",
+                IsCode(context.Extension) ? TextPreviewHandler.FitText(text, wrap: false) : null);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(Staging, context, html, detail, cancellationToken);
+        return await WebPreview.CreateAsync(Staging, context, html, detail, Glyph(context.Extension), size, cancellationToken);
     }
 
     internal static (string Kind, string Html) Format(string extension, string text)
     {
         if (extension.ToLowerInvariant() is ".md" or ".markdown")
         {
-            return ("Markdown", DocumentStyles + Markdown.ToHtml(text, s_markdown.Value));
+            return ("Markdown", Surface + DocumentStyles + Markdown.ToHtml(text, s_markdown.Value));
+        }
+
+        if (extension.ToLowerInvariant() is ".csv" or ".tsv")
+        {
+            return ("CSV", CsvTable.Render(text, extension));
         }
 
         if (IsServerSource(extension))
         {
-            return ("ASP", $"{CodeStyles}<main><pre>{WebUtility.HtmlEncode(text)}</pre></main>");
+            return ("ASP", $"{Surface}{CodeStyles}<main><pre>{WebUtility.HtmlEncode(text)}</pre></main>");
         }
 
         if (Language(extension) is not { } language)
@@ -82,11 +99,13 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
             throw new InvalidDataException("Use the plain text preview for non-XML content.");
         }
 
-        var formatter = new HtmlClassFormatter();
+        var formatter = new HtmlClassFormatter(StyleDictionary.DefaultLight);
+        var dark = new HtmlClassFormatter(StyleDictionary.DefaultDark).GetCSSString();
         var code = formatter.GetHtmlString(text, language);
         var lines = string.Join('\n', Enumerable.Range(1, text.Count(c => c == '\n') + 1));
         var css = formatter.GetCSSString();
-        return (language.Name, $"<style>{css}</style>{CodeStyles}<main><pre class='lines'>{lines}</pre>{code}</main>");
+        return (extension.Equals(".json", StringComparison.OrdinalIgnoreCase) ? "JSON" : language.Name,
+            $"<style>{css} @media(prefers-color-scheme:dark){{{dark}}}</style>{Surface}{CodeStyles}<main><pre class='lines'>{lines}</pre>{code}</main>");
     }
 
     private static ILanguage? Language(string extension) => extension.ToLowerInvariant() switch
@@ -110,17 +129,18 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         _ => null
     };
 
+    // LayerFillColorDefault, so generated documents match the native previews over Mica.
+    internal const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
+
     private const string CodeStyles = """
         <style>
         :root { color-scheme: light dark }
-        body { margin:0; background:Canvas; color:CanvasText }
-        main { display:flex; width:max-content; padding:18px 24px 24px 0 }
+        body { margin:0; background:none; color:light-dark(#1b1b1b,#ffffff) }
+        main div { background:none !important; color:inherit !important }
+        main { display:flex; width:max-content; padding:16px 24px 24px 0 }
         pre { margin:0; font:14px/22px Consolas,monospace; tab-size:4 }
         .lines { user-select:none; min-width:3ch; text-align:right; margin-right:18px; padding:0 14px;
-                 color:#858992; border-right:1px solid #8884 }
-        @media(prefers-color-scheme:dark) {
-          main div { filter:invert(1) hue-rotate(180deg); color:black }
-        }
+                 color:light-dark(#5d5d5d,#c5c5c5); border-right:1px solid light-dark(#0000000f,#ffffff15) }
         </style>
         """;
 

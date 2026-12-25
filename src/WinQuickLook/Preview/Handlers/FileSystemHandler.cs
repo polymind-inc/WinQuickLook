@@ -11,7 +11,7 @@ internal sealed class FileSystemHandler : IPreviewHandler
     public bool CanHandle(PreviewContext context) => true;
 
     public ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(new PreviewSession(context, () => FileSummary.Render(context, context.Path, null))
+        ValueTask.FromResult(new PreviewSession(context, () => FileSummary.Render(context, null, null))
         {
             PreferredSize = PreviewSize.Summary
         });
