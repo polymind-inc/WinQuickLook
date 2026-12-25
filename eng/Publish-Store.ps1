@@ -149,7 +149,7 @@ for ($attempt = 1; $attempt -le 60; $attempt++) {
     try {
         $result = Invoke-Store Get "$path/status"
     } catch {
-        Write-Warning "Could not read Store submission $($draft.id) status (attempt $attempt of 60)."
+        Write-Warning "Store status check $attempt of 60 for submission $($draft.id) failed. $($_.Exception.Message)"
         continue
     }
     if ($result.status -in 'PreProcessing', 'Certification', 'Release', 'PendingPublication', 'Publishing', 'Published') {

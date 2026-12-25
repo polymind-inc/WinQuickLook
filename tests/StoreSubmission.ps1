@@ -76,7 +76,9 @@ function Invoke-WebRequest {
         "Get $appUrl/submissions/11/status" {
             $state.polls++
             if ($case -eq 'timeout' -or ($case -eq 'retry' -and $state.polls -eq 1)) {
-                throw 'Status unavailable.'
+                $errorResponse = [Exception]::new('Sensitive response body')
+                $errorResponse | Add-Member -NotePropertyName Response -NotePropertyValue @{ StatusCode = 'ServiceUnavailable' }
+                throw $errorResponse
             }
             $status = switch ($case) {
                 rejected { 'CommitFailed' }
@@ -128,8 +130,11 @@ try {
             applicationPackages = @(@{ fileName = 'previous.msixupload'; version = '3.0.0.0'; fileStatus = 'Uploaded' })
         }
         $failure = ''
-        try { & "$eng/Publish-Store.ps1" -Version 4.0.0 3>$null 6>$null } catch { $failure = $_.Exception.Message }
+        try { $warnings = & "$eng/Publish-Store.ps1" -Version 4.0.0 3>&1 6>$null } catch { $failure = $_.Exception.Message }
         if ($failure -notmatch $cases[$case] -or (!$cases[$case] -and $failure)) { throw "$case failed: $failure" }
+        if ($case -eq 'retry' -and ("$warnings" -notmatch 'ServiceUnavailable' -or "$warnings" -match 'Sensitive response body')) {
+            throw 'Expected the HTTP status without the response body in the retry warning.'
+        }
         if ($case -in 'busy', 'free', 'base', 'unknown', 'old' -and $state.created) { throw "$case created a draft." }
         $expectedPolls = switch ($case) {
             retry { 2 }
