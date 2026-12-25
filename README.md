@@ -129,12 +129,6 @@ version. The script generates a separate manifest and writes the verified
 use Native AOT and require the MSVC build tools for both x64 and ARM64.
 Windows App Runtime is a package dependency for the Store build.
 
-The build workflow tests the solution and validates the Store bundle. A stable
-tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.
-Before submitting that file in Partner Center, check the version against published
-packages and test installation, upgrades, startup registration and previews on
-both architectures. Store submission remains a separate manual step.
-
 ## 🤝 Contributing
 
 We welcome contributions! Whether it's bug reports, feature requests, or code contributions, we appreciate your help in making WinQuickLook better.
