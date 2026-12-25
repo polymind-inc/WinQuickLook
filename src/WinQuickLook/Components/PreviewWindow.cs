@@ -65,7 +65,9 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         var (width, _) = UseWindowSize();
         var compact = width < 680;
         var details = Details(session);
-        var identity = HStack(10,
+        // WinUI treats the entire LeftHeader as interactive. Content lets us reserve
+        // pointer input for the button while keeping the file information draggable.
+        var titleContent = Grid([GridSize.Auto, GridSize.Star(), GridSize.Auto], [GridSize.Star()],
             Border(TextBlock(session?.Glyph ?? "\uE7C3").FontFamily("Segoe Fluent Icons").FontSize(18)
                 .HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center)
                 .Foreground(Theme.Ref("AccentTextFillColorPrimaryBrush")))
@@ -82,20 +84,28 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                     .TextTrimming(TextTrimming.CharacterEllipsis)
                     .Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
                     .ToolTip(current is null ? details : details + Environment.NewLine + Strings.Format("Modified", current.Modified)))
-                .MaxWidth(Math.Max(64, width - (compact ? 358 : 490)))
-                .VerticalAlignment(VerticalAlignment.Center))
-            .Margin(left: 12);
+                .Margin(10, 0, 12, 0).VerticalAlignment(VerticalAlignment.Center).Grid(column: 1),
+            current is null ? Empty() : OpenWithButton(current, Open, compact)
+                .IsEnabled(!switching).IsDragRegion(false).VerticalAlignment(VerticalAlignment.Center).Grid(column: 2))
+            .IsDragRegion(true).Margin(right: 8);
 
         var fullScreen = Button(Icon(FontIcon("\uE740", fontSize: 16)), preview.ToggleFullScreen)
-            .SubtleButton().Size(34, 32).Padding(0)
+            .SubtleButton().Size(48, 48).Padding(0).CornerRadius(0).AutomationId("FullScreen")
             .AccessKey("F").AutomationName(Strings.Get("FullScreen")).ToolTip(PreviewShortcuts.ToolTip("FullScreen"));
-        var title = TitleBar(string.Empty).NoIcon().Tall().LeftHeader(identity).PreferredTheme(theme switch
-        {
-            ElementTheme.Dark => WindowTitleBarTheme.Dark,
-            ElementTheme.Light => WindowTitleBarTheme.Light,
-            _ => WindowTitleBarTheme.UseDefaultAppMode
-        });
-        title = title.RightHeader(current is null ? fullScreen : HStack(6, OpenWithButton(current, Open, compact).IsEnabled(!switching), fullScreen));
+        var title = TitleBar(string.Empty).NoIcon().Tall().Content(titleContent).RightHeader(fullScreen)
+            .AutoRefreshDragRegions()
+            .Set(bar =>
+            {
+                bar.Resources["TitleBarContentHorizontalAlignment"] = HorizontalAlignment.Stretch;
+                // The file information provides drag space, so place full screen next to Close.
+                bar.Resources["TitleBarMinDragRegionWidth"] = 0d;
+            })
+            .PreferredTheme(theme switch
+            {
+                ElementTheme.Dark => WindowTitleBarTheme.Dark,
+                ElementTheme.Light => WindowTitleBarTheme.Light,
+                _ => WindowTitleBarTheme.UseDefaultAppMode
+            });
 
         var content = PreviewHost.Render(path, session, error).Flex(grow: 1, basis: 0);
         var header = title.Flex(shrink: 0);

@@ -19,6 +19,21 @@ public static class PreviewTestWindow
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hwnd, int index);
     [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point point);
+    [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint msg, IntPtr wParam,
+        IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+
+    public static int HitTest(IntPtr preview, int x, int y)
+    {
+        // WinUI routes caption and client input through different child windows.
+        var target = WindowFromPoint(new System.Drawing.Point(x, y));
+        if (GetAncestor(target, 2) != preview) throw new Exception("Preview is obscured");
+        var point = (y << 16) | (x & 0xffff);
+        if (SendMessageTimeoutW(target, 0x84, 0, point, 2, 1000, out var hit) == 0)
+            throw new Exception("WM_NCHITTEST failed");
+        return (int)hit;
+    }
 }
 '@
 
@@ -29,6 +44,45 @@ function Send-ExplorerKey([string]$Key, [int]$Delay = 400) {
 
     $keyboard.SendKeys($Key)
     Start-Sleep -Milliseconds $Delay
+}
+
+function Assert-PreviewTitleBar([IntPtr]$Preview, [string]$Name) {
+    function Send-PreviewKey([string]$Key) {
+        if ([PreviewTestWindow]::GetForegroundWindow() -ne $Preview) { throw 'Preview lost focus' }
+        $keyboard.SendKeys($Key)
+        Start-Sleep -Milliseconds 400
+    }
+
+    # WS_MINIMIZEBOX and WS_MAXIMIZEBOX must both be absent.
+    if ([PreviewTestWindow]::GetWindowLong($Preview, -16) -band 0x30000) { throw 'Unexpected caption buttons' }
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Preview)
+    $scope = [System.Windows.Automation.TreeScope]::Descendants
+    $title = $root.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $Name))
+    $button = $root.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'FullScreen'))
+    if (!$title -or !$button) { throw 'Missing file name or full screen button' }
+    $bounds = $title.Current.BoundingRectangle
+    if ([PreviewTestWindow]::HitTest($Preview, $bounds.Left + $bounds.Width / 2, $bounds.Top + $bounds.Height / 2) -ne 2) {
+        throw 'File name is not draggable (HTCAPTION)'
+    }
+    $bounds = $button.Current.BoundingRectangle
+    if ([PreviewTestWindow]::HitTest($Preview, $bounds.Left + $bounds.Width / 2, $bounds.Top + $bounds.Height / 2) -ne 1) {
+        throw 'Full screen button is not clickable (HTCLIENT)'
+    }
+    [void][PreviewTestWindow]::SetForegroundWindow($Preview)
+    $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Milliseconds 400
+    if ([PreviewTestWindow]::GetWindowLong($Preview, -16) -band 0xC00000) { throw 'Full screen retained WS_CAPTION' }
+    Send-PreviewKey '{F11}'
+    if (!([PreviewTestWindow]::GetWindowLong($Preview, -16) -band 0xC00000)) { throw 'F11 did not restore the caption' }
+    Send-PreviewKey '{F11}'
+    if ([PreviewTestWindow]::GetWindowLong($Preview, -16) -band 0xC00000) { throw 'F11 did not enter full screen' }
+    Send-PreviewKey '{ESC}'
+    Assert-Preview $Name
+    if (!([PreviewTestWindow]::GetWindowLong($Preview, -16) -band 0xC00000)) { throw 'Escape did not restore the caption' }
+    Send-PreviewKey '{ESC}'
+    Assert-Preview
 }
 
 function Set-TestDetailsView {
@@ -124,8 +178,7 @@ try {
     Send-ExplorerKey '{UP}'
     Assert-Preview 'First.txt'
     if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Up' }
-    Send-ExplorerKey '{ESC}'
-    Assert-Preview
+    Assert-PreviewTitleBar $original 'First.txt'
 
     $window.Document.SelectItem($window.Document.Folder.ParseName('Second.txt'), 29)
     Start-Sleep -Milliseconds 300

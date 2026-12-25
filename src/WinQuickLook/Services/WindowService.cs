@@ -292,7 +292,8 @@ internal sealed class WindowService
             ActivateOnOpen = false,
             ShowInTaskbar = false,
             ShowInSwitcher = false,
-            IsMinimizable = false
+            IsMinimizable = false,
+            IsMaximizable = false
         };
 
         var window = ReactorApp.OpenWindow(spec, () => new PreviewWindow(this));
