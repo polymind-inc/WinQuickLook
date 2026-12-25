@@ -63,6 +63,13 @@ function Assert-PreviewTitleBar([IntPtr]$Preview, [string]$Name) {
         [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'FullScreen'))
     if (!$title -or !$button) { throw 'Missing file name or full screen button' }
     $bounds = $title.Current.BoundingRectangle
+    # For First.txt the UTF-8 details are longer than the name, and both tooltip targets should fit their text.
+    $details = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetNextSibling($title)
+    if (!$details -or $details.Current.Name -notlike 'UTF-8*') { throw 'Missing file details' }
+    $detailsWidth = $details.Current.BoundingRectangle.Width
+    if ($bounds.Width -ge $detailsWidth -or $detailsWidth -ge $root.Current.BoundingRectangle.Width / 2) {
+        throw "Title bar tooltip targets extend beyond the text (name $($bounds.Width) px, details $detailsWidth px)"
+    }
     if ([PreviewTestWindow]::HitTest($Preview, $bounds.Left + $bounds.Width / 2, $bounds.Top + $bounds.Height / 2) -ne 2) {
         throw 'File name is not draggable (HTCAPTION)'
     }
