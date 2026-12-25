@@ -36,6 +36,8 @@ internal sealed class WindowService
 
     private PreviewService? _previews;
 
+    public ThemeSetting Theme { get; } = new();
+
     public DocumentPreviewHandler Documents { get; } = new();
 
     public PreviewService Previews => _previews ??= new(

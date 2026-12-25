@@ -14,6 +14,7 @@ internal static class PreviewShortcuts
         "ZoomIn" => " (Ctrl + +)",
         "ZoomOut" => " (Ctrl + -)",
         "Fit" => " (Ctrl + 0)",
+        "FullScreen" => " (F11)",
         _ => ""
     });
 

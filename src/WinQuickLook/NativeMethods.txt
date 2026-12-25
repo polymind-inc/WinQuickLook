@@ -1,4 +1,7 @@
 GetForegroundWindow
+SetForegroundWindow
+GetWindowLong
+SetWindowLong
 GetDpiForWindow
 GetCursorPos
 GetGUIThreadInfo
