@@ -111,6 +111,9 @@ public sealed class PreviewBoundsTests
         Assert.Equal(new SizeInt32(700, 340), PreviewBounds.Fit(narrow, 96, TextPreviewHandler.FitText("one", wrap: false)));
         Assert.Equal(new SizeInt32(1056, 340), Fit(new string('a', 120), wrap: false));
         Assert.Equal(new SizeInt32(1440, 340), Fit(new string('a', 5000), wrap: false));
+        // A tab after text only fills up the rest of its four columns.
+        Assert.Equal(new SizeInt32(1056, 340), Fit(string.Concat(Enumerable.Repeat("abc\t", 30)), wrap: false));
+        Assert.Equal(new SizeInt32(1056, 340), Fit(new string('\t', 30), wrap: false));
     }
 
     [Fact]

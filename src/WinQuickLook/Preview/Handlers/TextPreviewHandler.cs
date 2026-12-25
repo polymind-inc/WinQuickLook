@@ -109,7 +109,8 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
             }
             else
             {
-                used += rune.Value == '\t' ? 4 : 1;
+                // A tab ends at the next multiple of four columns.
+                used += rune.Value == '\t' ? 4 - used % 4 : 1;
             }
         }
 
