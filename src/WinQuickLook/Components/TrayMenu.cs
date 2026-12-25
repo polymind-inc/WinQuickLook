@@ -36,6 +36,7 @@ internal sealed class TrayMenu
     private readonly ThemeSetting _theme;
     private Action? _pending;
     private bool _isOpen;
+    private bool _exiting;
 
     public TrayMenu(ThemeSetting theme, Action toggle, Func<Task> exit)
     {
@@ -79,13 +80,23 @@ internal sealed class TrayMenu
             _startup.IsChecked = !requested;
             await UpdateStartupAsync(requested);
         };
-        close.Click += (_, _) => RunAfterClose(async () => await exit());
+        close.Click += (_, _) =>
+        {
+            _exiting = true;
+            RunAfterClose(async () => await exit());
+        };
         _menu.Opened += (_, _) => _isOpen = true;
         _menu.Closed += (_, _) =>
         {
             _isOpen = false;
             _window.AppWindow.Hide();
             RunPending();
+        };
+        _window.AppWindow.Closing += (_, args) =>
+        {
+            // Alt+F4 closes the menu. The window is reused the next time.
+            args.Cancel = true;
+            _menu.Hide();
         };
         _window.Activated += (_, args) =>
         {
@@ -120,7 +131,8 @@ internal sealed class TrayMenu
 
     public async Task ShowAsync(bool previewVisible)
     {
-        if (!PInvoke.GetCursorPos(out var point))
+        // Closing a preview can take a moment. A menu opened meanwhile would still be open at exit.
+        if (_exiting || !PInvoke.GetCursorPos(out var point))
         {
             return;
         }
