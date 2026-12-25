@@ -65,17 +65,7 @@ try {
                     throw "Invalid application registration in $($app.FileName)"
                 }
 
-                # Native AOT includes the .NET runtime. Store packages still
-                # depend on the Windows App Runtime for WinUI.
-                $dependencies = $xml.Package.Dependencies
-                $runtime = $dependencies.PackageDependency | Where-Object Name -Like 'Microsoft.WindowsAppRuntime.*'
-                if ($dependencies.TargetDeviceFamily.Name -ne 'Windows.Desktop' -or
-                    $dependencies.TargetDeviceFamily.MinVersion -ne '10.0.26100.0' -or
-                    @($runtime).Count -ne 1 -or !$runtime.Publisher -or !([version]$runtime.MinVersion)) {
-                    throw "Unexpected Windows or Windows App Runtime dependency in $($app.FileName)"
-                }
-                Write-Host "$($app.Architecture) requires $($runtime.Name) >= $($runtime.MinVersion)"
-
+                & "$PSScriptRoot/Test-StoreDependencies.ps1" -Dependencies $xml.Package.Dependencies -FileName $app.FileName
                 & "$PSScriptRoot/Test-NativePackage.ps1" -Package $package -Architecture $app.Architecture
                 Write-Host "Verified $($app.FileName)"
             } finally {

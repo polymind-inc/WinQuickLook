@@ -47,6 +47,7 @@ try {
         Write-Warning 'Store submission tests require PowerShell 7.5 or later.'
     }
     & ./tests/NativePackage.ps1
+    & ./tests/StoreDependencies.ps1
     & ./tests/Localization.ps1
     & ./tests/WinUIResources.ps1 -Configuration $Configuration
 
