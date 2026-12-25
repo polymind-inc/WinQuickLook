@@ -1,14 +1,12 @@
 ﻿using System;
 using System.Threading.Tasks;
 
-using Microsoft.UI;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 
 using WinQuickLook.Preview;
 
@@ -31,18 +29,18 @@ internal sealed class ImagePreview
         MaxZoomFactor = 10
     };
 
-    private readonly double _width;
-    private readonly double _height;
+    private readonly Checkerboard _picture;
+    private readonly PreviewSize? _size;
     private TextBlock? _percentage;
     private double _baseScale = 1;
     private bool _fit = true;
 
-    private ImagePreview(ImageSource source, double width, double height)
+    private ImagePreview(ImageSource source, PreviewSize? size)
     {
-        _width = width;
-        _height = height;
+        _size = size;
         _image.Source = source;
-        _viewer.Content = _image;
+        _picture = new Checkerboard(_image);
+        _viewer.Content = _picture;
         _viewer.SizeChanged += OnSizeChanged;
         _viewer.ViewChanged += OnViewChanged;
         PreviewShortcuts.AddZoom(_viewer, () => Zoom(_viewer.ZoomFactor * 1.25f), () => Zoom(_viewer.ZoomFactor / 1.25f), Fit);
@@ -50,21 +48,13 @@ internal sealed class ImagePreview
 
     public static PreviewSession Create(PreviewContext context, ImageSource source, PreviewSize? size)
     {
-        var preview = size is { Kind: PreviewSizeKind.Image } bitmap
-            ? new ImagePreview(source, bitmap.Width, bitmap.Height)
-            : new ImagePreview(source, 0, 0);
-        if (source is SvgImageSource)
-        {
-            // Drawings usually assume a light page. Dark strokes disappear on the dark theme.
-            preview._viewer.Background = new SolidColorBrush(Colors.White);
-        }
-
+        var preview = new ImagePreview(source, size);
         AutomationProperties.SetName(preview._image, context.Name);
         return new PreviewSession(context, () => XamlHost(() => preview._viewer), preview.ReleaseAsync)
         {
             Glyph = "\uEB9F",
             PreferredSize = size,
-            Detail = preview._width == 0 ? "SVG" : $"{preview._width} × {preview._height}",
+            Detail = size is { Kind: PreviewSizeKind.Image } bitmap ? $"{bitmap.Width} × {bitmap.Height}" : "SVG",
             Commands = preview.Commands
         };
     }
@@ -100,20 +90,27 @@ internal sealed class ImagePreview
             return;
         }
 
-        if (_width == 0)
+        if (_size is not { } size)
         {
-            // SVG documents can have only a viewBox and no intrinsic size.
-            _image.Width = args.NewSize.Width;
-            _image.Height = args.NewSize.Height;
+            // An SVG file may not state its size.
+            _picture.Resize(args.NewSize.Width, args.NewSize.Height, 1);
         }
         else
         {
-            var scale = _viewer.XamlRoot.RasterizationScale;
-            // ScrollViewer cannot zoom below 10%. Scale the layout for very large images.
-            var fit = Math.Min(args.NewSize.Width / _width, args.NewSize.Height / _height) * scale;
-            _baseScale = Math.Min(1, fit / _viewer.MinZoomFactor);
-            _image.Width = _width / scale * _baseScale;
-            _image.Height = _height / scale * _baseScale;
+            var fit = Math.Min(args.NewSize.Width / size.Width, args.NewSize.Height / size.Height);
+            if (size.Kind != PreviewSizeKind.Image)
+            {
+                // A drawing has no pixels, so 100% fills the window.
+                _picture.Resize(size.Width * fit, size.Height * fit, 1);
+            }
+            else
+            {
+                var scale = _viewer.XamlRoot.RasterizationScale;
+                // ScrollViewer cannot zoom below 10%. Scale the layout for very large images.
+                _baseScale = Math.Min(1, fit * scale / _viewer.MinZoomFactor);
+                var layout = _baseScale / scale;
+                _picture.Resize(size.Width * layout, size.Height * layout, Math.Min(1, fit / layout));
+            }
         }
 
         if (_fit)
@@ -124,7 +121,7 @@ internal sealed class ImagePreview
 
     private void Fit()
     {
-        var scale = Math.Min(_viewer.ActualWidth / _image.Width, _viewer.ActualHeight / _image.Height);
+        var scale = Math.Min(_viewer.ActualWidth / _picture.Width, _viewer.ActualHeight / _picture.Height);
         Zoom((float)Math.Min(scale, 1));
         _fit = true;
     }
