@@ -11,15 +11,13 @@ using WinQuickLook.Shell;
 
 using static Microsoft.UI.Reactor.Factories;
 
-using Controls = Microsoft.UI.Xaml.Controls;
-
 namespace WinQuickLook.Components;
 
 internal sealed class PreviewWindow(WindowService preview) : Component
 {
     public override Element Render()
     {
-        var (theme, setTheme) = UseState(ElementTheme.Default);
+        var theme = UseObservable(preview.Theme).Value;
         var state = UseObservable(preview.Previews);
         var session = state.Session;
         var current = session?.Context;
@@ -88,14 +86,16 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 .VerticalAlignment(VerticalAlignment.Center))
             .Margin(left: 12);
 
-        var more = MoreButton(theme, value => setTheme(value));
+        var fullScreen = Button(Icon(FontIcon("\uE740", fontSize: 16)), preview.ToggleFullScreen)
+            .SubtleButton().Size(34, 32).Padding(0)
+            .AccessKey("F").AutomationName(Strings.Get("FullScreen")).ToolTip(PreviewShortcuts.ToolTip("FullScreen"));
         var title = TitleBar(string.Empty).NoIcon().Tall().LeftHeader(identity).PreferredTheme(theme switch
         {
             ElementTheme.Dark => WindowTitleBarTheme.Dark,
             ElementTheme.Light => WindowTitleBarTheme.Light,
             _ => WindowTitleBarTheme.UseDefaultAppMode
         });
-        title = title.RightHeader(current is null ? more : HStack(6, OpenWithButton(current, Open, compact).IsEnabled(!switching), more));
+        title = title.RightHeader(current is null ? fullScreen : HStack(6, OpenWithButton(current, Open, compact).IsEnabled(!switching), fullScreen));
 
         var content = PreviewHost.Render(path, session, error).Flex(grow: 1, basis: 0);
         var header = title.Flex(shrink: 0);
@@ -105,40 +105,6 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         return Grid([GridSize.Star()], [GridSize.Star()],
             XamlHost(() => preview.Documents.Staging).Width(1).Height(1), layout)
             .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
-    }
-
-    private Element MoreButton(ElementTheme theme, Action<ElementTheme> setTheme)
-    {
-        var menu = new Controls.MenuFlyout();
-        var fullScreen = new Controls.MenuFlyoutItem
-        {
-            Text = Strings.Get("FullScreen"),
-            Icon = new Controls.FontIcon { Glyph = "\uE740" },
-            KeyboardAcceleratorTextOverride = "F11"
-        };
-        fullScreen.Click += (_, _) => preview.ToggleFullScreen();
-        menu.Items.Add(fullScreen);
-        var themes = new Controls.MenuFlyoutSubItem
-        {
-            Text = Strings.Format("Theme", Strings.Get(theme.ToString())),
-            Icon = new Controls.FontIcon { Glyph = "\uE790" }
-        };
-        foreach (var value in new[] { ElementTheme.Default, ElementTheme.Light, ElementTheme.Dark })
-        {
-            var option = new Controls.RadioMenuFlyoutItem
-            {
-                Text = Strings.Get(value.ToString()),
-                IsChecked = value == theme
-            };
-            option.Click += (_, _) => setTheme(value);
-            themes.Items.Add(option);
-        }
-        menu.Items.Add(themes);
-
-        return Button(Icon(FontIcon("\uE712", fontSize: 16)), () => { })
-            .SubtleButton().Size(34, 32).Padding(0)
-            .AccessKey("T").AutomationName(Strings.Get("More")).ToolTip(Strings.Get("More"))
-            .Set(button => button.Flyout = menu);
     }
 
     private static Element OpenWithButton(PreviewContext item, Action<bool> open, bool compact)
