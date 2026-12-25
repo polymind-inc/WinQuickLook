@@ -129,11 +129,18 @@ version. The script generates a separate manifest and writes the verified
 use Native AOT and require the MSVC build tools for both x64 and ARM64.
 Windows App Runtime is a package dependency for the Store build.
 
-The build workflow tests the solution and validates the Store bundle. A stable
-tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.
-Before submitting that file in Partner Center, check the version against published
-packages and test installation, upgrades, startup registration and previews on
-both architectures. Store submission remains a separate manual step.
+### Regenerate icon assets
+
+The source artwork is a separately maintained single-page PDF with a transparent
+background. Obtain it from a maintainer and verify its SHA-256 before regenerating
+the checked-in assets. The source for the current assets has SHA-256
+`F5DDADFA05A96E6B8F0CE814CE3F8E611219512621BD51BE61039E1794F3DB0D`.
+
+```powershell
+python -m pip install Pillow==13.0.0 pypdfium2==5.13.0
+Get-FileHash -Algorithm SHA256 ./source.pdf
+python ./eng/Build-Icons.py ./source.pdf
+```
 
 ## 🤝 Contributing
 

@@ -41,6 +41,11 @@ try {
     Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
 
     & ./tests/PreviewVersion.ps1
+    if ($PSVersionTable.PSVersion -ge [version]'7.5') {
+        & ./tests/StoreSubmission.ps1
+    } else {
+        Write-Warning 'Store submission tests require PowerShell 7.5 or later.'
+    }
     & ./tests/NativePackage.ps1
     & ./tests/Localization.ps1
     & ./tests/WinUIResources.ps1 -Configuration $Configuration

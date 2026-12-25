@@ -20,7 +20,7 @@ internal static class PreviewHost
                 Icon(FontIcon("\uE8B7", fontSize: 56)),
                 TextBlock(Strings.Get("Select")).FontSize(20).SemiBold(),
                 TextBlock(Strings.Get("Hint"))),
-            (_, null, _) => Center(ProgressRing().AutomationName(Strings.Get("Loading")).Width(32).Height(32).IsActive()),
+            (_, null, _) => Center(ProgressRing().AutomationName(Strings.Get("Loading")).Size(32, 32).IsActive()),
             _ => session.Render().WithKey(session.RenderKey)
         };
 
