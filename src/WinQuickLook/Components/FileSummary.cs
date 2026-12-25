@@ -21,23 +21,16 @@ internal static class FileSummary
         Element thumbnail = image is null
             ? Icon(FontIcon(context.IsDirectory ? "\uE8B7" : "\uE7C3", fontSize: 64))
             : XamlHost(() => new Image(), control => ((Image)control).Source = image)
-                .Width(96).Height(96);
+                .Size(96, 96);
 
-        List<Element> text =
-        [
-            TextBlock(context.Name).FontSize(20).SemiBold().MaxLines(2).TextWrapping(TextWrapping.Wrap)
-                .TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(context.Path)
-        ];
-        if (description is not null)
-        {
-            text.Add(TextBlock(description).FontSize(14).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(description));
-        }
-
-        text.Add(Details(context).Margin(top: 12));
         return PreviewHost.Center(HStack(24,
             thumbnail.VerticalAlignment(VerticalAlignment.Top),
-            VStack(4, [.. text]).Width(296)));
+            VStack(4,
+                TextBlock(context.Name).FontSize(20).SemiBold().MaxLines(2).TextWrapping(TextWrapping.Wrap)
+                    .TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(context.Path),
+                description is null ? null : TextBlock(description).FontSize(14).Foreground(Theme.SecondaryText)
+                    .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(description),
+                Details(context).Margin(top: 12)).Width(296)));
     }
 
     private static Element Details(PreviewContext context)
@@ -57,7 +50,7 @@ internal static class FileSummary
             [.. rows.SelectMany((row, index) => new Element[]
             {
                 TextBlock(row.Label).FontSize(12).Margin(0, 2, 12, 2)
-                    .Foreground(Theme.Ref("TextFillColorSecondaryBrush")).Grid(row: index, column: 0),
+                    .Foreground(Theme.SecondaryText).Grid(row: index, column: 0),
                 TextBlock(row.Value).FontSize(12).Margin(0, 2, 0, 2).MaxLines(2).TextWrapping(TextWrapping.Wrap)
                     .TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(row.Value).Grid(row: index, column: 1)
             })]);

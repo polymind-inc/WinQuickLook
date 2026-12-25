@@ -99,16 +99,15 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 }
 
                 Element art = cover is null
-                    ? Border(Icon(FontIcon("\uE8D6", fontSize: 80))
-                        .HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center))
-                        .Background(Theme.Ref("ControlFillColorDefaultBrush")).CornerRadius(8)
+                    ? Border(Icon(FontIcon("\uE8D6", fontSize: 80)).Center())
+                        .Background(Theme.ControlFill).CornerRadius(8)
                     : Border(XamlHost(() => new Image { Source = cover })).CornerRadius(8);
                 return FlexColumn(
                     PreviewHost.Center([
-                        art.Width(256).Height(256).Flex(shrink: 1),
+                        art.Size(256, 256).Flex(shrink: 1),
                         TextBlock(title).FontSize(20).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
                             .ToolTip(title).Flex(shrink: 0),
-                        TextBlock(caption).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
+                        TextBlock(caption).Foreground(Theme.SecondaryText)
                             .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(caption).Flex(shrink: 0)
                     ])
                         .Flex(grow: 1, basis: 0),

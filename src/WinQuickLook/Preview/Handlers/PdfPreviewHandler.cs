@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Reactor.Hooks;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -44,7 +44,7 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
                 stream.Dispose();
                 return ValueTask.CompletedTask;
             })
-            { Glyph = "\uEA90", Detail = "PDF", Commands = viewer.Commands, PreferredSize = firstPage };
+            { Glyph = "\uEA90", Detail = "PDF", Commands = viewer.UseCommands, PreferredSize = firstPage };
         }
         catch
         {
@@ -67,9 +67,8 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         };
         private readonly CancellationTokenSource _lifetime = new();
-        private TextBlock? _indicator;
-        private Button? _previous;
-        private Button? _next;
+        private event Action? PageChanged;
+        private string? _error;
         private int _index;
         private bool _busy;
 
@@ -99,18 +98,31 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
 
         public Element Content() => Border(XamlHost(() => _viewer)).Background(Theme.Ref("SolidBackgroundFillColorSecondaryBrush"));
 
-        public Element Commands() => HStack(4,
-            Button(Icon(FontIcon("\uE76B", fontSize: 14)), () => ChangePage(-1)).SubtleButton().Padding(0).Size(34, 32)
-                .AutomationName(Strings.Get("PreviousPage")).ToolTip(Strings.Get("PreviousPage") + " (Page Up)")
-                .Set(button => _previous = button).IsEnabled(_index > 0),
-            TextBlock(Counter).LiveRegion(AutomationLiveSetting.Polite).FontSize(14).SemiBold()
-                .Set(text => _indicator = text).Margin(6, 6),
-            Button(Icon(FontIcon("\uE76C", fontSize: 14)), () => ChangePage(1)).SubtleButton().Padding(0).Size(34, 32)
-                .AutomationName(Strings.Get("NextPage")).ToolTip(Strings.Get("NextPage") + " (Page Down)")
-                .Set(button => _next = button).IsEnabled(_index + 1 < _document.PageCount),
-            PreviewCommandBar.Divider(),
-            ZoomButton("\uE71F", "ZoomOut", 0.8f),
-            ZoomButton("\uE8A3", "ZoomIn", 1.25f));
+        public Element UseCommands(RenderContext context)
+        {
+            var (index, label) = context.UseExternalStore(Subscribe, () => (_index, _error ?? Counter));
+            var announce = context.UseAnnounce();
+            context.UseEffect(() => announce.Announce(label), label);
+
+            return HStack(4,
+                Button(Icon(FontIcon("\uE76B", fontSize: 14)), () => ChangePage(-1)).SubtleButton().Padding(0).Size(34, 32)
+                    .AutomationName(Strings.Get("PreviousPage")).ToolTip(Strings.Get("PreviousPage") + " (Page Up)")
+                    .IsEnabled(index > 0),
+                Grid([GridSize.Star()], [GridSize.Star()],
+                    TextBlock(label).AutomationName(label).FontSize(14).SemiBold().Margin(6, 6), announce.Region),
+                Button(Icon(FontIcon("\uE76C", fontSize: 14)), () => ChangePage(1)).SubtleButton().Padding(0).Size(34, 32)
+                    .AutomationName(Strings.Get("NextPage")).ToolTip(Strings.Get("NextPage") + " (Page Down)")
+                    .IsEnabled(index + 1 < _document.PageCount),
+                PreviewCommandBar.Divider(),
+                ZoomButton("\uE71F", "ZoomOut", 0.8f),
+                ZoomButton("\uE8A3", "ZoomIn", 1.25f));
+        }
+
+        private Action Subscribe(Action changed)
+        {
+            PageChanged += changed;
+            return () => PageChanged -= changed;
+        }
 
         private string Counter => $"{_index + 1} / {_document.PageCount}";
 
@@ -133,30 +145,19 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
             {
                 await RenderAsync(_index + delta, _lifetime.Token);
                 _viewer.ChangeView(0, 0, 1, true);
-                UpdateIndicator(Counter);
-                _previous!.IsEnabled = _index > 0;
-                _next!.IsEnabled = _index + 1 < _document.PageCount;
+                _error = null;
             }
             catch (Exception)
             {
                 if (!_lifetime.IsCancellationRequested)
                 {
-                    UpdateIndicator(Strings.Get("PageError"));
+                    _error = Strings.Get("PageError");
                 }
             }
             finally
             {
                 _busy = false;
-            }
-        }
-
-        private void UpdateIndicator(string value)
-        {
-            if (_indicator is { } label)
-            {
-                label.Text = value;
-                AutomationProperties.SetName(label, value);
-                FrameworkElementAutomationPeer.FromElement(label)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+                PageChanged?.Invoke();
             }
         }
 
