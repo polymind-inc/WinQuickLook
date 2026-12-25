@@ -124,7 +124,8 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         _ => null
     };
 
-    // LayerFillColorDefault, so generated documents match the native previews over Mica.
+    // LayerFillColorDefault. A transparent WebView2 shows the Mica of the window without the layer that PreviewHost
+    // paints behind it, so the document has to paint the layer to match the native previews.
     internal const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
 
     private const string CodeStyles = """

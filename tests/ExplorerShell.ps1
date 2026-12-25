@@ -26,7 +26,7 @@ function Assert-ShellHeader([string]$Name) {
         if ($hwnd -ne [IntPtr]::Zero) {
             $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
             $labels = $root.FindAll($scope, $condition).Current.Name
-            if ($Name -in $labels -and ($labels -like "$extension   ·   *")) { return }
+            if ($Name -in $labels -and ($labels -like "$extension · *")) { return }
         }
         Start-Sleep -Milliseconds 100
     }

@@ -1,8 +1,10 @@
 ﻿using System.IO;
+using System.Linq;
 using System.Text;
 
 using Windows.Graphics;
 
+using WinQuickLook.Components;
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
 using WinQuickLook.Services;
@@ -94,6 +96,16 @@ public sealed class PreviewBoundsTests
         // Wrapped text grows taller and full-width characters wrap earlier. Code grows wider.
         Assert.Equal(new SizeInt32(800, 24 * 22 + 112), Fit(new string('a', 88 * 24)));
         Assert.Equal(new SizeInt32(800, 24 * 22 + 112), Fit(new string('日', 44 * 24)));
+        // Words that do not fit side by side take a row each.
+        Assert.Equal(new SizeInt32(800, 30 * 22 + 112), Fit(string.Join(' ', Enumerable.Repeat(new string('a', 50), 30))));
+        // Accented letters, punctuation and box drawing are narrow. An emoji is one wide character.
+        Assert.Equal(new SizeInt32(800, 22 * 22 + 112), Fit(new string('ế', 88 * 11) + new string('─', 88 * 11)));
+        Assert.Equal(new SizeInt32(800, 24 * 22 + 112), Fit(string.Concat(Enumerable.Repeat("😀", 44 * 24))));
+        // The height is only valid at the width used for wrapping.
+        var narrow = new SizeInt32(700, 1024);
+        Assert.Equal(narrow, PreviewBounds.Fit(narrow, 96, TextPreviewHandler.FitText("one", wrap: true)));
+        Assert.Equal(narrow, PreviewBounds.Fit(narrow, 96, WebPreview.FitMarkdown("400")));
+        Assert.Equal(new SizeInt32(700, 340), PreviewBounds.Fit(narrow, 96, TextPreviewHandler.FitText("one", wrap: false)));
         Assert.Equal(new SizeInt32(1056, 340), Fit(new string('a', 120), wrap: false));
         Assert.Equal(new SizeInt32(1440, 340), Fit(new string('a', 5000), wrap: false));
     }

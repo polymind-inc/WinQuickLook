@@ -28,12 +28,14 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
             4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        if (stream.Length > MaxBytes)
+        // The file can grow while it is read. Allocate only the checked length.
+        var length = stream.Length;
+        if (length > MaxBytes)
         {
             throw new InvalidDataException("The font is too large.");
         }
 
-        var bytes = new byte[stream.Length];
+        var bytes = new byte[(int)length];
         await stream.ReadExactlyAsync(bytes, token);
         return bytes;
     }

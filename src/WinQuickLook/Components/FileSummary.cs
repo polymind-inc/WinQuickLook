@@ -35,9 +35,11 @@ internal static class FileSummary
         }
 
         text.Add(Details(context).Margin(top: 12));
-        return PreviewHost.Center(HStack(24,
+        // The text gives way in a window that is narrower than the summary.
+        return Grid([GridSize.Auto, GridSize.Star()], [GridSize.Auto],
             thumbnail.VerticalAlignment(VerticalAlignment.Top),
-            VStack(4, [.. text]).Width(296)));
+            VStack(4, [.. text]).Margin(left: 24).Grid(column: 1))
+            .MaxWidth(416).Margin(24).VerticalAlignment(VerticalAlignment.Center);
     }
 
     private static Element Details(PreviewContext context)

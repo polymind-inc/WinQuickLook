@@ -25,12 +25,15 @@ internal static class WebPreview
     private const double MarkdownHeight = 720;
 
     // WebView2 fills an unstyled page with the dark color even if its text stays black.
-    // Canvas follows the color scheme of the page instead.
+    // Canvas follows the color scheme of the page instead. The body normally supplies the background of the
+    // whole page, but not if the root has an image. An image may be missing, so it needs a color as well.
     private const string PageBackground = """
-        if (![document.documentElement, document.body].some(e => {
-            const style = e && getComputedStyle(e);
-            return style && (style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none');
-        })) document.documentElement.style.backgroundColor = 'Canvas';
+        {
+            const root = document.documentElement, body = document.body ?? root;
+            if ([root, body].every(e => getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)')) {
+                (getComputedStyle(root).backgroundImage === 'none' ? body : root).style.backgroundColor = 'Canvas';
+            }
+        }
         """;
 
     // Pages with a font name it by this family.
@@ -257,6 +260,6 @@ internal static class WebPreview
 
     internal static PreviewSize? FitMarkdown(string height) =>
         double.TryParse(height, CultureInfo.InvariantCulture, out var value) && value is > 0 and <= MarkdownHeight
-            ? new PreviewSize(MarkdownWidth + 16, Math.Max(PreviewSize.Summary.Height, Math.Ceiling(value) + 64))
+            ? new PreviewSize(MarkdownWidth + 16, Math.Max(PreviewSize.Summary.Height, Math.Ceiling(value) + 64), PreviewSizeKind.Text)
             : null;
 }

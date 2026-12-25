@@ -45,7 +45,9 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
         if (decoder.FrameCount > 1 && context.Extension.Equals(".ico", StringComparison.OrdinalIgnoreCase))
         {
             var largest = await GetLargestFrameAsync(decoder, cancellationToken);
-            using var bitmap = await largest.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied).AsTask(cancellationToken);
+            using var bitmap = await largest.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+                ScaleTo(largest.PixelWidth, largest.PixelHeight, MaxDecodeSize), ExifOrientationMode.IgnoreExifOrientation,
+                ColorManagementMode.ColorManageToSRgb).AsTask(cancellationToken);
             var source = new SoftwareBitmapSource();
             await source.SetBitmapAsync(bitmap).AsTask(cancellationToken);
             return ImagePreview.Create(context, source, new PreviewSize(largest.PixelWidth, largest.PixelHeight, PreviewSizeKind.Image));
@@ -68,13 +70,24 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
         for (var i = 1u; i < decoder.FrameCount; i++)
         {
             var frame = await decoder.GetFrameAsync(i).AsTask(cancellationToken);
-            if (frame.PixelWidth > largest.PixelWidth)
+            if ((ulong)frame.PixelWidth * frame.PixelHeight > (ulong)largest.PixelWidth * largest.PixelHeight)
             {
                 largest = frame;
             }
         }
 
         return largest;
+    }
+
+    internal static BitmapTransform ScaleTo(uint width, uint height, int limit)
+    {
+        var scale = Math.Min(1, (double)limit / Math.Max(width, height));
+        return new BitmapTransform
+        {
+            ScaledWidth = (uint)Math.Max(1, Math.Round(width * scale)),
+            ScaledHeight = (uint)Math.Max(1, Math.Round(height * scale)),
+            InterpolationMode = BitmapInterpolationMode.Fant
+        };
     }
 
     internal static bool IsCandidate(Stream stream, string extension)

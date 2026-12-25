@@ -6,7 +6,8 @@ using Microsoft.UI.Reactor.Core;
 
 namespace WinQuickLook.Preview;
 
-internal enum PreviewSizeKind { Window, Image, Video, Document, AspectRatio }
+// Text has been wrapped at its width, so its height is wrong in a narrower window.
+internal enum PreviewSizeKind { Window, Text, Image, Video, Document, AspectRatio }
 
 internal readonly record struct PreviewSize(double Width, double Height, PreviewSizeKind Kind = PreviewSizeKind.Window)
 {
