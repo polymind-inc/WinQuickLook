@@ -27,11 +27,14 @@ internal static class WebPreview
     // WebView2 fills an unstyled page with the dark color even if its text stays black.
     // Canvas follows the color scheme of the page instead. The body normally supplies the background of the
     // whole page, but not if the root has an image. An image may be missing, so it needs a color as well.
+    // The root then takes the color scheme of the body, which holds the text.
     private const string PageBackground = """
         {
             const root = document.documentElement, body = document.body ?? root;
-            if ([root, body].every(e => getComputedStyle(e).backgroundColor === 'rgba(0, 0, 0, 0)')) {
-                (getComputedStyle(root).backgroundImage === 'none' ? body : root).style.backgroundColor = 'Canvas';
+            if ([root, body].every(e => /^rgba\(.*, 0\)$|\/ 0\)$/.test(getComputedStyle(e).backgroundColor))) {
+                const target = getComputedStyle(root).backgroundImage === 'none' ? body : root;
+                target.style.setProperty('color-scheme', getComputedStyle(body).colorScheme, 'important');
+                target.style.setProperty('background-color', 'Canvas', 'important');
             }
         }
         """;
@@ -228,7 +231,9 @@ internal static class WebPreview
             }
             else if (markdown)
             {
-                var text = await RunAsync(core, "document.body.getBoundingClientRect().height", token);
+                // Floating images can extend below the box of the body.
+                var text = await RunAsync(core,
+                    "Math.max(document.body.getBoundingClientRect().height, document.body.scrollHeight)", token);
                 size = FitMarkdown(text);
                 (view.Width, view.Height) = (double.NaN, double.NaN);
             }

@@ -69,7 +69,8 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
         const int maxRows = 32;
         var rows = 0;
         var widest = columns;
-        foreach (var line in text.AsSpan().TrimEnd().EnumerateLines())
+        // Blank lines at the end are shown as well, and code has line numbers for them.
+        foreach (var line in text.AsSpan().EnumerateLines())
         {
             var (lineRows, cells) = Measure(line, wrap ? columns : int.MaxValue);
             rows += lineRows;

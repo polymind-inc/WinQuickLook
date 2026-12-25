@@ -93,6 +93,9 @@ public sealed class PreviewBoundsTests
 
         Assert.Equal(new SizeInt32(800, 340), Fit("one\r\ntwo\r\n"));
         Assert.Equal(normal, Fit(string.Join('\n', new string[33]) + "x"));
+        // Blank lines at the end take up space too.
+        Assert.Equal(new SizeInt32(800, 21 * 22 + 112), Fit("one" + new string('\n', 20), wrap: false));
+        Assert.Equal(new SizeInt32(800, 21 * 22 + 112), Fit("one" + new string('\n', 20)));
         // Wrapped text grows taller and full-width characters wrap earlier. Code grows wider.
         Assert.Equal(new SizeInt32(800, 24 * 22 + 112), Fit(new string('a', 88 * 24)));
         Assert.Equal(new SizeInt32(800, 24 * 22 + 112), Fit(new string('日', 44 * 24)));

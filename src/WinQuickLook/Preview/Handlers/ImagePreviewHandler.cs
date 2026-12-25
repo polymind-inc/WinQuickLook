@@ -49,8 +49,17 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
                 ScaleTo(largest.PixelWidth, largest.PixelHeight, MaxDecodeSize), ExifOrientationMode.IgnoreExifOrientation,
                 ColorManagementMode.ColorManageToSRgb).AsTask(cancellationToken);
             var source = new SoftwareBitmapSource();
-            await source.SetBitmapAsync(bitmap).AsTask(cancellationToken);
-            return ImagePreview.Create(context, source, new PreviewSize(largest.PixelWidth, largest.PixelHeight, PreviewSizeKind.Image));
+            try
+            {
+                await source.SetBitmapAsync(bitmap).AsTask(cancellationToken);
+                return ImagePreview.Create(context, source,
+                    new PreviewSize(largest.PixelWidth, largest.PixelHeight, PreviewSizeKind.Image));
+            }
+            catch
+            {
+                source.Dispose();
+                throw;
+            }
         }
 
         var width = decoder.OrientedPixelWidth;
