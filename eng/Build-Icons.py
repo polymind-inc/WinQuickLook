@@ -1,6 +1,7 @@
-"""Regenerate WinQuickLook artwork with Pillow and pypdfium2 installed.
+"""Regenerate WinQuickLook artwork from the source PDF.
 
 Usage: python eng/Build-Icons.py path/to/source.pdf
+See README.md for the source checksum and renderer versions.
 """
 
 import argparse
