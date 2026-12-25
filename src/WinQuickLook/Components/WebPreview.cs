@@ -28,15 +28,20 @@ internal static class WebPreview
     // Canvas follows the color scheme of the page instead. The body normally supplies the background of the
     // whole page, but not if the root has an image. An image may be missing, so it needs a color as well.
     // The root then takes the color scheme of the body, which holds the text.
+    // The page can have other colors in the other theme, so running this again starts from its own styles.
     private const string PageBackground = """
         {
+            window.resetPreview?.();
             const root = document.documentElement, body = document.body ?? root;
             if ([root, body].every(e => /^rgba\(.*, 0\)$|\/ 0\)$/.test(getComputedStyle(e).backgroundColor))) {
                 const target = getComputedStyle(root).backgroundImage === 'none' ? body : root;
+                const styles = target.style.cssText;
+                window.resetPreview = () => target.style.cssText = styles;
                 target.style.setProperty('color-scheme', getComputedStyle(body).colorScheme, 'important');
                 target.style.setProperty('background-color', 'Canvas', 'important');
             }
         }
+        matchMedia('(prefers-color-scheme: dark)').matches;
         """;
 
     // Pages with a font name it by this family.
@@ -111,6 +116,23 @@ internal static class WebPreview
     // Scripts from the app still run while the scripts of the page are disabled.
     private static Task<string> RunAsync(CoreWebView2 core, string script, CancellationToken token) =>
         core.ExecuteScriptAsync(script).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
+
+    private static async Task UpdatePageBackgroundAsync(CoreWebView2 core, bool dark)
+    {
+        try
+        {
+            // The page may not have received the new color scheme yet.
+            for (var i = 0; i < 20 && await RunAsync(core, PageBackground, CancellationToken.None) != (dark ? "true" : "false"); i++)
+            {
+                await Task.Delay(50);
+            }
+        }
+        catch (Exception ex)
+        {
+            // The preview can close in the meantime.
+            Debug.WriteLine(ex);
+        }
+    }
 
     private static async Task CheckFontAsync(CoreWebView2 core, CancellationToken token)
     {
@@ -197,9 +219,14 @@ internal static class WebPreview
 
             void ApplyTheme(FrameworkElement sender, object args)
             {
-                core.Profile.PreferredColorScheme = sender.ActualTheme == ElementTheme.Dark
+                var dark = sender.ActualTheme == ElementTheme.Dark;
+                core.Profile.PreferredColorScheme = dark
                     ? CoreWebView2PreferredColorScheme.Dark
                     : CoreWebView2PreferredColorScheme.Light;
+                if (page)
+                {
+                    _ = UpdatePageBackgroundAsync(core, dark);
+                }
             }
 
             AutomationProperties.SetName(view, context.Name);
