@@ -33,7 +33,7 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
         : !context.IsDirectory && IsKnownText(context);
 
     private static bool IsKnownText(PreviewContext context) =>
-        (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".csv" or ".tsv" or ".ini" or ".cfg" or
+        (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".tsv" or ".ini" or ".cfg" or
             ".conf" or ".yml" or ".yaml" or ".gitignore" or ".gitattributes" or ".sh" or ".bat" or ".cmd" or
             ".patch" or ".diff" or ".boo" or ".atg" or ".tex" || DocumentPreviewHandler.Supports(context.Extension));
 

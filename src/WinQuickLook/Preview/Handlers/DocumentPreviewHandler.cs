@@ -34,7 +34,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         Supports(context.Extension);
 
     internal static bool Supports(string extension) =>
-        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" or ".csv" or ".tsv" ||
+        extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" ||
         IsCode(extension);
 
     private static bool IsCode(string extension) => IsServerSource(extension) || Language(extension) is not null;
@@ -43,7 +43,6 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
     {
         ".html" or ".htm" or ".xhtml" => "\uE774",
         ".md" or ".markdown" => "\uE8A5",
-        ".csv" or ".tsv" => "\uE80A",
         _ => "\uE943"
     };
 
@@ -76,11 +75,6 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         if (extension.ToLowerInvariant() is ".md" or ".markdown")
         {
             return ("Markdown", Surface + DocumentStyles + Markdown.ToHtml(text, s_markdown.Value));
-        }
-
-        if (extension.ToLowerInvariant() is ".csv" or ".tsv")
-        {
-            return ("CSV", CsvTable.Render(text, extension));
         }
 
         if (IsServerSource(extension))
@@ -130,7 +124,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
     };
 
     // LayerFillColorDefault, so generated documents match the native previews over Mica.
-    internal const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
+    private const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
 
     private const string CodeStyles = """
         <style>

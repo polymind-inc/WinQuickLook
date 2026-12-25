@@ -17,6 +17,8 @@ public sealed class TextFallbackTests : IDisposable
 
     [Theory]
     [InlineData("file.Unfamiliar", true)]
+    [InlineData("data.CSV", true)]
+    [InlineData("data.tsv", false)]
     [InlineData("LICENSE", false)]
     [InlineData("README.md", false)]
     public async Task ReadsTextOnlyOnceAndReleasesTheFile(string name, bool fallback)

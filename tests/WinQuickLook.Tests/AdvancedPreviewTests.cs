@@ -86,8 +86,6 @@ public sealed class AdvancedPreviewTests
     [InlineData("app.vue", typeof(DocumentPreviewHandler))]
     [InlineData("Guide.HTM", typeof(DocumentPreviewHandler))]
     [InlineData("Code.cs", typeof(DocumentPreviewHandler))]
-    [InlineData("data.CSV", typeof(DocumentPreviewHandler))]
-    [InlineData("data.tsv", typeof(DocumentPreviewHandler))]
     public void RoutesFilesButSkipsDirectories(string name, Type expected)
     {
         IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new PdfPreviewHandler(), new MediaPreviewHandler()];
@@ -104,8 +102,6 @@ public sealed class AdvancedPreviewTests
     [InlineData("page.html", 0)]
     [InlineData("notes.markdown", TextPreviewHandler.MaxBytes + 1)]
     [InlineData("code.csx", TextPreviewHandler.MaxBytes + 1)]
-    [InlineData("data.csv", 0)]
-    [InlineData("data.csv", TextPreviewHandler.MaxBytes + 1)]
     public void FallsBackToTextForEmptyOrOversizedDocuments(string name, long size)
     {
         var context = new PreviewContext(name, size, default, default);
@@ -242,7 +238,7 @@ public sealed class AdvancedPreviewTests
         Assert.Equal("JSON", DocumentPreviewHandler.Format(".JSON", "{}").Kind);
         Assert.Equal("JavaScript", DocumentPreviewHandler.Format(".js", "{}").Kind);
         string[] glyphs = [DocumentPreviewHandler.Glyph(".Html"), DocumentPreviewHandler.Glyph(".MD"),
-            DocumentPreviewHandler.Glyph(".csv"), DocumentPreviewHandler.Glyph(".cs")];
+            DocumentPreviewHandler.Glyph(".cs")];
         Assert.Equal(glyphs.Length, glyphs.Distinct().Count());
         Assert.Equal(DocumentPreviewHandler.Glyph(".cs"), DocumentPreviewHandler.Glyph(".json"));
     }
