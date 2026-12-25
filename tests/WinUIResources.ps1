@@ -21,6 +21,16 @@ try {
     if ('Microsoft.UI.Xaml' -notin $index.PriInfo.ResourceMap.ResourceMapSubtree.name) {
         throw "WinUI resources missing from $($paths.ProjectPriFullPath)"
     }
+
+    $icons = $index.SelectNodes("//ResourceMapSubtree[@name='Assets']/NamedResource[@name='Square44x44Logo.png']/Candidate")
+    foreach ($size in 16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 256) {
+        foreach ($variant in '', ', AlternateForm-UNPLATED', ', AlternateForm-LIGHTUNPLATED') {
+            $qualifiers = "TargetSize-$size$variant"
+            if ($qualifiers -notin $icons.qualifiers) {
+                throw "Missing Square44x44Logo candidate ($qualifiers) in $($paths.ProjectPriFullPath)"
+            }
+        }
+    }
 } finally {
     if (Test-Path -LiteralPath $dump) { Remove-Item -LiteralPath $dump }
 }
