@@ -31,12 +31,14 @@ internal static class WebPreview
     // The page can have other colors in the other theme, so running this again starts from its own styles.
     private const string PageBackground = """
         {
-            window.resetPreview?.();
+            // An element ID in the page cannot take the place of a symbol.
+            const reset = Symbol.for('reset');
+            window[reset]?.();
             const root = document.documentElement, body = document.body ?? root;
             if ([root, body].every(e => /^rgba\(.*, 0\)$|\/ 0\)$/.test(getComputedStyle(e).backgroundColor))) {
                 const target = getComputedStyle(root).backgroundImage === 'none' ? body : root;
                 const styles = target.style.cssText;
-                window.resetPreview = () => target.style.cssText = styles;
+                window[reset] = () => target.style.cssText = styles;
                 target.style.setProperty('color-scheme', getComputedStyle(body).colorScheme, 'important');
                 target.style.setProperty('background-color', 'Canvas', 'important');
             }
