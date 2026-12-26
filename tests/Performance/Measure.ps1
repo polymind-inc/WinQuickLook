@@ -18,21 +18,7 @@ $Build = (Resolve-Path -LiteralPath $Build).Path
 $commit = Get-Content -LiteralPath "$Build/commit.txt"
 $exe = (Get-Item -LiteralPath "$Build/app/WinQuickLook.exe").FullName
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
-Add-Type -Path "$PSScriptRoot/Resources.cs"
-Add-Type @'
-using System;
-using System.Runtime.InteropServices;
-public static class PreviewTestWindow
-{
-    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
-    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-    [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
-    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
-    [DllImport("user32.dll")] public static extern int GetDpiForWindow(IntPtr hwnd);
-    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hwnd, ref long point);
-    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-}
-'@
+. "$PSScriptRoot/Environment.ps1"
 
 function Send-MeasurementKey([byte]$Key, [int]$Repeat = 1) {
     $flags = if ($Key -in 0x26, 0x28) { 1 } else { 0 }
@@ -42,25 +28,25 @@ function Send-MeasurementKey([byte]$Key, [int]$Repeat = 1) {
             if ($i) { Start-Sleep -Milliseconds 30 }
             Assert-ExplorerFocus
             foreach ($modifier in 16, 17, 18, 91, 92) {
-                if ([PreviewTestWindow]::GetAsyncKeyState($modifier) -lt 0) { throw 'Modifier pressed.' }
+                if ([PerformanceWindow]::GetAsyncKeyState($modifier) -lt 0) { throw 'Modifier pressed.' }
             }
             $stamp = [Diagnostics.Stopwatch]::GetTimestamp()
-            [PreviewTestWindow]::keybd_event($Key, 0, $flags, 0)
+            [PerformanceWindow]::keybd_event($Key, 0, $flags, 0)
             $down = $true
         }
         $stamp
     } finally {
-        if ($down) { [PreviewTestWindow]::keybd_event($Key, 0, ($flags -bor 2), 0) }
+        if ($down) { [PerformanceWindow]::keybd_event($Key, 0, ($flags -bor 2), 0) }
     }
 }
 
 function Test-DocumentStripe([IntPtr]$Hwnd, [int]$Index) {
     # Sample only a small patch of the test window in physical pixels. Never persist pixels.
-    $previous = [PreviewTestWindow]::SetThreadDpiAwarenessContext([IntPtr](-4))
+    $previous = [PerformanceWindow]::SetThreadDpiAwarenessContext([IntPtr](-4))
     $image = $graphics = $null
     try {
         $origin = 0L
-        if (![PreviewTestWindow]::ClientToScreen($Hwnd, [ref]$origin)) { return $false }
+        if (![PerformanceWindow]::ClientToScreen($Hwnd, [ref]$origin)) { return $false }
         $scale = [PreviewTestWindow]::GetDpiForWindow($Hwnd) / 96.0
         $image = [Drawing.Bitmap]::new([int](210 * $scale), [int](120 * $scale))
         $graphics = [Drawing.Graphics]::FromImage($image)
@@ -79,7 +65,7 @@ function Test-DocumentStripe([IntPtr]$Hwnd, [int]$Index) {
     } finally {
         if ($graphics) { $graphics.Dispose() }
         if ($image) { $image.Dispose() }
-        [void][PreviewTestWindow]::SetThreadDpiAwarenessContext($previous)
+        [void][PerformanceWindow]::SetThreadDpiAwarenessContext($previous)
     }
 }
 
@@ -191,12 +177,11 @@ function Invoke-PreviewSequence([string]$Scenario, [int]$Run) {
 
 $shell = New-Object -ComObject Shell.Application
 $output = (New-Item -ItemType Directory -Path "$Build/run-$([guid]::NewGuid())").FullName
-$runtime = Get-ItemProperty 'HKLM:/SOFTWARE/WOW6432Node/Microsoft/EdgeUpdate/Clients/*' |
-    Where-Object name -Like '*WebView2*' | Select-Object -First 1 -ExpandProperty pv
 $metadata = [ordered]@{
     Commit = $commit; Build = 'x64 Release Native AOT'; Windows = [Environment]::OSVersion.Version.ToString()
     UBR = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion').UBR
-    Runtime = $runtime; CPU = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+    Runtime = Get-WebView2RuntimeVersion
+    CPU = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
     MemoryBytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
     Samples = 'v1'; Method = 'QPC before key-down to visible UIA text or document stripe'; Smoke = [bool]$Smoke
     Runs = if ($Smoke) { 1 } else { $Runs }

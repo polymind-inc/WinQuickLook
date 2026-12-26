@@ -2,7 +2,45 @@
 # The normal check never starts Explorer or the instrumented app.
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Performance/Report.ps1"
-Add-Type -Path "$PSScriptRoot/Performance/Resources.cs"
+
+# Load the smoke test's window type first, then initialize the benchmark twice
+# as in a before/after run. Neither driver should shadow the other's methods.
+Add-Type -Path "$PSScriptRoot/ExplorerWindow.cs"
+. "$PSScriptRoot/Performance/Environment.ps1"
+. "$PSScriptRoot/Performance/Environment.ps1"
+if (![PreviewTestWindow].GetMethod('HitTest') -or ![PreviewTestWindow].GetMethod('GetForegroundWindow') -or
+    ![PerformanceWindow].GetMethod('keybd_event')) {
+    throw 'The Explorer and performance window helpers must coexist.'
+}
+
+# Simulate both Evergreen installation scopes without touching the registry.
+& {
+    function Get-ItemProperty {
+        [CmdletBinding()]
+        param([string]$LiteralPath, [string]$Name)
+
+        if ($Name -ne 'pv') { throw 'Expected the product version.' }
+        switch ($LiteralPath) {
+            'HKLM:/SOFTWARE/WOW6432Node/Microsoft/EdgeUpdate/Clients/{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' {
+                if ($null -ne $machine) { @{ pv = $machine } }
+                else { Write-Error 'Missing machine registration.' }
+            }
+            'HKCU:/SOFTWARE/Microsoft/EdgeUpdate/Clients/{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' {
+                @{ pv = $user }
+            }
+            default { throw "Unexpected runtime path: $LiteralPath" }
+        }
+    }
+
+    $machine = '159.0.4402.78'
+    $user = '158.0.1234.56'
+    if ((Get-WebView2RuntimeVersion) -ne $machine) { throw 'Missing machine runtime.' }
+    foreach ($machine in $null, '', '0.0.0.0', 'invalid') {
+        if ((Get-WebView2RuntimeVersion) -ne $user) { throw 'Missing per-user runtime.' }
+    }
+    $user = '0.0.0.0'
+    if ($null -ne (Get-WebView2RuntimeVersion 3>$null)) { throw 'Accepted an invalid runtime.' }
+}
 
 $native = foreach ($i in 0..99) { New-PerformanceSample Native $i }
 $mixed = foreach ($i in 0..99) { New-PerformanceSample Mixed $i }
