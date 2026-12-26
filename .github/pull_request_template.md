@@ -1,20 +1,17 @@
-<!-- Link related issues or a prerequisite PR here, if any. -->
+## Summary
 
-## Changes
-
-<!-- What problem does this solve? Describe the behavior before and after the change.
-For UI changes, include a screenshot or short recording when useful. -->
+<!-- What changed and why? Link related issues or PRs. -->
 
 ## Verification
 
-<!-- List the commands you ran and their results. For a fix, describe the regression
-test or the steps that reproduced the problem before the change.
+<!-- How did you test this? Include results and explain any skipped checks. -->
 
-- Run ./eng/Check.ps1 for code changes.
-- For Explorer, keyboard or window changes, add -Explorer on an idle desktop.
-  Add -Gif, -ShellPreview or -OfficeSamples <folder> as relevant.
-- For icon changes, add -Icons. For packaging or deployment changes, run
-  ./eng/Build-Store.ps1 -Version <version> with the intended release version.
+## Checklist
 
-Record relevant manual checks, the build and architecture tested, and any
-skipped checks or remaining limitations. -->
+<!-- Remove items that don't apply. -->
+
+- [ ] Reviewed my changes
+- [ ] Added or updated tests
+- [ ] Updated documentation
+- [ ] `./eng/Check.ps1` passed
+- [ ] [Additional checks](https://github.com/polymind-inc/WinQuickLook/blob/master/CONTRIBUTING.md#choose-regression-checks) passed
