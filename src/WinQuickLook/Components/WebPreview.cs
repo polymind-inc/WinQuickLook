@@ -256,7 +256,6 @@ internal static class WebPreview
             }
 
             AutomationProperties.SetName(view, context.Name);
-            view.ActualThemeChanged += ApplyTheme;
             view.Loaded += OnLoaded;
 
             // Keep the current preview visible until navigation has replaced the blank page.
@@ -296,10 +295,12 @@ internal static class WebPreview
             }
 
             view.IsTabStop = true;
+            // Elements that have moved to another parent do not raise this event. The staging area stays in place.
+            staging.ActualThemeChanged += ApplyTheme;
             return new PreviewSession(context, () => XamlHost(() => view), () =>
             {
                 view.Loaded -= OnLoaded;
-                view.ActualThemeChanged -= ApplyTheme;
+                staging.ActualThemeChanged -= ApplyTheme;
                 view.Close();
                 return ValueTask.CompletedTask;
             })
