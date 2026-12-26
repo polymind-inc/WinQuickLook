@@ -170,13 +170,15 @@ the app manually. Add `-ExpectedInstances 1` if startup was enabled.
 
 ### Submit a stable release manually
 
-Pushing a stable tag such as `v4.0.0` runs [Publish](.github/workflows/publish.yml)
+Pushing a stable tag runs [Publish](.github/workflows/publish.yml)
 and saves the verified Store bundle as a GitHub Actions artifact. Store
 submission is manual. Pre-release tags still produce unsigned packages for
 a draft GitHub pre-release.
 
 1. Open the successful **Publish** run for the intended tag and commit.
-   Download the `WinQuickLook-4.0.0` artifact and extract the `.msixupload`.
+   Download the `WinQuickLook-<version>` artifact and extract the `.msixupload`.
+   Use the tag without its leading `v`. For example, tag `v4.1.0` produces
+   `WinQuickLook-4.1.0`.
 2. Compare the file's SHA-256 with the value printed by the Store build step.
    Record the run URL and hash with the release checks.
 3. In Partner Center, confirm the package version is newer than the published
