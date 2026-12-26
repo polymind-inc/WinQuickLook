@@ -168,6 +168,26 @@ with `-Stage Baseline` on 3.11.11 and `-Stage Candidate` after installing the
 signed Store build in place. Run each check after sign-in and before launching
 the app manually. Add `-ExpectedInstances 1` if startup was enabled.
 
+### Submit a stable release manually
+
+Pushing a stable tag runs [Publish](.github/workflows/publish.yml)
+and saves the verified Store bundle as a GitHub Actions artifact. Store
+submission is manual. Pre-release tags still produce unsigned packages for
+a draft GitHub pre-release.
+
+1. Open the successful **Publish** run for the intended tag and commit.
+   Download the `WinQuickLook-<version>` artifact and extract the `.msixupload`.
+   Use the tag without its leading `v`. For example, tag `v4.1.0` produces
+   `WinQuickLook-4.1.0`.
+2. Compare the file's SHA-256 with the value printed by the Store build step.
+   Record the run URL and hash with the release checks.
+3. In Partner Center, confirm the package version is newer than the published
+   versions and check for a pending submission. Upload the `.msixupload` to
+   the existing WinQuickLook listing. Keep the older packages for devices
+   below the new Windows requirement.
+4. Review pricing, regional overrides, listing text, screenshots and release
+   timing before submitting for certification.
+
 ## Regenerate icon assets
 
 Edit [eng/Icon.svg](eng/Icon.svg) to change the artwork. The generator renders

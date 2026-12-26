@@ -10,38 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  store:
-    if: github.repository == 'polymind-inc/WinQuickLook' && !contains(github.ref_name, '-') && !github.event.deleted
-    runs-on: windows-latest
-    environment: microsoft-store
-    concurrency:
-      group: microsoft-store-production
-      queue: max
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-
-      - name: Restore locked dependencies, build, test and check formatting
-        run: ./eng/Check.ps1
-
-      - name: Build and verify x64 and ARM64 Store bundle
-        run: ./eng/Build-Store.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
-
-      - name: Submit the verified bundle for Microsoft Store certification
-        env:
-          STORE_TENANT_ID: ${{ vars.STORE_TENANT_ID }}
-          STORE_CLIENT_ID: ${{ vars.STORE_CLIENT_ID }}
-        run: ./eng/Publish-Store.ps1 -Version $env:GITHUB_REF_NAME.Substring(1)
-
   version:
-    if: contains(github.ref_name, '-') && !github.event.deleted
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
