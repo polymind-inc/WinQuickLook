@@ -1,21 +1,21 @@
 {
-  "ShortDescription": "Dosya Gezgini’nde bir dosyayı önizlemek için Boşluk tuşuna basın. Sonraki dosyaya geçmek için ok tuşlarını kullanın.",
+  "ShortDescription": "Dosya Gezgini’nde bir dosya seçin ve önizlemek için Boşluk tuşuna basın. Sonraki dosyaya geçmek için ok tuşlarını kullanın.",
   "Description": [
-    "Her dosyayı ayrı bir uygulamada açmadan aradığınız fotoğrafı veya PDF’yi bulun. Klasörde gezinirken WinQuickLook tüm önizlemeleri aynı pencerede gösterir.",
+    "Benzer fotoğrafları karşılaştırmak veya aradığınız PDF’yi bulmak için dosyaları tek tek açmanız gerekmez. Klasörde gezinirken WinQuickLook seçtiğiniz dosyayı aynı pencerede gösterir.",
     "WinQuickLook’un tüm özelliklerini süre sınırı olmadan ücretsiz kullanabilirsiniz. Uygulamayı satın alarak geliştirme çalışmalarına destek olabilirsiniz.",
-    "WinQuickLook’u başlatın, Dosya Gezgini’nde veya masaüstünde tek bir dosya seçin ve Boşluk tuşuna basın. Dosya Gezgini etkinken ok tuşlarıyla başka bir dosya seçtiğinizde önizleme otomatik olarak güncellenir.",
-    "Aradığınız dosyayı buldunuz mu? Dosyayı her zamanki uygulamanızda açmak için Aç’ı seçin veya önizlemeyi kapatmak için Esc tuşuna basın.",
-    "Office belgeleri için Windows ile uyumlu bir önizleme işleyicisi gerekir. Bazı görüntü ve medya biçimleri için ek kod çözücüler gerekebilir."
+    "WinQuickLook’u başlatın. Dosya Gezgini’nde veya masaüstünde tek bir dosya seçip Boşluk tuşuna basın. Dosya Gezgini’nde ok tuşlarıyla başka bir dosya seçtiğinizde önizleme de değişir.",
+    "Dosyayı varsayılan uygulamada açmak için sağ üstteki düğmeye tıklayın. Önizlemeyi kapatmak için Esc tuşuna basın.",
+    "Office belgeleri için uyumlu bir Windows önizleme işleyicisi gerekir. Bazı görüntü ve medya biçimleri için ek kod çözücüler gerekebilir."
   ],
   "WhatsNew": [
     "WinQuickLook 4.0\nYenilenen önizleme penceresi resimlerin, PDF’lerin ve videoların boyutlarına göre otomatik olarak ayarlanır. Müzik dosyalarını önizlerken artık dosyaya gömülü albüm kapağını da görebilirsiniz.",
     "Sürüm 4 için x64 veya ARM64 tabanlı bir cihazda Windows 11 24H2 veya üzeri gerekir."
   ],
   "Features": [
-    "Resimleri ve PDF’leri yakınlaştırın veya tam ekranda görüntüleyin",
+    "Resimleri ve PDF’leri büyütün, küçültün veya tam ekranda görüntüleyin",
     "Page Up ve Page Down tuşlarıyla PDF sayfaları arasında gezinin",
     "Ses ve video dosyalarını oynatın, duraklatın veya istediğiniz bölüme atlayın",
-    "Biçimlendirilmiş Markdown belgelerini ve söz dizimi vurguları ile satır numaraları içeren kodları okuyun",
+    "Markdown belgelerini biçimlendirilmiş hâliyle, kaynak kodunu ise söz dizimi vurgulama ve satır numaralarıyla görüntüleyin",
     "Yazı tiplerini önizleyin ve klasörde kaç öğe olduğunu görün"
   ],
   "SearchTerms": [
@@ -29,9 +29,9 @@
   ],
   "Captions": {
     "sunrise": "Dosya Gezgini’nde bir resim seçin ve önizlemek için Boşluk tuşuna basın.",
-    "islands": "Dosya Gezgini’nde ok tuşlarını kullanarak sıradaki dosyayı, bu örnekte bir PDF’yi, aynı pencerede önizleyin.",
+    "islands": "Dosya Gezgini’nde ok tuşlarıyla fotoğrafın yanındaki PDF’yi seçin. Belgenin kapağı aynı pencerede görünür.",
     "video": "Aradığınız sahneyi bulmak için videoyu duraklatın ve oynatma çubuğundaki kaydırıcıyı sürükleyin.",
-    "markdown": "Başlıklar ve listeler içeren bir Markdown seyahat planını okuyun.",
+    "markdown": "Markdown ile yazılmış gezi planında başlıkları, listeleri ve feribot saatlerini görebilirsiniz.",
     "code": "Kaynak kodunu söz dizimi vurguları ve satır numaralarıyla görüntüleyin."
   }
 }

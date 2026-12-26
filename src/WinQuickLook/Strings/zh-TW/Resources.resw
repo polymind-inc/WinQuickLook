@@ -9,13 +9,13 @@
   <data name="Folder" xml:space="preserve"><value>在檔案總管中開啟</value></data>
   <data name="Choose" xml:space="preserve"><value>選擇其他應用程式…</value></data>
   <data name="Error" xml:space="preserve"><value>無法開啟此項目</value></data>
-  <data name="ReadError" xml:space="preserve"><value>請確認此項目仍存在，且您有讀取權限。</value></data>
+  <data name="ReadError" xml:space="preserve"><value>請確認項目仍存在，且您有權限讀取。</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows 無法開啟此項目。</value></data>
   <data name="Select" xml:space="preserve"><value>在檔案總管中選取檔案</value></data>
-  <data name="Hint" xml:space="preserve"><value>按空白鍵即可在這裡預覽。</value></data>
-  <data name="Modified" xml:space="preserve"><value>修改時間 {0:g}</value></data>
+  <data name="Hint" xml:space="preserve"><value>按空白鍵即可在此預覽。</value></data>
+  <data name="Modified" xml:space="preserve"><value>修改日期 {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>建立日期 {0:d}</value></data>
-  <data name="ModifiedLabel" xml:space="preserve"><value>修改時間</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>修改日期</value></data>
   <data name="CreatedLabel" xml:space="preserve"><value>建立日期</value></data>
   <data name="LocationLabel" xml:space="preserve"><value>位置</value></data>
   <data name="Hide" xml:space="preserve"><value>隱藏預覽</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>符合視窗大小</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>實際大小</value></data>
   <data name="EmptyText" xml:space="preserve"><value>空白文字檔</value></data>
-  <data name="Truncated" xml:space="preserve"><value>部分預覽</value></data>
+  <data name="Truncated" xml:space="preserve"><value>僅顯示部分內容</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>上一頁</value></data>
   <data name="NextPage" xml:space="preserve"><value>下一頁</value></data>
   <data name="PageError" xml:space="preserve"><value>無法顯示此頁面</value></data>

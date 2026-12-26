@@ -5,13 +5,13 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Open" xml:space="preserve"><value>Open</value></data>
-  <data name="OpenIn" xml:space="preserve"><value>Open in {0}</value></data>
-  <data name="Folder" xml:space="preserve"><value>Open in Explorer</value></data>
+  <data name="OpenIn" xml:space="preserve"><value>Open with {0}</value></data>
+  <data name="Folder" xml:space="preserve"><value>Open in File Explorer</value></data>
   <data name="Choose" xml:space="preserve"><value>Choose another app…</value></data>
-  <data name="Error" xml:space="preserve"><value>Unable to open item</value></data>
-  <data name="ReadError" xml:space="preserve"><value>Check that the item still exists and you have permission to read it.</value></data>
-  <data name="LaunchError" xml:space="preserve"><value>Windows could not open this item.</value></data>
-  <data name="Select" xml:space="preserve"><value>Select a file in Explorer</value></data>
+  <data name="Error" xml:space="preserve"><value>Can’t open this item</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Make sure the item still exists and you have permission to read it.</value></data>
+  <data name="LaunchError" xml:space="preserve"><value>Windows couldn’t open this item.</value></data>
+  <data name="Select" xml:space="preserve"><value>Select a file in File Explorer</value></data>
   <data name="Hint" xml:space="preserve"><value>Press Space to preview it here.</value></data>
   <data name="Modified" xml:space="preserve"><value>Modified {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Created {0:d}</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>Fit to window</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Actual size</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Empty text file</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Partial preview</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Showing part of the file</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Previous page</value></data>
   <data name="NextPage" xml:space="preserve"><value>Next page</value></data>
   <data name="PageError" xml:space="preserve"><value>Page unavailable</value></data>

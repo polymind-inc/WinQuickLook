@@ -9,17 +9,17 @@
   <data name="Folder" xml:space="preserve"><value>Mở trong File Explorer</value></data>
   <data name="Choose" xml:space="preserve"><value>Chọn ứng dụng khác…</value></data>
   <data name="Error" xml:space="preserve"><value>Không thể mở mục này</value></data>
-  <data name="ReadError" xml:space="preserve"><value>Hãy kiểm tra xem mục này còn tồn tại không và bạn có quyền đọc mục này không.</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Đảm bảo mục này vẫn tồn tại và bạn có quyền đọc.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows không thể mở mục này.</value></data>
   <data name="Select" xml:space="preserve"><value>Chọn một tệp trong File Explorer</value></data>
   <data name="Hint" xml:space="preserve"><value>Nhấn phím cách để xem trước tại đây.</value></data>
-  <data name="Modified" xml:space="preserve"><value>Sửa đổi lúc {0:g}</value></data>
-  <data name="Created" xml:space="preserve"><value>Tạo ngày {0:d}</value></data>
+  <data name="Modified" xml:space="preserve"><value>Sửa đổi lần cuối: {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>Ngày tạo: {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>Ngày sửa đổi</value></data>
   <data name="CreatedLabel" xml:space="preserve"><value>Ngày tạo</value></data>
   <data name="LocationLabel" xml:space="preserve"><value>Vị trí</value></data>
   <data name="Hide" xml:space="preserve"><value>Ẩn bản xem trước</value></data>
-  <data name="Show" xml:space="preserve"><value>Hiện bản xem trước</value></data>
+  <data name="Show" xml:space="preserve"><value>Hiển thị bản xem trước</value></data>
   <data name="Settings" xml:space="preserve"><value>Cài đặt</value></data>
   <data name="Startup" xml:space="preserve"><value>Khởi động khi đăng nhập</value></data>
   <data name="Exit" xml:space="preserve"><value>Thoát</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>Vừa với cửa sổ</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Kích thước thực</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Tệp văn bản trống</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Xem trước một phần</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Chỉ hiển thị một phần tệp</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Trang trước</value></data>
   <data name="NextPage" xml:space="preserve"><value>Trang tiếp theo</value></data>
   <data name="PageError" xml:space="preserve"><value>Không thể hiển thị trang</value></data>

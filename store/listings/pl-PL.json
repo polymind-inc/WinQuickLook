@@ -1,10 +1,10 @@
 {
   "ShortDescription": "Wybierz plik w Eksploratorze plików i naciśnij spację, aby zobaczyć podgląd. Strzałkami przejdziesz do kolejnego pliku.",
   "Description": [
-    "Znajdź właściwe zdjęcie lub dokument PDF bez otwierania każdego pliku z osobna. WinQuickLook wyświetla podgląd kolejnych plików z folderu w tym samym oknie.",
+    "Porównaj podobne zdjęcia lub znajdź właściwy dokument PDF bez otwierania każdego pliku z osobna. Gdy przeglądasz folder, WinQuickLook pokazuje kolejne pliki w tym samym oknie.",
     "Ze wszystkich funkcji WinQuickLook możesz korzystać bezpłatnie i bez ograniczeń czasowych. Kupując aplikację, wspierasz jej dalszy rozwój.",
     "Uruchom WinQuickLook, wybierz jeden plik w Eksploratorze plików lub na pulpicie i naciśnij spację. Gdy zmienisz zaznaczenie strzałkami w Eksploratorze, podgląd zaktualizuje się automatycznie.",
-    "Wybierz opcję Otwórz, aby użyć domyślnej aplikacji, lub naciśnij Esc, aby zamknąć podgląd.",
+    "Kliknij przycisk w prawym górnym rogu, aby otworzyć plik w domyślnej aplikacji. Naciśnij Esc, aby zamknąć podgląd.",
     "Dokumenty pakietu Office wymagają zgodnego programu obsługi podglądu systemu Windows. Niektóre formaty obrazów i multimediów wymagają dodatkowych kodeków."
   ],
   "WhatsNew": [
@@ -12,7 +12,7 @@
     "Wersja 4 wymaga systemu Windows 11 24H2 lub nowszego na urządzeniu x64 lub ARM64."
   ],
   "Features": [
-    "Powiększaj obrazy i dokumenty PDF lub wyświetlaj je na pełnym ekranie",
+    "Powiększaj i pomniejszaj obrazy i dokumenty PDF lub wyświetlaj je na pełnym ekranie",
     "Zmieniaj strony dokumentu PDF klawiszami Page Up i Page Down",
     "Odtwarzaj, wstrzymuj i przewijaj nagrania audio i wideo",
     "Czytaj sformatowane pliki Markdown oraz kod z kolorowaniem składni i numerami wierszy",
@@ -28,10 +28,10 @@
     "podgląd czcionek"
   ],
   "Captions": {
-    "sunrise": "Wybierz obraz w Eksploratorze plików i naciśnij spację.",
-    "islands": "Użyj strzałek w Eksploratorze, aby wyświetlić kolejny plik PDF w tym samym oknie.",
+    "sunrise": "Wybierz obraz w Eksploratorze plików i naciśnij spację, aby zobaczyć podgląd.",
+    "islands": "W Eksploratorze plików zaznacz strzałkami dokument PDF obok zdjęcia. W tym samym oknie zobaczysz jego okładkę.",
     "video": "Wstrzymaj film i znajdź scenę na pasku odtwarzania.",
-    "markdown": "Przejrzyj plan podróży w formacie Markdown z nagłówkami i listami.",
+    "markdown": "W podglądzie planu podróży w formacie Markdown widać nagłówki, listy i rozkład rejsów promów.",
     "code": "Czytaj kod z kolorowaniem składni i numerami wierszy."
   }
 }

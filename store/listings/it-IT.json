@@ -1,37 +1,37 @@
 {
   "ShortDescription": "Seleziona un file in Esplora file e premi la barra spaziatrice per vederne l’anteprima. Usa le frecce per passare al successivo.",
   "Description": [
-    "Trova la foto o il PDF che cerchi senza aprire ogni file. Con WinQuickLook puoi scorrere il contenuto di una cartella visualizzando le anteprime nella stessa finestra.",
+    "Confronta le foto o trova il PDF che cerchi senza aprire un file alla volta. Mentre scorri i file di una cartella, WinQuickLook mostra le anteprime nella stessa finestra.",
     "Puoi usare tutte le funzionalità di WinQuickLook gratuitamente e senza limiti di tempo. Acquistando l’app, ne sostieni lo sviluppo.",
     "Avvia WinQuickLook, seleziona un solo file in Esplora file o sul desktop e premi la barra spaziatrice. Quando cambi selezione con le frecce in Esplora file, l’anteprima si aggiorna.",
-    "Scegli Apri per usare la tua app abituale oppure premi Esc per chiudere l’anteprima.",
-    "I documenti di Office richiedono un gestore di anteprima compatibile con Windows. Alcuni formati di immagini e file multimediali richiedono codec aggiuntivi."
+    "Usa il pulsante in alto a destra per aprire il file con l’app predefinita. Premi Esc per chiudere l’anteprima.",
+    "I documenti di Office richiedono un gestore di anteprima di Windows compatibile. Alcuni formati di immagini e file multimediali richiedono codec aggiuntivi."
   ],
   "WhatsNew": [
-    "WinQuickLook 4.0\nLa nuova finestra di anteprima si adatta alle dimensioni di immagini, PDF e video. Per i brani musicali viene mostrata anche la copertina incorporata.",
+    "WinQuickLook 4.0\nLa nuova finestra di anteprima si adatta alle dimensioni di immagini, PDF e video. Se il file musicale contiene la copertina dell’album, ora puoi vederla nell’anteprima.",
     "La versione 4 richiede Windows 11 24H2 o successivo su x64 o ARM64."
   ],
   "Features": [
-    "Ingrandisci immagini e PDF o visualizzali a schermo intero",
+    "Ingrandisci o riduci immagini e PDF oppure visualizzali a schermo intero",
     "Sfoglia i PDF con Pag su e Pag giù",
-    "Riproduci audio e video, metti in pausa e spostati nel brano o nel filmato",
+    "Riproduci audio e video, metti in pausa o vai al punto che ti interessa",
     "Leggi Markdown formattato e codice con sintassi evidenziata e numeri di riga",
-    "Guarda esempi di caratteri e il numero di elementi in una cartella"
+    "Visualizza un’anteprima dei tipi di carattere e controlla quanti elementi contiene una cartella"
   ],
   "SearchTerms": [
     "anteprima file",
     "barra spaziatrice",
     "visualizzatore immagini",
-    "lettura PDF",
+    "lettore PDF",
     "anteprima video",
     "Markdown",
     "anteprima caratteri"
   ],
   "Captions": {
-    "sunrise": "Seleziona un’immagine in Esplora file e premi la barra spaziatrice.",
-    "islands": "Usa le frecce in Esplora file per vedere il PDF successivo nella stessa finestra.",
+    "sunrise": "Seleziona un’immagine in Esplora file e premi la barra spaziatrice per vederne l’anteprima.",
+    "islands": "In Esplora file, usa i tasti freccia per selezionare il PDF accanto alla foto. La copertina appare nella stessa finestra.",
     "video": "Metti in pausa il video e cerca la scena sulla barra di riproduzione.",
-    "markdown": "Leggi un itinerario in Markdown con titoli ed elenchi.",
+    "markdown": "Nell’anteprima dell’itinerario in Markdown trovi titoli, elenchi e gli orari dei traghetti.",
     "code": "Leggi il codice con evidenziazione della sintassi e numeri di riga."
   }
 }

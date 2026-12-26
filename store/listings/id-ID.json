@@ -1,10 +1,10 @@
 {
-  "ShortDescription": "Tekan Spasi di File Explorer untuk melihat pratinjau file. Gunakan tombol panah untuk beralih ke file berikutnya.",
+  "ShortDescription": "Pilih file di File Explorer, lalu tekan Spasi untuk melihat pratinjaunya. Gunakan tombol panah untuk beralih ke file berikutnya.",
   "Description": [
-    "Temukan foto atau PDF yang Anda cari tanpa harus membuka setiap file di aplikasi lain. Saat Anda menelusuri folder, WinQuickLook menampilkan pratinjau di jendela yang sama.",
-    "Semua fitur WinQuickLook dapat Anda gunakan secara gratis tanpa batas waktu. Dengan membeli aplikasi ini, Anda mendukung pengembangan selanjutnya.",
+    "Bandingkan foto yang mirip atau cari PDF yang Anda perlukan tanpa membuka file satu per satu. Saat Anda menelusuri folder, WinQuickLook menampilkan isi setiap file di jendela yang sama.",
+    "Semua fitur WinQuickLook gratis dan bisa digunakan tanpa batas waktu. Anda bisa membeli aplikasi ini untuk mendukung pengembangannya.",
     "Jalankan WinQuickLook, pilih satu file di File Explorer atau di desktop, lalu tekan Spasi. Saat File Explorer aktif, gunakan tombol panah untuk memilih file lain. Pratinjau akan berubah sesuai pilihan Anda.",
-    "Sudah menemukan file yang dicari? Pilih Buka untuk membukanya di aplikasi yang biasa Anda gunakan, atau tekan Esc untuk menutup pratinjau.",
+    "Klik tombol di kanan atas untuk membuka file dengan aplikasi default. Tekan Esc untuk menutup pratinjau.",
     "Dokumen Office memerlukan penangan pratinjau Windows yang kompatibel. Beberapa format gambar dan media memerlukan kodek tambahan."
   ],
   "WhatsNew": [
@@ -12,7 +12,7 @@
     "Versi 4 memerlukan Windows 11 24H2 atau yang lebih baru pada perangkat x64 atau ARM64."
   ],
   "Features": [
-    "Perbesar gambar dan PDF atau lihat dalam mode layar penuh",
+    "Perbesar atau perkecil tampilan gambar dan PDF, atau lihat dalam mode layar penuh",
     "Gunakan Page Up dan Page Down untuk berpindah halaman PDF",
     "Putar audio dan video, jeda pemutaran, atau lompat ke bagian yang diinginkan",
     "Baca dokumen Markdown yang sudah diformat dan lihat kode dengan penyorotan sintaks dan nomor baris",
@@ -29,9 +29,9 @@
   ],
   "Captions": {
     "sunrise": "Pilih gambar di File Explorer dan tekan Spasi untuk melihat pratinjaunya.",
-    "islands": "Gunakan tombol panah di File Explorer untuk melihat pratinjau file berikutnya, yaitu PDF, di jendela yang sama.",
-    "video": "Jeda video dan seret penanda posisi pemutaran untuk menemukan adegan tertentu.",
-    "markdown": "Baca rencana perjalanan dalam format Markdown lengkap dengan judul dan daftar.",
+    "islands": "Di File Explorer, gunakan tombol panah untuk memilih PDF di sebelah foto. Sampul PDF akan muncul di jendela yang sama.",
+    "video": "Jeda video, lalu seret penanda pada bilah pemutaran untuk mencari adegan yang Anda inginkan.",
+    "markdown": "Pratinjau rencana perjalanan yang ditulis dalam Markdown menampilkan judul, daftar, dan tabel jadwal feri.",
     "code": "Baca kode sumber dengan penyorotan sintaks dan nomor baris."
   }
 }
