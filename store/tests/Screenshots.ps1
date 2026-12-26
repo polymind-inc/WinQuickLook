@@ -13,7 +13,7 @@ $scripts = Join-Path $PSScriptRoot '../scripts'
 $languages = Join-Path $scripts 'Get-Languages.ps1'
 if (@(& $languages -Language $null).Count) { throw 'Default capture should keep the guest language.' }
 $jobs = @(& $languages -AllLanguages)
-if (($jobs.Language -join ' ') -cne 'de-DE en-US es-ES es-MX fr-FR id-ID it-IT ja-JP ko-KR pl-PL pt-BR pt-PT ru-RU vi-VN zh-CN zh-TW') {
+if (($jobs.Language -join ' ') -cne 'de-DE en-US es-ES es-MX fr-FR id-ID it-IT ja-JP ko-KR nl-NL pl-PL pt-BR pt-PT ro-RO ru-RU tr-TR uk-UA vi-VN zh-CN zh-TW') {
     throw 'Expected all supported resource languages, including regional variants.'
 }
 $selected = @(& $languages -Language ja-jp,pt-PT,pt-BR)

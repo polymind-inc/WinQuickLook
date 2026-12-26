@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Open" xml:space="preserve"><value>Openen</value></data>
+  <data name="OpenIn" xml:space="preserve"><value>Openen met {0}</value></data>
+  <data name="Folder" xml:space="preserve"><value>Openen in Verkenner</value></data>
+  <data name="Choose" xml:space="preserve"><value>Een andere app kiezen…</value></data>
+  <data name="Error" xml:space="preserve"><value>Kan dit item niet openen</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Controleer of het item nog bestaat en of u het mag lezen.</value></data>
+  <data name="LaunchError" xml:space="preserve"><value>Windows kan dit item niet openen.</value></data>
+  <data name="Select" xml:space="preserve"><value>Selecteer een bestand in Verkenner</value></data>
+  <data name="Hint" xml:space="preserve"><value>Druk op de spatiebalk om hier een voorbeeld te zien.</value></data>
+  <data name="Modified" xml:space="preserve"><value>Gewijzigd op {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>Gemaakt op {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Gewijzigd op</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Gemaakt op</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Locatie</value></data>
+  <data name="Hide" xml:space="preserve"><value>Voorbeeld verbergen</value></data>
+  <data name="Show" xml:space="preserve"><value>Voorbeeld weergeven</value></data>
+  <data name="Settings" xml:space="preserve"><value>Instellingen</value></data>
+  <data name="Startup" xml:space="preserve"><value>Starten bij aanmelden</value></data>
+  <data name="Exit" xml:space="preserve"><value>Afsluiten</value></data>
+  <data name="Bytes" xml:space="preserve"><value>{0} bytes</value></data>
+  <data name="Byte" xml:space="preserve"><value>1 byte</value></data>
+  <data name="OneItem" xml:space="preserve"><value>1 item</value></data>
+  <data name="Items" xml:space="preserve"><value>{0:N0} items</value></data>
+  <data name="MoreItems" xml:space="preserve"><value>Meer dan {0:N0} items</value></data>
+  <data name="ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
+  <data name="ZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
+  <data name="Fit" xml:space="preserve"><value>Aan venster aanpassen</value></data>
+  <data name="OriginalSize" xml:space="preserve"><value>Ware grootte</value></data>
+  <data name="EmptyText" xml:space="preserve"><value>Leeg tekstbestand</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Gedeeltelijk voorbeeld</value></data>
+  <data name="PreviousPage" xml:space="preserve"><value>Vorige pagina</value></data>
+  <data name="NextPage" xml:space="preserve"><value>Volgende pagina</value></data>
+  <data name="PageError" xml:space="preserve"><value>Pagina niet beschikbaar</value></data>
+  <data name="Default" xml:space="preserve"><value>Systeemthema gebruiken</value></data>
+  <data name="Light" xml:space="preserve"><value>Licht</value></data>
+  <data name="Dark" xml:space="preserve"><value>Donker</value></data>
+  <data name="Loading" xml:space="preserve"><value>Voorbeeld laden</value></data>
+  <data name="FullScreen" xml:space="preserve"><value>Volledig scherm in- of uitschakelen</value></data>
+</root>

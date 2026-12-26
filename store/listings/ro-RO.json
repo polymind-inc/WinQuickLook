@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Apăsați tasta Spațiu pentru a previzualiza un fișier în Explorer. Folosiți tastele săgeată pentru a trece la următorul fișier.",
+  "Description": [
+    "Găsiți fotografia sau documentul PDF dorit fără a deschide fiecare fișier într-o aplicație separată. Când răsfoiți un folder, WinQuickLook afișează previzualizările în aceeași fereastră.",
+    "Puteți folosi gratuit toate funcțiile WinQuickLook, fără limită de timp. Cumpărând aplicația, susțineți dezvoltarea ei în continuare.",
+    "Porniți WinQuickLook, selectați un singur fișier în Explorer sau pe desktop și apăsați tasta Spațiu. Cât timp fereastra Explorer este activă, puteți selecta alt fișier cu tastele săgeată. Previzualizarea se actualizează automat.",
+    "Ați găsit fișierul dorit? Selectați Deschide pentru a-l deschide în aplicația obișnuită sau apăsați Esc pentru a închide previzualizarea.",
+    "Pentru documentele Office este necesar un instrument de previzualizare compatibil cu Windows. Unele formate de imagine, audio și video necesită codecuri suplimentare."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nNoua fereastră de previzualizare se adaptează la dimensiunile imaginilor, documentelor PDF și videoclipurilor. La previzualizarea fișierelor muzicale apare acum și coperta albumului, dacă este încorporată în fișier.",
+    "Versiunea 4 necesită Windows 11 24H2 sau o versiune mai recentă pe un dispozitiv x64 sau ARM64."
+  ],
+  "Features": [
+    "Măriți imaginile și documentele PDF sau afișați-le pe tot ecranul",
+    "Răsfoiți documentele PDF cu tastele Page Up și Page Down",
+    "Redați fișiere audio și video, întrerupeți redarea sau treceți la secvența dorită",
+    "Citiți documente Markdown formatate și vizualizați codul cu evidențierea sintaxei și numerotarea liniilor",
+    "Previzualizați fonturile și vedeți câte elemente conține un folder"
+  ],
+  "SearchTerms": [
+    "previzualizare fișiere",
+    "tasta spațiu",
+    "vizualizator imagini",
+    "cititor PDF",
+    "previzualizare video",
+    "Markdown",
+    "vizualizator fonturi"
+  ],
+  "Captions": {
+    "sunrise": "Selectați o imagine în Explorer și apăsați tasta Spațiu pentru a o previzualiza.",
+    "islands": "Folosiți tastele săgeată în Explorer pentru a previzualiza în aceeași fereastră următorul fișier, în acest caz un PDF.",
+    "video": "Întrerupeți redarea videoclipului și glisați cursorul pe bara de redare pentru a găsi o scenă.",
+    "markdown": "Citiți un itinerar în format Markdown cu titluri și liste.",
+    "code": "Vizualizați codul sursă cu evidențierea sintaxei și numerotarea liniilor."
+  }
+}
