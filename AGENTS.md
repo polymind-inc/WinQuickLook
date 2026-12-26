@@ -8,6 +8,9 @@ x64 platform for local checks. The app also ships for ARM64.
 
 - Run `./eng/Check.ps1` before handing off code changes. This is the x64 Release
   check used by CI. It leaves the lock files and source formatting intact.
+- During script edits, `./eng/Check.ps1 -ScriptsOnly` runs the standalone
+  checks without building. Add `-Icons` for SVG regeneration checks after
+  installing the Python dependencies in [CONTRIBUTING.md](CONTRIBUTING.md).
 - For a quick rerun after a successful build, use
   `dotnet test WinQuickLook.slnx -c Release -p:Platform=x64 --no-build`.
   Rebuild after edits. The solution uses Microsoft.Testing.Platform and xUnit v3.
@@ -15,6 +18,9 @@ x64 platform for local checks. The app also ships for ARM64.
   use `./eng/Check.ps1 -Explorer` on an available interactive desktop. It sends
   real keystrokes. Close other instances first and leave input idle. Report
   which interactive checks were skipped if the desktop is in use.
+  Add `-Gif` for playback, `-ShellPreview` for RTF or `-OfficeSamples <folder>`
+  for Office headers and window reuse. Verify Office document contents manually.
+  Release exercises Native AOT. Debug reuses the unpackaged resource build.
 - For packaging or deployment changes, run `./eng/Build-Store.ps1 -Version 4.0.0`
   with the intended version. It generates a manifest under `artifacts/Store`
   and runs `eng/Test-Store.ps1` on the x64 and ARM64 bundle.
