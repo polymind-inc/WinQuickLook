@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -43,7 +45,19 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
 
         var bytes = new byte[(int)length];
         await stream.ReadExactlyAsync(bytes, token);
+        CheckUnpackedSize(bytes);
         return bytes;
+    }
+
+    // A small WOFF or WOFF2 file can hold a very large font. DirectWrite rejects a file that needs more than its
+    // header says, so check the header before anything unpacks the font.
+    internal static void CheckUnpackedSize(ReadOnlySpan<byte> font)
+    {
+        if (font.Length >= 20 && (font.StartsWith("wOFF"u8) || font.StartsWith("wOF2"u8)) &&
+            BinaryPrimitives.ReadUInt32BigEndian(font[16..]) > MaxBytes)
+        {
+            throw new InvalidDataException("The font is too large.");
+        }
     }
 
     // Font icons are as wide as they are high, so fewer of them fit in a line than letters.

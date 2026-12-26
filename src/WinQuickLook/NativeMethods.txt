@@ -53,7 +53,7 @@ GetWindowThreadProcessId
 EVENT_SYSTEM_FOREGROUND
 IMultiLanguage2
 CMultiLanguage
-DWriteCreateFactory
+DWRITE_FACTORY_TYPE
 IDWriteFactory5
 IDWriteInMemoryFontFileLoader
 IDWriteFontFace1

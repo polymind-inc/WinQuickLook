@@ -3,14 +3,19 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
 using System.Text;
 
 using Windows.Win32;
+using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.DirectWrite;
+
+using WinQuickLook.Shell;
 
 namespace WinQuickLook.Preview;
 
-internal static class FontCharacters
+internal static partial class FontCharacters
 {
     // Without the Latin alphabet, WebView2 draws the usual sample in another font.
     // Returns the characters of the font to show instead, or null if the usual sample works.
@@ -63,26 +68,41 @@ internal static class FontCharacters
         }
     }
 
-    // Reads the first font of a collection, which is also the one that WebView2 shows.
+    // Every native object can hold a copy of the font, so release them all instead of waiting for garbage collection.
     private static unsafe (uint First, uint Last)[] ReadRanges(byte[] font)
     {
-        PInvoke.DWriteCreateFactory<IDWriteFactory5>(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, out var factory).ThrowOnFailure();
-        ReadOnlySpan<byte> data = font;
+        DWriteCreateFactory(DWRITE_FACTORY_TYPE.DWRITE_FACTORY_TYPE_ISOLATED, typeof(IDWriteFactory5).GUID, out var factory).ThrowOnFailure();
+        using var factoryScope = new UniqueComScope(factory);
         var container = factory.AnalyzeContainerType(font);
-        if (container is DWRITE_CONTAINER_TYPE.DWRITE_CONTAINER_TYPE_WOFF or DWRITE_CONTAINER_TYPE.DWRITE_CONTAINER_TYPE_WOFF2)
+        if (container is not (DWRITE_CONTAINER_TYPE.DWRITE_CONTAINER_TYPE_WOFF or DWRITE_CONTAINER_TYPE.DWRITE_CONTAINER_TYPE_WOFF2))
         {
-            factory.UnpackFontFile(container, font, out var stream).ThrowOnFailure();
-            stream.GetFileSize(out var size).ThrowOnFailure();
-            stream.ReadFileFragment(out var start, 0, size, out var fragment).ThrowOnFailure();
-            data = new ReadOnlySpan<byte>(start, checked((int)size)).ToArray();
-            stream.ReleaseFileFragment(fragment);
+            return ReadRanges(factory, font);
         }
 
+        factory.UnpackFontFile(container, font, out var stream).ThrowOnFailure();
+        using var streamScope = new UniqueComScope(stream);
+        stream.GetFileSize(out var size).ThrowOnFailure();
+        stream.ReadFileFragment(out var start, 0, size, out var fragment).ThrowOnFailure();
+        try
+        {
+            return ReadRanges(factory, new ReadOnlySpan<byte>(start, checked((int)size)));
+        }
+        finally
+        {
+            stream.ReleaseFileFragment(fragment);
+        }
+    }
+
+    // Reads the first font of a collection, which is also the one that WebView2 shows.
+    private static (uint First, uint Last)[] ReadRanges(IDWriteFactory5 factory, ReadOnlySpan<byte> data)
+    {
         factory.CreateInMemoryFontFileLoader(out var loader).ThrowOnFailure();
+        using var loaderScope = new UniqueComScope(loader);
         factory.RegisterFontFileLoader(loader).ThrowOnFailure();
         try
         {
             loader.CreateInMemoryFontFileReference(factory, data, null!, out var file).ThrowOnFailure();
+            using var fileScope = new UniqueComScope(file);
             file.Analyze(out var supported, out _, out var type, out _).ThrowOnFailure();
             if (!supported)
             {
@@ -90,6 +110,7 @@ internal static class FontCharacters
             }
 
             factory.CreateFontFace(type, [file], 0, DWRITE_FONT_SIMULATIONS.DWRITE_FONT_SIMULATIONS_NONE, out var created).ThrowOnFailure();
+            using var faceScope = new UniqueComScope(created);
             var face = (IDWriteFontFace1)created;
             // The first call only reports how many ranges there are.
             face.GetUnicodeRanges(default, out var length);
@@ -102,4 +123,10 @@ internal static class FontCharacters
             factory.UnregisterFontFileLoader(loader);
         }
     }
+
+    // CsWin32 marshals the factory as a shared object, which cannot be released.
+    [LibraryImport("dwrite.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static partial HRESULT DWriteCreateFactory(DWRITE_FACTORY_TYPE type, in Guid iid,
+        [MarshalUsing(typeof(UniqueComInterfaceMarshaller<IDWriteFactory5>))] out IDWriteFactory5 factory);
 }

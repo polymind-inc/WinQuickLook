@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -268,6 +269,21 @@ public sealed class AdvancedPreviewTests
 
         static int[] Select(params (uint, uint)[] ranges) =>
             [.. FontCharacters.SelectSample(ranges, 4)!.Select(rune => rune.Value)];
+    }
+
+    [Theory]
+    [InlineData("wOFF", 32 * 1024 * 1024, true)]
+    [InlineData("wOFF", 32 * 1024 * 1024 + 1, false)]
+    [InlineData("wOF2", uint.MaxValue, false)]
+    [InlineData("OTTO", uint.MaxValue, true)]
+    public void LimitsTheUnpackedSizeOfWebFonts(string signature, uint size, bool accepted)
+    {
+        var font = new byte[44];
+        Encoding.ASCII.GetBytes(signature, font);
+        BinaryPrimitives.WriteUInt32BigEndian(font.AsSpan(16), size);
+        var error = Record.Exception(() => FontPreviewHandler.CheckUnpackedSize(font));
+        Assert.Equal(accepted, error is null);
+        FontPreviewHandler.CheckUnpackedSize(font.AsSpan(0, 19));
     }
 
     [Fact]
