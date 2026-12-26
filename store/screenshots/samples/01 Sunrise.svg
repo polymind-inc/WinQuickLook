@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="960" height="560" viewBox="0 0 960 560">
+  <title>Sunrise over a mountain lake</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ec6466"/>
+      <stop offset=".62" stop-color="#ffaf68"/>
+      <stop offset="1" stop-color="#ffe39b"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#ffbd7c"/>
+      <stop offset=".45" stop-color="#ea8880"/>
+      <stop offset="1" stop-color="#80639b"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-10 30 5-2-12 26 9-4-15 29 10-4-16 27 26-5v16h6V97l26 5-16-27 10 4-15-29 9 4-12-26 5 2Z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h960v366H0z"/>
+  <circle cx="652" cy="199" r="108" fill="#fff3bb"/>
+  <path fill="#ffd794" d="M40 103l200-3 76 3-133 3zm702 34 139-5 79 5-109 2zm-259 52 91-3 132 4-144 2z"/>
+  <g stroke="#462e56" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M202 150q19-2 28 10 9-16 30-19m-115 38q13 0 19 7 7-11 21-12m88-64q11 0 18 7 8-12 22-12"/>
+  </g>
+  <path fill="#e48172" d="M0 238l100-64 68 49 45-12 130 89 212-30 140 13 83-56 35 8 86-80 61 24v185H0z"/>
+  <path fill="#a95e77" d="M0 184l118 88 90-16 125 74 224-22 124-4 80-49 41 4 107-58 51 25v130H0z"/>
+  <path fill="#69517e" d="M30 346c180-42 301-124 417-242l53-1c92 107 172 168 352 238z"/>
+  <path fill="#9c5d80" d="M499 103c91 105 172 170 353 238l-177-23-64-30 36 12-94-73 38 17-93-95z"/>
+  <path fill="#fff2d1" d="M371 176l76-72 53-1 57 62-35-18 15 28-47-35-15 32-2-24-48 55 12-32-41 23 20-29z"/>
+  <path fill="#ffc799" d="M500 103l57 62-35-18 15 28-47-35z"/>
+  <path fill="#514176" d="M0 278l81-21 52 25 30-3 97 46 132-13 33 8 70-12 69 10 99-10 91-47 67 11 139-68v161H0z"/>
+  <path fill="url(#lake)" d="M0 342h960v218H0z"/>
+  <path fill="#ffebac" d="M492 346h287l-101 5 61 5-172 1 62-6zm85 21h155l-87 6zm-62 19 181-6 56 6zm86 11h100l-78 5zm-41 23 164-9-45 9zm67 17h63l-81 6zm-88 27 175-7-106 9z"/>
+  <path fill="#343166" d="M0 245c123 14 154 61 223 63s98 25 206 44H0zm960 25-74 19-52 32-108 29 234-9z"/>
+  <path fill="#383468" d="M0 379l236 2-169 5zm292 29 193 2-92 4zm412-27 191-3-148 8z"/>
+  <g fill="#201f49">
+    <path d="M0 308c128 64 170 88 239 110s182 86 331 108l82 34H0zm960 53-96 36-61 47-101 37 119-6-175 32 314-13z"/>
+    <use xlink:href="#pine" transform="translate(44 176) scale(2.1)"/>
+    <use xlink:href="#pine" transform="translate(108 247) scale(1.42)"/>
+    <use xlink:href="#pine" transform="translate(158 319) scale(.96)"/>
+    <use xlink:href="#pine" transform="translate(225 345) scale(.85)"/>
+    <use xlink:href="#pine" transform="translate(255 383) scale(.55)"/>
+    <use xlink:href="#pine" transform="translate(845 355) scale(.8)"/>
+    <use xlink:href="#pine" transform="translate(892 302) scale(1.1)"/>
+    <use xlink:href="#pine" transform="translate(946 203) scale(1.8)"/>
+    <path d="M417 445h83l-15 9h-51zm40-7v-64l-31 64zm5-44v44h27z"/>
+  </g>
+  <path fill="#141637" d="M0 420l206 46 180 94H0zm960 41-74 27-142 27-184 45h400z"/>
+</svg>

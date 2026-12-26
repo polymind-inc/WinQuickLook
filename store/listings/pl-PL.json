@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Wybierz plik w Eksploratorze plików i naciśnij spację, aby zobaczyć podgląd. Strzałkami przejdziesz do kolejnego pliku.",
+  "Description": [
+    "Znajdź właściwe zdjęcie lub dokument PDF bez otwierania każdego pliku z osobna. WinQuickLook wyświetla podgląd kolejnych plików z folderu w tym samym oknie.",
+    "Ze wszystkich funkcji WinQuickLook możesz korzystać bezpłatnie i bez ograniczeń czasowych. Kupując aplikację, wspierasz jej dalszy rozwój.",
+    "Uruchom WinQuickLook, wybierz jeden plik w Eksploratorze plików lub na pulpicie i naciśnij spację. Gdy zmienisz zaznaczenie strzałkami w Eksploratorze, podgląd zaktualizuje się automatycznie.",
+    "Wybierz opcję Otwórz, aby użyć domyślnej aplikacji, lub naciśnij Esc, aby zamknąć podgląd.",
+    "Dokumenty pakietu Office wymagają zgodnego programu obsługi podglądu systemu Windows. Niektóre formaty obrazów i multimediów wymagają dodatkowych kodeków."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nOdświeżone okno podglądu dopasowuje się do rozmiaru obrazów, plików PDF i filmów. W podglądzie muzyki widać też okładkę albumu osadzoną w pliku.",
+    "Wersja 4 wymaga systemu Windows 11 24H2 lub nowszego na urządzeniu x64 lub ARM64."
+  ],
+  "Features": [
+    "Powiększaj obrazy i dokumenty PDF lub wyświetlaj je na pełnym ekranie",
+    "Zmieniaj strony dokumentu PDF klawiszami Page Up i Page Down",
+    "Odtwarzaj, wstrzymuj i przewijaj nagrania audio i wideo",
+    "Czytaj sformatowane pliki Markdown oraz kod z kolorowaniem składni i numerami wierszy",
+    "Wyświetlaj próbki czcionek i sprawdzaj liczbę elementów w folderze"
+  ],
+  "SearchTerms": [
+    "podgląd plików",
+    "spacja",
+    "przeglądarka zdjęć",
+    "czytnik PDF",
+    "podgląd wideo",
+    "Markdown",
+    "podgląd czcionek"
+  ],
+  "Captions": {
+    "sunrise": "Wybierz obraz w Eksploratorze plików i naciśnij spację.",
+    "islands": "Użyj strzałek w Eksploratorze, aby wyświetlić kolejny plik PDF w tym samym oknie.",
+    "video": "Wstrzymaj film i znajdź scenę na pasku odtwarzania.",
+    "markdown": "Przejrzyj plan podróży w formacie Markdown z nagłówkami i listami.",
+    "code": "Czytaj kod z kolorowaniem składni i numerami wierszy."
+  }
+}

@@ -155,6 +155,17 @@ To repeat the desktop checks without rebuilding unchanged sources, run
 Omit `-Executable` for the last unpackaged Debug build. The same optional
 GIF, Shell and Office switches work on both builds.
 
+## Microsoft Store listing
+
+Maintain the release notes for each tag in
+[GitHub Releases](https://github.com/polymind-inc/WinQuickLook/releases).
+See the [Store listing guide](store/README.md) for localized `WhatsNew`
+highlights, screenshot capture and Partner Center imports.
+
+```powershell
+./store/scripts/Build-Listing.ps1
+```
+
 ## Microsoft Store packaging
 
 Run `./eng/Build-Store.ps1 -Version 4.0.0` with the intended three-part release

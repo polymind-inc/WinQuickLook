@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Datei im Explorer auswählen, Leertaste drücken und die Vorschau ansehen. Mit den Pfeiltasten geht es zur nächsten Datei.",
+  "Description": [
+    "Finden Sie das richtige Foto oder PDF, ohne jede Datei einzeln zu öffnen. WinQuickLook zeigt die Inhalte beim Durchblättern eines Ordners im selben Fenster an.",
+    "Sie können alle Funktionen von WinQuickLook kostenlos und zeitlich unbegrenzt nutzen. Mit dem Kauf der App unterstützen Sie die Weiterentwicklung.",
+    "Starten Sie WinQuickLook, wählen Sie im Explorer oder auf dem Desktop eine einzelne Datei aus und drücken Sie die Leertaste. Wenn Sie im Explorer mit den Pfeiltasten die Auswahl ändern, wechselt auch die Vorschau.",
+    "Wählen Sie „Öffnen“, um die Datei in Ihrer gewohnten App zu öffnen. Mit Esc schließen Sie die Vorschau.",
+    "Für Office-Dokumente ist ein kompatibler Windows-Vorschauhandler erforderlich. Einige Bild- und Medienformate benötigen zusätzliche Codecs."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nDas neu gestaltete Vorschaufenster passt sich der Größe von Bildern, PDFs und Videos an. Bei Musikdateien wird jetzt das eingebettete Albumcover angezeigt.",
+    "Version 4 erfordert Windows 11 24H2 oder höher auf x64 oder ARM64."
+  ],
+  "Features": [
+    "Bilder und PDFs vergrößern oder im Vollbild anzeigen",
+    "Mit Bild auf und Bild ab durch PDFs blättern",
+    "Audio und Video abspielen, pausieren und vor- oder zurückspulen",
+    "Formatiertes Markdown und Quellcode mit Syntaxhervorhebung und Zeilennummern lesen",
+    "Schriftproben und Anzahl der Elemente in einem Ordner anzeigen"
+  ],
+  "SearchTerms": [
+    "Dateivorschau",
+    "Leertaste",
+    "Bildbetrachter",
+    "PDF anzeigen",
+    "Videovorschau",
+    "Markdown",
+    "Schriftvorschau"
+  ],
+  "Captions": {
+    "sunrise": "Wählen Sie im Explorer ein Bild aus und drücken Sie die Leertaste.",
+    "islands": "Wechseln Sie im Explorer mit den Pfeiltasten zur nächsten Datei. Das PDF erscheint im selben Fenster.",
+    "video": "Halten Sie das Video an und suchen Sie die gewünschte Szene auf der Zeitleiste.",
+    "markdown": "Lesen Sie einen Reiseplan in Markdown mit Überschriften und Listen.",
+    "code": "Lesen Sie Quellcode mit Syntaxhervorhebung und Zeilennummern."
+  }
+}

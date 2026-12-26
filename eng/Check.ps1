@@ -47,6 +47,10 @@ try {
         Write-Host "Running tests/$test.ps1"
         & "./tests/$test.ps1"
     }
+    foreach ($test in 'Screenshots', 'Listing') {
+        Write-Host "Running store/tests/$test.ps1"
+        & "./store/tests/$test.ps1"
+    }
     if ($Icons) {
         Write-Host 'Running tests/Icons.py'
         python ./tests/Icons.py

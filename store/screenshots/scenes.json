@@ -1,0 +1,7 @@
+[
+  { "id": "sunrise",  "file": "01 Sunrise.png" },
+  { "id": "islands",  "file": "02 Islands.png" },
+  { "id": "video",    "file": "03 Crossing.png" },
+  { "id": "markdown", "file": "04 Itinerary.png" },
+  { "id": "code",     "file": "05 FerrySchedule.png" }
+]

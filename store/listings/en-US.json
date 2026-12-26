@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Press Space to preview a file in File Explorer. Use the arrow keys to move to the next one.",
+  "Description": [
+    "Find the right photo or PDF without opening each file in a separate app. WinQuickLook keeps the preview in one window as you browse a folder.",
+    "You can use every feature of WinQuickLook for free, with no time limit. Buying the app supports ongoing development.",
+    "Start WinQuickLook, select a single file in File Explorer or on your desktop, and press Space. With File Explorer in focus, use the arrow keys to change the selection and the preview will follow.",
+    "Found the file you want? Select Open to use your usual app, or press Esc to close the preview.",
+    "Office documents require a compatible Windows preview handler. Some image and media formats require additional codecs."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nThe redesigned preview window adjusts to the size of images, PDFs and videos. Music previews now show embedded album artwork.",
+    "Version 4 requires Windows 11 24H2 or later on x64 or ARM64."
+  ],
+  "Features": [
+    "Zoom in on images and PDFs or view them full screen",
+    "Turn PDF pages with Page Up and Page Down",
+    "Play, pause and seek through audio and video",
+    "Read formatted Markdown and view code with syntax highlighting and line numbers",
+    "Preview fonts and check how many items a folder contains"
+  ],
+  "SearchTerms": [
+    "file preview",
+    "spacebar",
+    "image viewer",
+    "PDF reader",
+    "video preview",
+    "Markdown",
+    "font viewer"
+  ],
+  "Captions": {
+    "sunrise": "Select an image in File Explorer and press Space to preview it.",
+    "islands": "Use the arrow keys in File Explorer to preview the next file, a PDF, in the same window.",
+    "video": "Pause a video and drag the playhead to find a scene.",
+    "markdown": "Read a Markdown itinerary with headings and lists.",
+    "code": "Read source code with syntax highlighting and line numbers."
+  }
+}
