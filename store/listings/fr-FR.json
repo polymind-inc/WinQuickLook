@@ -1,18 +1,18 @@
 {
-  "ShortDescription": "Dans l’Explorateur de fichiers, appuyez sur Espace pour prévisualiser un fichier. Passez au suivant avec les touches fléchées.",
+  "ShortDescription": "Sélectionnez un fichier dans l’Explorateur de fichiers et appuyez sur Espace pour le prévisualiser. Passez au suivant avec les touches fléchées.",
   "Description": [
-    "Retrouvez la bonne photo ou le bon PDF sans ouvrir chaque fichier dans une autre application. WinQuickLook affiche les aperçus dans la même fenêtre pendant que vous parcourez un dossier.",
+    "Comparez des photos ou retrouvez un PDF sans ouvrir les fichiers un par un. Quand vous parcourez un dossier, WinQuickLook affiche chaque aperçu dans la même fenêtre.",
     "Toutes les fonctionnalités de WinQuickLook sont gratuites, sans limite de durée. En achetant l’application, vous soutenez son développement.",
-    "Lancez WinQuickLook, sélectionnez un seul fichier dans l’Explorateur de fichiers ou sur le Bureau et appuyez sur Espace. Tant que l’Explorateur est actif, utilisez les touches fléchées pour changer de fichier. L’aperçu se met à jour automatiquement.",
-    "Vous avez trouvé le bon fichier ? Sélectionnez Ouvrir pour l’ouvrir dans votre application habituelle ou appuyez sur Échap pour fermer l’aperçu.",
-    "Les documents Office nécessitent un gestionnaire d’aperçu compatible avec Windows. Certains formats d’image, audio et vidéo nécessitent des codecs supplémentaires."
+    "Lancez WinQuickLook, sélectionnez un seul fichier dans l’Explorateur de fichiers ou sur le Bureau, puis appuyez sur la barre d’espace. Dans l’Explorateur, passez d’un fichier à l’autre avec les touches fléchées. L’aperçu se met à jour automatiquement.",
+    "Cliquez sur le bouton en haut à droite pour ouvrir le fichier dans l’application par défaut. Appuyez sur Échap pour fermer l’aperçu.",
+    "Les documents Office nécessitent un gestionnaire d’aperçu Windows compatible. Certains formats d’image, audio et vidéo nécessitent des codecs supplémentaires."
   ],
   "WhatsNew": [
     "WinQuickLook 4.0\nLa nouvelle fenêtre d’aperçu s’adapte aux dimensions des images, des PDF et des vidéos. L’aperçu des fichiers musicaux affiche désormais la pochette de l’album si elle est intégrée au fichier.",
     "La version 4 nécessite Windows 11 24H2 ou une version ultérieure sur x64 ou ARM64."
   ],
   "Features": [
-    "Agrandissez les images et les PDF ou affichez-les en plein écran",
+    "Effectuez un zoom avant ou arrière sur les images et les PDF ou affichez-les en plein écran",
     "Parcourez les pages d’un PDF avec les touches Page précédente et Page suivante",
     "Lisez un fichier audio ou vidéo, mettez-le en pause et accédez au passage de votre choix",
     "Affichez les documents Markdown mis en forme et le code avec coloration syntaxique et numéros de ligne",
@@ -29,9 +29,9 @@
   ],
   "Captions": {
     "sunrise": "Sélectionnez une image dans l’Explorateur de fichiers et appuyez sur Espace pour la prévisualiser.",
-    "islands": "Utilisez les touches fléchées dans l’Explorateur pour afficher le fichier suivant, ici un PDF, dans la même fenêtre.",
+    "islands": "Dans l’Explorateur, sélectionnez le PDF à côté de la photo avec les touches fléchées. Sa couverture s’affiche dans la même fenêtre.",
     "video": "Mettez la vidéo en pause et faites glisser le curseur de lecture pour retrouver une scène.",
-    "markdown": "Consultez un itinéraire en Markdown avec ses titres et ses listes.",
+    "markdown": "Retrouvez les titres, les listes et les horaires des ferries dans l’aperçu de cet itinéraire en Markdown.",
     "code": "Lisez le code source avec coloration syntaxique et numéros de ligne."
   }
 }

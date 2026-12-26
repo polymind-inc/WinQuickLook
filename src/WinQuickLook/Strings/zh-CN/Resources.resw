@@ -6,15 +6,15 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Open" xml:space="preserve"><value>打开</value></data>
   <data name="OpenIn" xml:space="preserve"><value>用 {0} 打开</value></data>
-  <data name="Folder" xml:space="preserve"><value>在资源管理器中打开</value></data>
+  <data name="Folder" xml:space="preserve"><value>在文件资源管理器中打开</value></data>
   <data name="Choose" xml:space="preserve"><value>选择其他应用…</value></data>
   <data name="Error" xml:space="preserve"><value>无法打开此项目</value></data>
-  <data name="ReadError" xml:space="preserve"><value>请确认此项目仍然存在，且你拥有读取权限。</value></data>
+  <data name="ReadError" xml:space="preserve"><value>请确认此项目仍然存在，并且你有读取权限。</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows 无法打开此项目。</value></data>
-  <data name="Select" xml:space="preserve"><value>在资源管理器中选择文件</value></data>
-  <data name="Hint" xml:space="preserve"><value>按空格键在此处预览。</value></data>
-  <data name="Modified" xml:space="preserve"><value>最后修改 {0:g}</value></data>
-  <data name="Created" xml:space="preserve"><value>创建于 {0:d}</value></data>
+  <data name="Select" xml:space="preserve"><value>在文件资源管理器中选择文件</value></data>
+  <data name="Hint" xml:space="preserve"><value>按空格键即可在这里预览。</value></data>
+  <data name="Modified" xml:space="preserve"><value>修改时间 {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>创建日期 {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>修改时间</value></data>
   <data name="CreatedLabel" xml:space="preserve"><value>创建时间</value></data>
   <data name="LocationLabel" xml:space="preserve"><value>位置</value></data>
@@ -33,10 +33,10 @@
   <data name="Fit" xml:space="preserve"><value>适应窗口</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>实际大小</value></data>
   <data name="EmptyText" xml:space="preserve"><value>空文本文件</value></data>
-  <data name="Truncated" xml:space="preserve"><value>部分预览</value></data>
+  <data name="Truncated" xml:space="preserve"><value>仅显示部分内容</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>上一页</value></data>
   <data name="NextPage" xml:space="preserve"><value>下一页</value></data>
-  <data name="PageError" xml:space="preserve"><value>页面不可用</value></data>
+  <data name="PageError" xml:space="preserve"><value>无法显示此页面</value></data>
   <data name="Default" xml:space="preserve"><value>使用系统主题</value></data>
   <data name="Light" xml:space="preserve"><value>浅色</value></data>
   <data name="Dark" xml:space="preserve"><value>深色</value></data>

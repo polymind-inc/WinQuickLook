@@ -9,10 +9,10 @@
   <data name="Folder" xml:space="preserve"><value>Buka di File Explorer</value></data>
   <data name="Choose" xml:space="preserve"><value>Pilih aplikasi lain…</value></data>
   <data name="Error" xml:space="preserve"><value>Tidak dapat membuka item</value></data>
-  <data name="ReadError" xml:space="preserve"><value>Pastikan item masih ada dan Anda memiliki izin untuk membacanya.</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Pastikan item ini masih ada dan Anda memiliki izin untuk membacanya.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows tidak dapat membuka item ini.</value></data>
   <data name="Select" xml:space="preserve"><value>Pilih file di File Explorer</value></data>
-  <data name="Hint" xml:space="preserve"><value>Tekan Spasi untuk melihat pratinjau di sini.</value></data>
+  <data name="Hint" xml:space="preserve"><value>Tekan Spasi untuk melihat pratinjaunya di sini.</value></data>
   <data name="Modified" xml:space="preserve"><value>Diubah pada {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Dibuat pada {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>Diubah</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>Sesuaikan dengan jendela</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Ukuran sebenarnya</value></data>
   <data name="EmptyText" xml:space="preserve"><value>File teks kosong</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Pratinjau sebagian</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Menampilkan sebagian file</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Halaman sebelumnya</value></data>
   <data name="NextPage" xml:space="preserve"><value>Halaman berikutnya</value></data>
   <data name="PageError" xml:space="preserve"><value>Halaman tidak tersedia</value></data>

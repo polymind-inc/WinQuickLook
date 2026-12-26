@@ -1,20 +1,20 @@
 {
   "ShortDescription": "Selecione um arquivo no Explorador de Arquivos e pressione a barra de espaço para visualizar o conteúdo. Use as setas para avançar.",
   "Description": [
-    "Encontre a foto ou o PDF que procura sem abrir cada arquivo. Com o WinQuickLook, você pode percorrer uma pasta e ver o conteúdo dos arquivos na mesma janela.",
+    "Compare fotos ou encontre o PDF que procura sem abrir um arquivo de cada vez. Ao navegar por uma pasta, você vê o conteúdo de cada arquivo na mesma janela do WinQuickLook.",
     "Você pode usar todos os recursos do WinQuickLook gratuitamente e sem limite de tempo. A compra do aplicativo ajuda a financiar seu desenvolvimento.",
-    "Inicie o WinQuickLook, selecione um único arquivo no Explorador de Arquivos ou na área de trabalho e pressione a barra de espaço. A visualização acompanha a seleção quando você usa as setas no Explorador.",
-    "Selecione Abrir para usar seu aplicativo habitual ou pressione Esc para fechar a visualização.",
-    "Documentos do Office exigem um manipulador de visualização compatível com o Windows. Alguns formatos de imagem e mídia exigem codecs adicionais."
+    "Inicie o WinQuickLook, selecione um único arquivo no Explorador de Arquivos ou na área de trabalho e pressione a barra de espaço. Quando você seleciona outro arquivo com as teclas de direção no Explorador, a visualização muda automaticamente.",
+    "Clique no botão no canto superior direito para abrir o arquivo no aplicativo padrão. Pressione Esc para fechar a visualização.",
+    "Documentos do Office exigem um manipulador de visualização do Windows compatível. Alguns formatos de imagem e mídia exigem codecs adicionais."
   ],
   "WhatsNew": [
     "WinQuickLook 4.0\nA nova janela de visualização se ajusta ao tamanho das imagens, dos PDFs e dos vídeos. Agora também exibe a capa do álbum incorporada ao arquivo de música.",
     "A versão 4 requer o Windows 11 24H2 ou posterior em x64 ou ARM64."
   ],
   "Features": [
-    "Amplie imagens e PDFs ou veja o conteúdo em tela cheia",
+    "Amplie ou reduza imagens e PDFs ou visualize-os em tela cheia",
     "Use Page Up e Page Down para mudar de página em um PDF",
-    "Reproduza, pause e navegue por arquivos de áudio e vídeo",
+    "Reproduza áudio e vídeo, pause ou vá direto ao trecho que quiser",
     "Leia Markdown formatado e código com realce de sintaxe e números de linha",
     "Veja amostras de fontes e a quantidade de itens de uma pasta"
   ],
@@ -28,10 +28,10 @@
     "visualizador de fontes"
   ],
   "Captions": {
-    "sunrise": "Selecione uma imagem no Explorador de Arquivos e pressione a barra de espaço.",
-    "islands": "Use as setas no Explorador para visualizar o próximo PDF na mesma janela.",
+    "sunrise": "Selecione uma imagem no Explorador de Arquivos e pressione a barra de espaço para visualizá-la.",
+    "islands": "No Explorador, use as setas para selecionar o PDF ao lado da foto. A capa aparece na mesma janela.",
     "video": "Pause o vídeo e procure uma cena na barra de reprodução.",
-    "markdown": "Leia um roteiro em Markdown com títulos e listas.",
+    "markdown": "Veja os títulos, as listas e os horários da balsa neste roteiro em Markdown.",
     "code": "Confira o código com realce de sintaxe e números de linha."
   }
 }

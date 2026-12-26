@@ -1,22 +1,22 @@
 {
-  "ShortDescription": "Press Space to preview a file in File Explorer. Use the arrow keys to move to the next one.",
+  "ShortDescription": "Select a file in File Explorer and press Space to preview it. Use the arrow keys to browse the folder.",
   "Description": [
-    "Find the right photo or PDF without opening each file in a separate app. WinQuickLook keeps the preview in one window as you browse a folder.",
-    "You can use every feature of WinQuickLook for free, with no time limit. Buying the app supports ongoing development.",
-    "Start WinQuickLook, select a single file in File Explorer or on your desktop, and press Space. With File Explorer in focus, use the arrow keys to change the selection and the preview will follow.",
-    "Found the file you want? Select Open to use your usual app, or press Esc to close the preview.",
+    "Compare similar photos or find the right PDF without opening each file in a separate app. WinQuickLook shows each file in the same preview window.",
+    "All features are free to use for as long as you like. Buying the app helps fund development.",
+    "Start WinQuickLook, select one file in File Explorer or on your desktop, and press Space. In File Explorer, use the arrow keys to select another file. The preview updates as you go.",
+    "Use the button at the top right to open the file in your default app. Press Esc to close the preview.",
     "Office documents require a compatible Windows preview handler. Some image and media formats require additional codecs."
   ],
   "WhatsNew": [
-    "WinQuickLook 4.0\nThe redesigned preview window adjusts to the size of images, PDFs and videos. Music previews now show embedded album artwork.",
+    "WinQuickLook 4.0\nThe redesigned preview window resizes to fit images, PDFs, and videos. If a music file includes album art, you’ll see it in the preview.",
     "Version 4 requires Windows 11 24H2 or later on x64 or ARM64."
   ],
   "Features": [
-    "Zoom in on images and PDFs or view them full screen",
-    "Turn PDF pages with Page Up and Page Down",
-    "Play, pause and seek through audio and video",
+    "Zoom in and out or view images and PDFs full screen",
+    "Flip through a PDF with Page Up and Page Down",
+    "Play or pause audio and video, or skip to a specific moment",
     "Read formatted Markdown and view code with syntax highlighting and line numbers",
-    "Preview fonts and check how many items a folder contains"
+    "See a sample of a font or check how many items are in a folder"
   ],
   "SearchTerms": [
     "file preview",
@@ -29,9 +29,9 @@
   ],
   "Captions": {
     "sunrise": "Select an image in File Explorer and press Space to preview it.",
-    "islands": "Use the arrow keys in File Explorer to preview the next file, a PDF, in the same window.",
+    "islands": "Use the arrow keys in File Explorer to select the PDF next to the photo. Its cover appears in the same window.",
     "video": "Pause a video and drag the playhead to find a scene.",
-    "markdown": "Read a Markdown itinerary with headings and lists.",
-    "code": "Read source code with syntax highlighting and line numbers."
+    "markdown": "Preview a Markdown itinerary with headings, lists, and a ferry timetable.",
+    "code": "Syntax highlighting and line numbers help you follow the code."
   }
 }

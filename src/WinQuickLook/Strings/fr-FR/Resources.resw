@@ -6,13 +6,13 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Open" xml:space="preserve"><value>Ouvrir</value></data>
   <data name="OpenIn" xml:space="preserve"><value>Ouvrir avec {0}</value></data>
-  <data name="Folder" xml:space="preserve"><value>Ouvrir dans l’Explorateur</value></data>
+  <data name="Folder" xml:space="preserve"><value>Ouvrir dans l’Explorateur de fichiers</value></data>
   <data name="Choose" xml:space="preserve"><value>Choisir une autre application…</value></data>
   <data name="Error" xml:space="preserve"><value>Impossible d’ouvrir cet élément</value></data>
   <data name="ReadError" xml:space="preserve"><value>Vérifiez que cet élément existe toujours et que vous avez l’autorisation de le lire.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows n’a pas pu ouvrir cet élément.</value></data>
-  <data name="Select" xml:space="preserve"><value>Sélectionnez un fichier dans l’Explorateur</value></data>
-  <data name="Hint" xml:space="preserve"><value>Appuyez sur Espace pour afficher l’aperçu ici.</value></data>
+  <data name="Select" xml:space="preserve"><value>Sélectionnez un fichier dans l’Explorateur de fichiers</value></data>
+  <data name="Hint" xml:space="preserve"><value>Appuyez sur la barre d’espace pour en voir un aperçu.</value></data>
   <data name="Modified" xml:space="preserve"><value>Modifié le {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Créé le {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>Modifié le</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>Ajuster à la fenêtre</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Taille réelle</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Fichier texte vide</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Aperçu partiel</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Seule une partie du fichier est affichée</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Page précédente</value></data>
   <data name="NextPage" xml:space="preserve"><value>Page suivante</value></data>
   <data name="PageError" xml:space="preserve"><value>Page indisponible</value></data>
@@ -41,5 +41,5 @@
   <data name="Light" xml:space="preserve"><value>Clair</value></data>
   <data name="Dark" xml:space="preserve"><value>Sombre</value></data>
   <data name="Loading" xml:space="preserve"><value>Chargement de l’aperçu</value></data>
-  <data name="FullScreen" xml:space="preserve"><value>Activer ou désactiver le mode plein écran</value></data>
+  <data name="FullScreen" xml:space="preserve"><value>Activer ou désactiver le plein écran</value></data>
 </root>

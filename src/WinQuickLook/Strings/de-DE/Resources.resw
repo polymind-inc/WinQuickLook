@@ -11,17 +11,17 @@
   <data name="Error" xml:space="preserve"><value>Element kann nicht geöffnet werden</value></data>
   <data name="ReadError" xml:space="preserve"><value>Prüfen Sie, ob das Element noch vorhanden ist und Sie Leseberechtigung haben.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows konnte dieses Element nicht öffnen.</value></data>
-  <data name="Select" xml:space="preserve"><value>Datei im Explorer auswählen</value></data>
-  <data name="Hint" xml:space="preserve"><value>Drücken Sie die Leertaste, um hier eine Vorschau anzuzeigen.</value></data>
-  <data name="Modified" xml:space="preserve"><value>Zuletzt geändert {0:g}</value></data>
-  <data name="Created" xml:space="preserve"><value>Erstellt {0:d}</value></data>
+  <data name="Select" xml:space="preserve"><value>Wählen Sie eine Datei im Explorer aus</value></data>
+  <data name="Hint" xml:space="preserve"><value>Drücken Sie die Leertaste, um die Datei hier anzusehen.</value></data>
+  <data name="Modified" xml:space="preserve"><value>Geändert am {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>Erstellt am {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>Geändert am</value></data>
   <data name="CreatedLabel" xml:space="preserve"><value>Erstellt am</value></data>
   <data name="LocationLabel" xml:space="preserve"><value>Ort</value></data>
   <data name="Hide" xml:space="preserve"><value>Vorschau ausblenden</value></data>
   <data name="Show" xml:space="preserve"><value>Vorschau anzeigen</value></data>
   <data name="Settings" xml:space="preserve"><value>Einstellungen</value></data>
-  <data name="Startup" xml:space="preserve"><value>Bei Anmeldung starten</value></data>
+  <data name="Startup" xml:space="preserve"><value>Bei der Anmeldung starten</value></data>
   <data name="Exit" xml:space="preserve"><value>Beenden</value></data>
   <data name="Bytes" xml:space="preserve"><value>{0} Bytes</value></data>
   <data name="Byte" xml:space="preserve"><value>1 Byte</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>An Fenster anpassen</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Tatsächliche Größe</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Leere Textdatei</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Teilvorschau</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Datei nur teilweise angezeigt</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Vorherige Seite</value></data>
   <data name="NextPage" xml:space="preserve"><value>Nächste Seite</value></data>
   <data name="PageError" xml:space="preserve"><value>Seite nicht verfügbar</value></data>

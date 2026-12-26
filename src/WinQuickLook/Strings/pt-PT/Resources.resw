@@ -6,14 +6,14 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Open" xml:space="preserve"><value>Abrir</value></data>
   <data name="OpenIn" xml:space="preserve"><value>Abrir com {0}</value></data>
-  <data name="Folder" xml:space="preserve"><value>Abrir no Explorador</value></data>
+  <data name="Folder" xml:space="preserve"><value>Abrir no Explorador de Ficheiros</value></data>
   <data name="Choose" xml:space="preserve"><value>Escolher outra aplicação…</value></data>
   <data name="Error" xml:space="preserve"><value>Não é possível abrir o item</value></data>
   <data name="ReadError" xml:space="preserve"><value>Verifique se o item ainda existe e se tem permissão de leitura.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>O Windows não conseguiu abrir este item.</value></data>
-  <data name="Select" xml:space="preserve"><value>Selecione um ficheiro no Explorador</value></data>
-  <data name="Hint" xml:space="preserve"><value>Prima a barra de espaço para pré-visualizar o ficheiro aqui.</value></data>
-  <data name="Modified" xml:space="preserve"><value>Última modificação {0:g}</value></data>
+  <data name="Select" xml:space="preserve"><value>Selecione um ficheiro no Explorador de Ficheiros</value></data>
+  <data name="Hint" xml:space="preserve"><value>Prima a barra de espaço para o pré-visualizar aqui.</value></data>
+  <data name="Modified" xml:space="preserve"><value>Modificado em {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Criado em {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>Modificado em</value></data>
   <data name="CreatedLabel" xml:space="preserve"><value>Criado em</value></data>
@@ -21,7 +21,7 @@
   <data name="Hide" xml:space="preserve"><value>Ocultar pré-visualização</value></data>
   <data name="Show" xml:space="preserve"><value>Mostrar pré-visualização</value></data>
   <data name="Settings" xml:space="preserve"><value>Definições</value></data>
-  <data name="Startup" xml:space="preserve"><value>Iniciar com o Windows</value></data>
+  <data name="Startup" xml:space="preserve"><value>Executar ao iniciar sessão</value></data>
   <data name="Exit" xml:space="preserve"><value>Sair</value></data>
   <data name="Bytes" xml:space="preserve"><value>{0} bytes</value></data>
   <data name="Byte" xml:space="preserve"><value>1 byte</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>Ajustar à janela</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Tamanho real</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Ficheiro de texto vazio</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Pré-visualização parcial</value></data>
+  <data name="Truncated" xml:space="preserve"><value>A mostrar parte do ficheiro</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Página anterior</value></data>
   <data name="NextPage" xml:space="preserve"><value>Página seguinte</value></data>
   <data name="PageError" xml:space="preserve"><value>Página indisponível</value></data>

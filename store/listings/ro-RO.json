@@ -1,20 +1,20 @@
 {
-  "ShortDescription": "Apăsați tasta Spațiu pentru a previzualiza un fișier în Explorer. Folosiți tastele săgeată pentru a trece la următorul fișier.",
+  "ShortDescription": "Selectați un fișier în Explorer și apăsați tasta Spațiu pentru a-l previzualiza. Folosiți tastele săgeată pentru a trece la următorul fișier.",
   "Description": [
-    "Găsiți fotografia sau documentul PDF dorit fără a deschide fiecare fișier într-o aplicație separată. Când răsfoiți un folder, WinQuickLook afișează previzualizările în aceeași fereastră.",
-    "Puteți folosi gratuit toate funcțiile WinQuickLook, fără limită de timp. Cumpărând aplicația, susțineți dezvoltarea ei în continuare.",
+    "Comparați fotografii sau găsiți documentul PDF dorit fără să deschideți fiecare fișier în parte. Pe măsură ce parcurgeți un folder, WinQuickLook afișează conținutul fișierelor în aceeași fereastră.",
+    "Puteți folosi gratuit toate funcțiile WinQuickLook, fără limită de timp. Cumpărând aplicația, ne ajutați să o dezvoltăm în continuare.",
     "Porniți WinQuickLook, selectați un singur fișier în Explorer sau pe desktop și apăsați tasta Spațiu. Cât timp fereastra Explorer este activă, puteți selecta alt fișier cu tastele săgeată. Previzualizarea se actualizează automat.",
-    "Ați găsit fișierul dorit? Selectați Deschide pentru a-l deschide în aplicația obișnuită sau apăsați Esc pentru a închide previzualizarea.",
-    "Pentru documentele Office este necesar un instrument de previzualizare compatibil cu Windows. Unele formate de imagine, audio și video necesită codecuri suplimentare."
+    "Folosiți butonul din dreapta sus pentru a deschide fișierul în aplicația implicită. Apăsați Esc pentru a închide previzualizarea.",
+    "Pentru documentele Office este necesar un handler de previzualizare Windows compatibil. Unele formate de imagine, audio și video necesită codecuri suplimentare."
   ],
   "WhatsNew": [
     "WinQuickLook 4.0\nNoua fereastră de previzualizare se adaptează la dimensiunile imaginilor, documentelor PDF și videoclipurilor. La previzualizarea fișierelor muzicale apare acum și coperta albumului, dacă este încorporată în fișier.",
     "Versiunea 4 necesită Windows 11 24H2 sau o versiune mai recentă pe un dispozitiv x64 sau ARM64."
   ],
   "Features": [
-    "Măriți imaginile și documentele PDF sau afișați-le pe tot ecranul",
+    "Măriți sau micșorați imaginile și documentele PDF ori afișați-le pe tot ecranul",
     "Răsfoiți documentele PDF cu tastele Page Up și Page Down",
-    "Redați fișiere audio și video, întrerupeți redarea sau treceți la secvența dorită",
+    "Redați fișiere audio și video, puneți-le pe pauză sau treceți la secvența dorită",
     "Citiți documente Markdown formatate și vizualizați codul cu evidențierea sintaxei și numerotarea liniilor",
     "Previzualizați fonturile și vedeți câte elemente conține un folder"
   ],
@@ -29,9 +29,9 @@
   ],
   "Captions": {
     "sunrise": "Selectați o imagine în Explorer și apăsați tasta Spațiu pentru a o previzualiza.",
-    "islands": "Folosiți tastele săgeată în Explorer pentru a previzualiza în aceeași fereastră următorul fișier, în acest caz un PDF.",
-    "video": "Întrerupeți redarea videoclipului și glisați cursorul pe bara de redare pentru a găsi o scenă.",
-    "markdown": "Citiți un itinerar în format Markdown cu titluri și liste.",
+    "islands": "În Explorer, selectați cu tastele săgeată documentul PDF de lângă fotografie. Coperta apare în aceeași fereastră.",
+    "video": "Puneți videoclipul pe pauză și glisați cursorul pe bara de redare pentru a găsi o scenă.",
+    "markdown": "În previzualizarea itinerarului scris în Markdown se văd titlurile, listele și orarul feriboturilor.",
     "code": "Vizualizați codul sursă cu evidențierea sintaxei și numerotarea liniilor."
   }
 }

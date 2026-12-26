@@ -5,11 +5,11 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
   <data name="Open" xml:space="preserve"><value>Відкрити</value></data>
-  <data name="OpenIn" xml:space="preserve"><value>Відкрити за допомогою {0}</value></data>
+  <data name="OpenIn" xml:space="preserve"><value>Відкрити в програмі {0}</value></data>
   <data name="Folder" xml:space="preserve"><value>Відкрити у Файловому провіднику</value></data>
   <data name="Choose" xml:space="preserve"><value>Вибрати іншу програму…</value></data>
   <data name="Error" xml:space="preserve"><value>Не вдалося відкрити елемент</value></data>
-  <data name="ReadError" xml:space="preserve"><value>Переконайтеся, що елемент досі існує і ви маєте дозвіл на його читання.</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Перевірте, чи існує цей елемент і чи маєте ви дозвіл на читання.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows не вдалося відкрити цей елемент.</value></data>
   <data name="Select" xml:space="preserve"><value>Виберіть файл у Файловому провіднику</value></data>
   <data name="Hint" xml:space="preserve"><value>Натисніть пробіл, щоб переглянути його тут.</value></data>
@@ -21,7 +21,7 @@
   <data name="Hide" xml:space="preserve"><value>Приховати попередній перегляд</value></data>
   <data name="Show" xml:space="preserve"><value>Показати попередній перегляд</value></data>
   <data name="Settings" xml:space="preserve"><value>Параметри</value></data>
-  <data name="Startup" xml:space="preserve"><value>Запускати під час входу</value></data>
+  <data name="Startup" xml:space="preserve"><value>Запускати під час входу в систему</value></data>
   <data name="Exit" xml:space="preserve"><value>Вийти</value></data>
   <data name="Bytes" xml:space="preserve"><value>{0} Б</value></data>
   <data name="Byte" xml:space="preserve"><value>1 байт</value></data>
@@ -33,7 +33,7 @@
   <data name="Fit" xml:space="preserve"><value>За розміром вікна</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Фактичний розмір</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Порожній текстовий файл</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Частковий перегляд</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Показано частину файлу</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Попередня сторінка</value></data>
   <data name="NextPage" xml:space="preserve"><value>Наступна сторінка</value></data>
   <data name="PageError" xml:space="preserve"><value>Сторінка недоступна</value></data>

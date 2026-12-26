@@ -27,19 +27,19 @@
   <data name="Byte" xml:space="preserve"><value>1 octet</value></data>
   <data name="OneItem" xml:space="preserve"><value>1 element</value></data>
   <data name="Items" xml:space="preserve"><value>Număr de elemente: {0:N0}</value></data>
-  <data name="MoreItems" xml:space="preserve"><value>Număr de elemente: peste {0:N0}</value></data>
+  <data name="MoreItems" xml:space="preserve"><value>Peste {0:N0} de elemente</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Mărește</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Micșorează</value></data>
   <data name="Fit" xml:space="preserve"><value>Potrivire la fereastră</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>Dimensiune reală</value></data>
   <data name="EmptyText" xml:space="preserve"><value>Fișier text gol</value></data>
-  <data name="Truncated" xml:space="preserve"><value>Previzualizare parțială</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Se afișează o parte din fișier</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>Pagina anterioară</value></data>
   <data name="NextPage" xml:space="preserve"><value>Pagina următoare</value></data>
   <data name="PageError" xml:space="preserve"><value>Pagină indisponibilă</value></data>
   <data name="Default" xml:space="preserve"><value>Utilizează tema sistemului</value></data>
-  <data name="Light" xml:space="preserve"><value>Deschisă</value></data>
-  <data name="Dark" xml:space="preserve"><value>Închisă</value></data>
+  <data name="Light" xml:space="preserve"><value>Luminoasă</value></data>
+  <data name="Dark" xml:space="preserve"><value>Întunecată</value></data>
   <data name="Loading" xml:space="preserve"><value>Se încarcă previzualizarea</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Comută modul ecran complet</value></data>
 </root>

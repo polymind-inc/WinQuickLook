@@ -10,29 +10,29 @@
   <data name="Choose" xml:space="preserve"><value>別のアプリを選択…</value></data>
   <data name="Error" xml:space="preserve"><value>項目を開けません</value></data>
   <data name="ReadError" xml:space="preserve"><value>項目が存在し、読み取り権限があることを確認してください。</value></data>
-  <data name="LaunchError" xml:space="preserve"><value>この項目を開くことができませんでした。</value></data>
+  <data name="LaunchError" xml:space="preserve"><value>Windows でこの項目を開けませんでした。</value></data>
   <data name="Select" xml:space="preserve"><value>エクスプローラーでファイルを選択</value></data>
-  <data name="Hint" xml:space="preserve"><value>スペースキーを押すとここにプレビューが表示されます。</value></data>
-  <data name="Modified" xml:space="preserve"><value>更新日時  {0:g}</value></data>
-  <data name="Created" xml:space="preserve"><value>作成日  {0:d}</value></data>
+  <data name="Hint" xml:space="preserve"><value>スペースキーを押すと、ここにプレビューが表示されます。</value></data>
+  <data name="Modified" xml:space="preserve"><value>更新日時 {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>作成日 {0:d}</value></data>
   <data name="ModifiedLabel" xml:space="preserve"><value>更新日時</value></data>
   <data name="CreatedLabel" xml:space="preserve"><value>作成日時</value></data>
   <data name="LocationLabel" xml:space="preserve"><value>場所</value></data>
-  <data name="Hide" xml:space="preserve"><value>プレビューを隠す</value></data>
+  <data name="Hide" xml:space="preserve"><value>プレビューを非表示</value></data>
   <data name="Show" xml:space="preserve"><value>プレビューを表示</value></data>
   <data name="Settings" xml:space="preserve"><value>設定</value></data>
-  <data name="Startup" xml:space="preserve"><value>サインイン時に自動で起動する</value></data>
+  <data name="Startup" xml:space="preserve"><value>サインイン時に自動起動</value></data>
   <data name="Exit" xml:space="preserve"><value>終了</value></data>
   <data name="Bytes" xml:space="preserve"><value>{0} バイト</value></data>
   <data name="Byte" xml:space="preserve"><value>1 バイト</value></data>
   <data name="OneItem" xml:space="preserve"><value>1 項目</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} 項目</value></data>
-  <data name="MoreItems" xml:space="preserve"><value>{0:N0} 項目以上</value></data>
+  <data name="MoreItems" xml:space="preserve"><value>{0:N0} 項目超</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>拡大</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>縮小</value></data>
   <data name="Fit" xml:space="preserve"><value>ウィンドウに合わせる</value></data>
   <data name="OriginalSize" xml:space="preserve"><value>実際のサイズ</value></data>
-  <data name="EmptyText" xml:space="preserve"><value>空のテキストファイルです</value></data>
+  <data name="EmptyText" xml:space="preserve"><value>このファイルは空です</value></data>
   <data name="Truncated" xml:space="preserve"><value>一部のみ表示</value></data>
   <data name="PreviousPage" xml:space="preserve"><value>前のページ</value></data>
   <data name="NextPage" xml:space="preserve"><value>次のページ</value></data>
