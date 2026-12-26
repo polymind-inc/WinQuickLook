@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Stop'
 # unpackaged app must merge WinUI into its own index even on incremental builds.
 $project = "$PSScriptRoot/../src/WinQuickLook/WinQuickLook.csproj"
 $result = dotnet msbuild $project -t:Build "-p:Configuration=$Configuration" -p:Platform=x64 `
-    -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true '-getProperty:ProjectPriFullPath,MakePriExeFullPath'
+    -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true '-getProperty:ProjectPriFullPath,MakePriExeFullPath,TargetDir'
 if ($LASTEXITCODE) { throw 'Unpackaged WinUI build failed.' }
 $paths = ($result | ConvertFrom-Json).Properties
 
@@ -35,23 +35,5 @@ try {
     if (Test-Path -LiteralPath $dump) { Remove-Item -LiteralPath $dump }
 }
 
-# Store artwork should leave one eighth of the canvas clear on each edge.
-foreach ($scale in 100, 125, 150, 200, 400) {
-    $size = [int][Math]::Ceiling(50 * $scale / 100)
-    $padding = [int][Math]::Round($size / 8)
-    $logo = [System.Drawing.Bitmap]::new("$PSScriptRoot/../src/WinQuickLook/Assets/StoreLogo.scale-$scale.png")
-    try {
-        if ($logo.Width -ne $size -or $logo.Height -ne $size) { throw "Unexpected StoreLogo size at $scale%." }
-        $margin = $size
-        for ($y = 0; $y -lt $size; $y++) {
-            for ($x = 0; $x -lt $size; $x++) {
-                if ($logo.GetPixel($x, $y).A -eq 0) { continue }
-                $edge = [Math]::Min([Math]::Min($x, $y), $size - 1 - [Math]::Max($x, $y))
-                $margin = [Math]::Min($margin, $edge)
-            }
-        }
-        if ($margin -ne $padding) { throw "StoreLogo at $scale% has $margin px of padding, expected $padding px." }
-    } finally {
-        $logo.Dispose()
-    }
-}
+# Reuse this build for managed Explorer checks, including after an SDK change.
+(Resolve-Path -LiteralPath (Join-Path $paths.TargetDir 'WinQuickLook.exe')).Path

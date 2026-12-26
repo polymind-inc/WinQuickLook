@@ -1,25 +1,31 @@
 #Requires -Version 7.0
+[CmdletBinding(DefaultParameterSetName = 'Build')]
 param(
+    [Parameter(ParameterSetName = 'Build')]
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
+    [Parameter(ParameterSetName = 'Build')]
     [switch]$Explorer,
-    [string]$OfficeSamples
+    [Parameter(ParameterSetName = 'Build')]
+    [string]$OfficeSamples,
+    [Parameter(ParameterSetName = 'Build')]
+    [switch]$Gif,
+    [Parameter(ParameterSetName = 'Build')]
+    [switch]$ShellPreview,
+    [Parameter(ParameterSetName = 'Scripts')]
+    [switch]$ScriptsOnly,
+    [switch]$Icons
 )
 
 $ErrorActionPreference = 'Stop'
 
-if ($OfficeSamples) {
-    if (!$Explorer) { throw 'Use -OfficeSamples with -Explorer on an idle desktop.' }
-    $OfficeSamples = (Resolve-Path -LiteralPath $OfficeSamples).Path
-    foreach ($name in 'sample.docx', 'sample.xlsx', 'sample.pptx') {
-        if (!(Test-Path -LiteralPath (Join-Path $OfficeSamples $name) -PathType Leaf)) {
-            throw "Missing $name in the Office samples folder."
-        }
-    }
+if (($Gif -or $ShellPreview -or $OfficeSamples) -and !$Explorer) {
+    throw 'Use -Gif, -ShellPreview or -OfficeSamples with -Explorer on an idle desktop.'
 }
 
-if ($Explorer -and (Get-Process -Name WinQuickLook -ErrorAction SilentlyContinue)) {
-    throw 'Exit WinQuickLook from the tray before running the Explorer smoke test.'
+if ($Explorer) {
+    . "$PSScriptRoot/../tests/ExplorerHelpers.ps1"
+    $OfficeSamples = Test-ExplorerPrerequisites -OfficeSamples $OfficeSamples
 }
 
 function Invoke-DotNet([string[]]$Arguments) {
@@ -32,6 +38,22 @@ $previousPlatform = $env:Platform
 $previousConfiguration = $env:Configuration
 Push-Location (Split-Path $PSScriptRoot)
 try {
+    # These checks need neither a solution build nor an interactive desktop.
+    foreach ($test in 'PreviewVersion', 'StoreSubmission', 'NativePackage', 'StoreDependencies', 'Localization', 'StoreLogo', 'ExplorerHarness') {
+        if ($test -eq 'StoreSubmission' -and $PSVersionTable.PSVersion -lt [version]'7.5') {
+            Write-Warning 'Store submission tests require PowerShell 7.5 or later.'
+            continue
+        }
+        Write-Host "Running tests/$test.ps1"
+        & "./tests/$test.ps1"
+    }
+    if ($Icons) {
+        Write-Host 'Running tests/Icons.py'
+        python ./tests/Icons.py
+        if ($LASTEXITCODE) { throw 'Icon regeneration check failed.' }
+    }
+    if ($ScriptsOnly) { return }
+
     $solution = 'WinQuickLook.slnx'
     $env:Platform = 'x64'
     $env:Configuration = $Configuration
@@ -40,23 +62,18 @@ try {
     Invoke-DotNet @('test', $solution, '-c', $Configuration, '-p:Platform=x64', '--no-build')
     Invoke-DotNet @('format', $solution, '--verify-no-changes', '--no-restore')
 
-    & ./tests/PreviewVersion.ps1
-    if ($PSVersionTable.PSVersion -ge [version]'7.5') {
-        & ./tests/StoreSubmission.ps1
-    } else {
-        Write-Warning 'Store submission tests require PowerShell 7.5 or later.'
-    }
-    & ./tests/NativePackage.ps1
-    & ./tests/StoreDependencies.ps1
-    & ./tests/Localization.ps1
-    & ./tests/WinUIResources.ps1 -Configuration $Configuration
+    Write-Host 'Running tests/WinUIResources.ps1'
+    $executable = & ./tests/WinUIResources.ps1 -Configuration $Configuration
 
     if ($Explorer) {
-        $command = if ($Configuration -eq 'Release') { 'publish' } else { 'build' }
-        $output = "artifacts/Explorer/$Configuration"
-        Invoke-DotNet @($command, 'src/WinQuickLook', '-c', $Configuration, '-p:Platform=x64', '-o', $output,
-            '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
-        & ./tests/ExplorerPreview.ps1 -Executable (Resolve-Path "$output/WinQuickLook.exe").Path -OfficeSamples $OfficeSamples
+        # Debug can run the unpackaged build whose PRI we just checked. Release must exercise Native AOT.
+        if ($Configuration -eq 'Release') {
+            $output = 'artifacts/Explorer/Release'
+            Invoke-DotNet @('publish', 'src/WinQuickLook', '-c', $Configuration, '-p:Platform=x64', '-o', $output,
+                '-p:WindowsPackageType=None', '-p:WindowsAppSDKSelfContained=true', '-p:RestoreLockedMode=true')
+            $executable = "$output/WinQuickLook.exe"
+        }
+        & ./tests/ExplorerPreview.ps1 -Executable $executable -Gif:$Gif -ShellPreview:$ShellPreview -OfficeSamples $OfficeSamples
     }
 }
 finally {
