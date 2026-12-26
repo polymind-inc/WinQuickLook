@@ -45,6 +45,13 @@ internal static class PreviewBounds
                 height = size.Height * fit + title;
             }
         }
+        else if (size.Kind == PreviewSizeKind.Text)
+        {
+            if (width > normal.Width)
+            {
+                return normal;
+            }
+        }
         else if (size.Kind != PreviewSizeKind.Window)
         {
             // Fit the content, excluding the window frame and tall title bar.

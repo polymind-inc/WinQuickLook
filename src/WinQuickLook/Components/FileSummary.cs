@@ -23,14 +23,16 @@ internal static class FileSummary
             : XamlHost(() => new Image(), control => ((Image)control).Source = image)
                 .Size(96, 96);
 
-        return PreviewHost.Center(HStack(24,
+        // The text gives way in a window that is narrower than the summary.
+        return Grid([GridSize.Auto, GridSize.Star()], [GridSize.Auto],
             thumbnail.VerticalAlignment(VerticalAlignment.Top),
             VStack(4,
                 TextBlock(context.Name).FontSize(20).SemiBold().MaxLines(2).TextWrapping(TextWrapping.Wrap)
                     .TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(context.Path),
                 description is null ? null : TextBlock(description).FontSize(14).Foreground(Theme.SecondaryText)
                     .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(description),
-                Details(context).Margin(top: 12)).Width(296)));
+                Details(context).Margin(top: 12)).Margin(left: 24).Grid(column: 1))
+            .MaxWidth(416).Margin(24).VerticalAlignment(VerticalAlignment.Center);
     }
 
     private static Element Details(PreviewContext context)

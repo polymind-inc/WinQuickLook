@@ -31,12 +31,14 @@ internal sealed class ImagePreview
 
     private readonly Checkerboard _picture;
     private readonly PreviewSize? _size;
+    private readonly ImageSource _source;
     private double _baseScale = 1;
     private bool _fit = true;
 
     private ImagePreview(ImageSource source, PreviewSize? size)
     {
         _size = size;
+        _source = source;
         _image.Source = source;
         _picture = new Checkerboard(_image);
         _viewer.Content = _picture;
@@ -148,6 +150,8 @@ internal sealed class ImagePreview
     {
         _viewer.SizeChanged -= OnSizeChanged;
         _image.Source = null;
+        // The bitmap of an icon holds native memory.
+        (_source as IDisposable)?.Dispose();
         return ValueTask.CompletedTask;
     }
 }

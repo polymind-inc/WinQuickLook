@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -25,12 +26,25 @@ internal static class WebPreview
     private const double MarkdownHeight = 720;
 
     // WebView2 fills an unstyled page with the dark color even if its text stays black.
-    // Canvas follows the color scheme of the page instead.
+    // Canvas follows the color scheme of the page instead. The body normally supplies the background of the
+    // whole page, but not if the root has an image. An image may be missing, so it needs a color as well.
+    // The root then takes the color scheme of the body, which holds the text.
+    // The page can have other colors in the other theme, so running this again starts from its own styles.
     private const string PageBackground = """
-        if (![document.documentElement, document.body].some(e => {
-            const style = e && getComputedStyle(e);
-            return style && (style.backgroundColor !== 'rgba(0, 0, 0, 0)' || style.backgroundImage !== 'none');
-        })) document.documentElement.style.backgroundColor = 'Canvas';
+        {
+            // An element ID in the page cannot take the place of a symbol.
+            const reset = Symbol.for('reset');
+            window[reset]?.();
+            const root = document.documentElement, body = document.body ?? root;
+            if ([root, body].every(e => /^rgba\(.*, 0\)$|\/ 0\)$/.test(getComputedStyle(e).backgroundColor))) {
+                const target = getComputedStyle(root).backgroundImage === 'none' ? body : root;
+                const styles = target.style.cssText;
+                window[reset] = () => target.style.cssText = styles;
+                target.style.setProperty('color-scheme', getComputedStyle(body).colorScheme, 'important');
+                target.style.setProperty('background-color', 'Canvas', 'important');
+            }
+        }
+        matchMedia('(prefers-color-scheme: dark)').matches;
         """;
 
     // Pages with a font name it by this family.
@@ -105,6 +119,42 @@ internal static class WebPreview
     // Scripts from the app still run while the scripts of the page are disabled.
     private static Task<string> RunAsync(CoreWebView2 core, string script, CancellationToken token) =>
         core.ExecuteScriptAsync(script).AsTask().WaitAsync(TimeSpan.FromSeconds(5), token);
+
+    // The base address for assets turns a link inside the document into a link to another page.
+    internal static string? FragmentScript(HtmlAssets? assets, string uri) =>
+        assets is not null && uri.StartsWith(assets.BaseUri.AbsoluteUri + "#", StringComparison.Ordinal)
+            ? $"location.href = location.href.split('#')[0] + \"{JsonEncodedText.Encode(uri[assets.BaseUri.AbsoluteUri.Length..])}\""
+            : null;
+
+    private static async Task FollowFragmentAsync(CoreWebView2 core, string script)
+    {
+        try
+        {
+            await RunAsync(core, script, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // The preview can close in the meantime.
+            Debug.WriteLine(ex);
+        }
+    }
+
+    private static async Task UpdatePageBackgroundAsync(CoreWebView2 core, bool dark)
+    {
+        try
+        {
+            // The page may not have received the new color scheme yet.
+            for (var i = 0; i < 20 && await RunAsync(core, PageBackground, CancellationToken.None) != (dark ? "true" : "false"); i++)
+            {
+                await Task.Delay(50);
+            }
+        }
+        catch (Exception ex)
+        {
+            // The preview can close in the meantime.
+            Debug.WriteLine(ex);
+        }
+    }
 
     private static async Task CheckFontAsync(CoreWebView2 core, CancellationToken token)
     {
@@ -181,23 +231,31 @@ internal static class WebPreview
             }
 
             var initial = true;
-            core.NavigationStarting += (_, args) =>
+            core.NavigationStarting += (sender, args) =>
             {
                 args.Cancel = !initial || !(args.Uri == "about:blank" || args.Uri.StartsWith("data:text/html", StringComparison.Ordinal));
                 initial = false;
+                if (FragmentScript(assets, args.Uri) is { } script)
+                {
+                    _ = FollowFragmentAsync(sender, script);
+                }
             };
 
             void OnLoaded(object sender, RoutedEventArgs args) => ApplyTheme(view, args);
 
             void ApplyTheme(FrameworkElement sender, object args)
             {
-                core.Profile.PreferredColorScheme = sender.ActualTheme == ElementTheme.Dark
+                var dark = sender.ActualTheme == ElementTheme.Dark;
+                core.Profile.PreferredColorScheme = dark
                     ? CoreWebView2PreferredColorScheme.Dark
                     : CoreWebView2PreferredColorScheme.Light;
+                if (page)
+                {
+                    _ = UpdatePageBackgroundAsync(core, dark);
+                }
             }
 
             AutomationProperties.SetName(view, context.Name);
-            view.ActualThemeChanged += ApplyTheme;
             view.Loaded += OnLoaded;
 
             // Keep the current preview visible until navigation has replaced the blank page.
@@ -225,7 +283,9 @@ internal static class WebPreview
             }
             else if (markdown)
             {
-                var text = await RunAsync(core, "document.body.getBoundingClientRect().height", token);
+                // Floating images can extend below the box of the body.
+                var text = await RunAsync(core,
+                    "Math.max(document.body.getBoundingClientRect().height, document.body.scrollHeight)", token);
                 size = FitMarkdown(text);
                 (view.Width, view.Height) = (double.NaN, double.NaN);
             }
@@ -235,10 +295,12 @@ internal static class WebPreview
             }
 
             view.IsTabStop = true;
+            // Elements that have moved to another parent do not raise this event. The staging area stays in place.
+            staging.ActualThemeChanged += ApplyTheme;
             return new PreviewSession(context, () => XamlHost(() => view), () =>
             {
                 view.Loaded -= OnLoaded;
-                view.ActualThemeChanged -= ApplyTheme;
+                staging.ActualThemeChanged -= ApplyTheme;
                 view.Close();
                 return ValueTask.CompletedTask;
             })
@@ -257,6 +319,6 @@ internal static class WebPreview
 
     internal static PreviewSize? FitMarkdown(string height) =>
         double.TryParse(height, CultureInfo.InvariantCulture, out var value) && value is > 0 and <= MarkdownHeight
-            ? new PreviewSize(MarkdownWidth + 16, Math.Max(PreviewSize.Summary.Height, Math.Ceiling(value) + 64))
+            ? new PreviewSize(MarkdownWidth + 16, Math.Max(PreviewSize.Summary.Height, Math.Ceiling(value) + 64), PreviewSizeKind.Text)
             : null;
 }

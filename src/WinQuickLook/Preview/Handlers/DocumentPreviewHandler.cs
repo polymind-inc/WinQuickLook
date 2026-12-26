@@ -124,8 +124,9 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         _ => null
     };
 
-    // LayerFillColorDefault, so generated documents match the native previews over Mica.
-    internal const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#ffffff80,#3a3a3a4c) }</style>";
+    // LayerFillColorDefault over SolidBackgroundFillColorBase, to match the native previews. The color has to be opaque.
+    // WebView2 paints its own color behind a transparent document and does not update it when the theme changes.
+    internal const string Surface = "<style>html { color-scheme:light dark; background:light-dark(#f9f9f9,#272727) }</style>";
 
     private const string CodeStyles = """
         <style>

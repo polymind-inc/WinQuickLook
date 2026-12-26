@@ -1,5 +1,7 @@
-﻿using System.IO;
+﻿using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -18,9 +20,13 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
-        var font = await Task.Run(() => ReadAsync(context.Path, cancellationToken), cancellationToken);
+        var (font, html) = await Task.Run(async () =>
+        {
+            var bytes = await ReadAsync(context.Path, cancellationToken);
+            return (bytes, Format(FontCharacters.FindSample(bytes, LineLength * 3)));
+        }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(documents.Staging, context, Html,
+        return await WebPreview.CreateAsync(documents.Staging, context, html,
             context.Extension.TrimStart('.').ToUpperInvariant(), "\uE8D2", null, cancellationToken, font);
     }
 
@@ -28,17 +34,39 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
             4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        if (stream.Length > MaxBytes)
+        // The file can grow while it is read. Allocate only the checked length.
+        var length = stream.Length;
+        if (length > MaxBytes)
         {
             throw new InvalidDataException("The font is too large.");
         }
 
-        var bytes = new byte[stream.Length];
+        var bytes = new byte[(int)length];
         await stream.ReadExactlyAsync(bytes, token);
         return bytes;
     }
 
-    private static readonly string Html = DocumentPreviewHandler.Surface + $$"""
+    // Font icons are as wide as they are high, so fewer of them fit in a line than letters.
+    private const int LineLength = 26;
+    private const int IconCount = 12;
+
+    internal static string Format(IReadOnlyList<Rune>? characters)
+    {
+        string[] lines = characters is null
+            ? ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "1234567890.:,;'\"(!?)+-*/="]
+            : [.. characters.Chunk(LineLength).Select(Encode)];
+        var sample = characters is null
+            ? "The quick brown fox jumps over the lazy dog. 1234567890"
+            : Encode(characters.Take(IconCount));
+        return Style + $"<header>{string.Concat(lines.Select(line => $"<p>{line}"))}</header>" +
+            string.Concat(new[] { 12, 18, 24, 36, 48, 60, 72 }.Select(size =>
+                $"<div><span>{size}</span><p style='font-size:{size}px'>{sample}</p></div>"));
+    }
+
+    private static string Encode(IEnumerable<Rune> characters) =>
+        string.Concat(characters.Select(character => $"&#{character.Value};"));
+
+    private static readonly string Style = DocumentPreviewHandler.Surface + $$"""
         <style>
         body { margin:24px 32px; font:12px "Segoe UI Variable Text","Segoe UI",sans-serif; color:light-dark(#1b1b1b,#ffffff) }
         p { font-family:{{WebPreview.FontFamily}}; line-height:1.35; margin:0; white-space:nowrap }
@@ -47,7 +75,5 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
         div { display:flex; gap:20px; align-items:baseline; margin:10px 0 }
         span { flex:none; width:20px; text-align:right; color:light-dark(#5d5d5d,#c5c5c5) }
         </style>
-        <header><p>abcdefghijklmnopqrstuvwxyz<p>ABCDEFGHIJKLMNOPQRSTUVWXYZ<p>1234567890.:,;'"(!?)+-*/=</header>
-        """ + string.Concat(new[] { 12, 18, 24, 36, 48, 60, 72 }.Select(size =>
-            $"<div><span>{size}</span><p style='font-size:{size}px'>The quick brown fox jumps over the lazy dog. 1234567890</p></div>"));
+        """;
 }
