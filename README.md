@@ -83,9 +83,9 @@ That's it! WinQuickLook will run in the background, ready whenever you need it.
 
 We welcome contributions! Whether it's bug reports, feature requests, or code contributions, we appreciate your help in making WinQuickLook better.
 
-- **Report Issues** - [GitHub Issues](https://github.com/polymind-inc/WinQuickLook/issues)
-- **Feature Requests** - Share your ideas for new features
-- **Pull Requests** - Contribute code improvements
+- [Report a bug](https://github.com/polymind-inc/WinQuickLook/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/polymind-inc/WinQuickLook/issues/new?template=feature_request.yml)
+- [Contribute code and open a pull request](CONTRIBUTING.md)
 
 ## 📄 License
 

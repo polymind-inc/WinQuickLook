@@ -13,28 +13,13 @@ $version = & "$PSScriptRoot/Get-PreviewVersion.ps1" -Tag $Tag -Revision $Revisio
 $root = Split-Path $PSScriptRoot
 $project = Join-Path $root 'src/WinQuickLook'
 $output = Join-Path $root "artifacts/Preview/$Tag"
-New-Item -ItemType Directory -Force -Path $output | Out-Null
-$manifest = Join-Path $output 'Package.appxmanifest'
-[xml]$xml = Get-Content -Raw -LiteralPath "$project/Package.appxmanifest"
-$xml.Package.Identity.Name = 'WinQuickLook.Preview'
-$xml.Package.Identity.Publisher = 'CN=WinQuickLook Preview, OID.2.25.311729368913984317654407730594956997722=1'
-$xml.Package.Identity.Version = $version.ToString()
-$xml.Package.Properties.DisplayName = 'WinQuickLook Preview'
-$xml.Package.Applications.Application.VisualElements.DisplayName = 'WinQuickLook Preview'
-$xml.Save($manifest)
 
 $properties = @(
-    "-p:Version=$($Tag.Substring(1))"
-    "-p:StoreManifest=$manifest"
-    '-p:RestoreLockedMode=true'
-    '-p:SelfContained=true'
+    & "$PSScriptRoot/New-PackageProperties.ps1" -OutputDirectory $output -PackageVersion $version -ProductVersion $Tag.Substring(1) -Preview
     '-p:WindowsAppSDKSelfContained=true'
-    '-p:GenerateAppxPackageOnBuild=true'
     '-p:UapAppxPackageBuildMode=SideloadOnly'
     '-p:AppxBundle=Never'
     '-p:AppxSymbolPackageEnabled=false'
-    '-p:AppxPackageSigningEnabled=false'
-    "-p:AppxPackageDir=$output\"
 )
 
 foreach ($architecture in 'x64', 'arm64') {
