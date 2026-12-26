@@ -28,6 +28,7 @@ internal sealed class KeyboardHookService : IDisposable
     private readonly DispatcherQueue _dispatcher;
     private readonly WindowService _preview;
     private bool _spaceDown;
+    private bool _escapeDown;
 
     public KeyboardHookService(WindowService preview)
     {
@@ -81,18 +82,19 @@ internal sealed class KeyboardHookService : IDisposable
             {
                 var key = (VIRTUAL_KEY)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data.Value).vkCode;
 
-                if (key == VIRTUAL_KEY.VK_SPACE && (message == PInvoke.WM_KEYUP || message == PInvoke.WM_SYSKEYUP))
+                if (message == PInvoke.WM_KEYUP || message == PInvoke.WM_SYSKEYUP)
                 {
-                    current._spaceDown = false;
+                    current._spaceDown &= key != VIRTUAL_KEY.VK_SPACE;
+                    current._escapeDown &= key != VIRTUAL_KEY.VK_ESCAPE;
                 }
-                else if (message == PInvoke.WM_KEYDOWN &&
-                         (key == VIRTUAL_KEY.VK_ESCAPE || (key == VIRTUAL_KEY.VK_SPACE && !current._spaceDown)))
+                else if (message == PInvoke.WM_KEYDOWN && current.ShouldHandleKeyDown(key))
                 {
                     current._spaceDown |= key == VIRTUAL_KEY.VK_SPACE;
+                    current._escapeDown |= key == VIRTUAL_KEY.VK_ESCAPE;
 
                     var foreground = PInvoke.GetForegroundWindow();
 
-                    if (!HasModifier() && (key == VIRTUAL_KEY.VK_ESCAPE || ExplorerService.IsExplorer(foreground)))
+                    if (!HasModifier() && ShouldDispatch(key, foreground))
                     {
                         current._dispatcher.TryEnqueue(() => current._preview.HandleKey(key, foreground));
                     }
@@ -105,6 +107,25 @@ internal sealed class KeyboardHookService : IDisposable
         }
 
         return PInvoke.CallNextHookEx(default(HHOOK), code, message, data);
+    }
+
+    private bool ShouldHandleKeyDown(VIRTUAL_KEY key) => key switch
+    {
+        VIRTUAL_KEY.VK_SPACE => !_spaceDown,
+        VIRTUAL_KEY.VK_ESCAPE => !_escapeDown,
+        VIRTUAL_KEY.VK_LEFT or VIRTUAL_KEY.VK_RIGHT or VIRTUAL_KEY.VK_UP or VIRTUAL_KEY.VK_DOWN => _preview.IsWatchingSelection,
+        _ => false
+    };
+
+    private static bool ShouldDispatch(VIRTUAL_KEY key, HWND foreground)
+    {
+        if (!ExplorerService.IsExplorer(foreground))
+        {
+            return key == VIRTUAL_KEY.VK_ESCAPE;
+        }
+
+        // Explorer can destroy the rename editor before the UI thread handles Escape.
+        return key != VIRTUAL_KEY.VK_ESCAPE || ExplorerService.CanHandleShortcut(foreground);
     }
 
     private static bool HasModifier() =>

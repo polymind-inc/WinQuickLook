@@ -22,23 +22,21 @@ internal static class ExplorerService
         return new string(buffer[..PInvoke.GetClassName(window, buffer)]);
     }
 
+    public static bool CanHandleShortcut(HWND foreground)
+    {
+        var info = new GUITHREADINFO { cbSize = (uint)Marshal.SizeOf<GUITHREADINFO>() };
+
+        return foreground == PInvoke.GetForegroundWindow() && PInvoke.GetGUIThreadInfo(0, ref info) &&
+            info.flags == 0 && info.hwndCaret.IsNull && !info.hwndFocus.IsNull &&
+            GetClassName(info.hwndFocus) is not ("Edit" or "Microsoft.UI.Content.DesktopChildSiteBridge");
+    }
+
     // A null result means Explorer could not be queried. A null Path is a
     // successful query without a single previewable filesystem item.
     internal readonly record struct Selection(string? Path);
 
-    public static Selection? GetSelection(HWND foreground)
-    {
-        var info = new GUITHREADINFO { cbSize = (uint)Marshal.SizeOf<GUITHREADINFO>() };
-
-        if (foreground != PInvoke.GetForegroundWindow() || !PInvoke.GetGUIThreadInfo(0, ref info) ||
-            info.flags != 0 || !info.hwndCaret.IsNull || info.hwndFocus.IsNull ||
-            GetClassName(info.hwndFocus) is "Edit" or "Microsoft.UI.Content.DesktopChildSiteBridge")
-        {
-            return null;
-        }
-
-        return GetSourceSelection(foreground);
-    }
+    public static Selection? GetSelection(HWND foreground) =>
+        CanHandleShortcut(foreground) ? GetSourceSelection(foreground) : null;
 
     // Playback can finish loading after the preview takes focus. Read the original
     // Explorer window's active view without using keyboard eligibility as a filter.

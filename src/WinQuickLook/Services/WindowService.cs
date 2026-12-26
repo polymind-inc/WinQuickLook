@@ -32,7 +32,7 @@ internal sealed class WindowService
     private PreviewSize? _preferredSize;
     private AppWindowPresenter? _previousPresenter;
     private HWND _source;
-    private SelectionWatcher? _watcher;
+    private volatile SelectionWatcher? _watcher;
 
     private PreviewService? _previews;
 
@@ -54,6 +54,9 @@ internal sealed class WindowService
         new TextPreviewHandler(fallback: true),
         new FilePreviewHandler(),
         new FileSystemHandler());
+
+    // The keyboard hook checks this on its own thread before querying the foreground window.
+    public bool IsWatchingSelection => _watcher is not null;
 
     public void HandleKey(VIRTUAL_KEY key, HWND foreground)
     {
@@ -87,6 +90,14 @@ internal sealed class WindowService
                 }
             }
 
+            return;
+        }
+
+        if (key != VIRTUAL_KEY.VK_SPACE)
+        {
+            // Explorer may omit both focus and selection events for arrow keys.
+            // The hook runs before Explorer moves the selection.
+            _watcher?.ScheduleRefresh(foreground);
             return;
         }
 
