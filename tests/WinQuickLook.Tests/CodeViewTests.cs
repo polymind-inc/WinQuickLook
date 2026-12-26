@@ -51,7 +51,7 @@ public sealed class CodeViewTests
         {
             closes++;
             return ValueTask.CompletedTask;
-        }, () => throw new InvalidOperationException());
+        }, () => throw new InvalidOperationException(), () => false);
         var context = new PreviewContext("a.cs", 10, default, default);
         var first = view.CreateSession(context, "", "", null);
         Assert.Null(first.UpdateContentAsync);
@@ -95,7 +95,7 @@ public sealed class CodeViewTests
     {
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => finish.Task,
-            () => ValueTask.CompletedTask, () => { });
+            () => ValueTask.CompletedTask, () => { }, () => false);
         var context = new PreviewContext("a.cs", 10, default, default);
         await using var first = view.CreateSession(context, "", "", null);
         await using var second = view.CreateSession(context, "", "", null, "new");

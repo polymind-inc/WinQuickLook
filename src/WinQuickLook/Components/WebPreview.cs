@@ -407,7 +407,7 @@ internal sealed class WebPreview
             if (codeSlots is not null)
             {
                 var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync,
-                    () => view.Visibility = Visibility.Collapsed);
+                    () => view.Visibility = Visibility.Collapsed, () => _failed);
                 return source.CreateSession(context, detail, glyph, size);
             }
 

@@ -9,15 +9,17 @@ namespace WinQuickLook.Preview;
 // The current session is the only source of reuse. A new session can share
 // its host while the previous session is still waiting for visual detachment.
 internal sealed class CodeView(Func<Element> render, Func<string, string, CancellationToken, Task> update,
-    Func<ValueTask> close, Action hide)
+    Func<ValueTask> close, Action hide, Func<bool> processFailed)
 {
     internal const int DisplayLimit = 24;
     private int _references;
     // A new view already contains its first document when it leaves staging.
     private int _displays = 1;
     private bool _updating;
+    private bool _retired;
 
-    public bool Failed { get; private set; }
+    // The browser or renderer can fail while the published document is idle.
+    public bool Failed => _retired || processFailed();
 
     public string HostKey { get; } = Guid.NewGuid().ToString("N");
 
@@ -25,7 +27,7 @@ internal sealed class CodeView(Func<Element> render, Func<string, string, Cancel
 
     public void Retire()
     {
-        Failed = true;
+        _retired = true;
         hide();
     }
 
@@ -53,7 +55,7 @@ internal sealed class CodeView(Func<Element> render, Func<string, string, Cancel
         }
         catch
         {
-            Failed = true;
+            _retired = true;
             throw;
         }
         finally

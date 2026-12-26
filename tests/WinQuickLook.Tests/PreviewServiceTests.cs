@@ -3,6 +3,9 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.Web.WebView2.Core;
+
+using WinQuickLook.Components;
 using WinQuickLook.Preview;
 
 using Xunit;
@@ -32,7 +35,7 @@ public sealed class PreviewServiceTests
         {
             closed++;
             return ValueTask.CompletedTask;
-        }, () => hidden = true);
+        }, () => hidden = true, () => false);
         var calls = 0;
         var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult((++calls) switch
         {
@@ -104,7 +107,7 @@ public sealed class PreviewServiceTests
         {
             started.SetResult();
             return script.Task;
-        }, () => ValueTask.CompletedTask, () => hidden = true);
+        }, () => ValueTask.CompletedTask, () => hidden = true, () => false);
         var handler = new Handler(async (context, _) =>
         {
             if (context.Path == s_file)
@@ -150,6 +153,54 @@ public sealed class PreviewServiceTests
     }
 
     [Theory]
+    [InlineData(CoreWebView2ProcessFailedKind.BrowserProcessExited, false, true)]
+    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessExited, true, true)]
+    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive, false, true)]
+    [InlineData(CoreWebView2ProcessFailedKind.GpuProcessExited, false, false)]
+    [InlineData(CoreWebView2ProcessFailedKind.UtilityProcessExited, true, false)]
+    public async Task ReturningToCodeAfterProcessFailureReloadsOnlyInvalidDocuments(
+        CoreWebView2ProcessFailedKind kind, bool reverse, bool reload)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var processFailed = false;
+        var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => throw new InvalidOperationException(),
+            () => ValueTask.CompletedTask, () => { }, () => processFailed);
+        var handler = new Handler(async (context, _) =>
+        {
+            if (context.IsDirectory)
+            {
+                started.SetResult();
+                await finish.Task;
+                return Session(context);
+            }
+
+            return processFailed ? Session(context) : view.CreateSession(context, "", "", null);
+        });
+        var service = new PreviewService(handler);
+        await service.ShowAsync(s_file);
+        var other = reverse ? service.FollowSelectionAsync(AppContext.BaseDirectory) : Task.CompletedTask;
+        if (reverse)
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(view.CanReuse);
+        var calls = handler.Calls;
+        processFailed = WebPreview.InvalidatesDocument(kind);
+        Assert.Equal(!reload, view.CanReuse);
+        await service.FollowSelectionAsync(s_file);
+        finish.SetResult();
+        await other;
+
+        await service.FollowSelectionAsync(s_file);
+        Assert.Equal(reload ? calls + 1 : calls, handler.Calls);
+        Assert.Equal(s_file, service.Session?.Context.Path);
+        Assert.Same(reload ? null : view, service.Session?.CodeView);
+        await service.CloseAsync();
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task ReselectingAFailedViewRetriesOnlyOnce(bool clearOtherSelection)
@@ -157,7 +208,7 @@ public sealed class PreviewServiceTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => Task.FromException(new IOException()),
-            () => ValueTask.CompletedTask, () => { });
+            () => ValueTask.CompletedTask, () => { }, () => false);
         var handler = new Handler(async (context, _) =>
         {
             if (context.IsDirectory)
@@ -208,7 +259,7 @@ public sealed class PreviewServiceTests
         {
             closed++;
             return ValueTask.CompletedTask;
-        }, () => { });
+        }, () => { }, () => false);
         var service = new PreviewService(new Handler(async (context, _) =>
         {
             if (!context.IsDirectory)
@@ -252,7 +303,7 @@ public sealed class PreviewServiceTests
         {
             closes++;
             return ValueTask.CompletedTask;
-        }, () => { });
+        }, () => { }, () => false);
         var calls = 0;
         var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult((++calls) switch
         {
