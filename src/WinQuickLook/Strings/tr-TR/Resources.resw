@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Open" xml:space="preserve"><value>Aç</value></data>
+  <data name="OpenIn" xml:space="preserve"><value>{0} ile aç</value></data>
+  <data name="Folder" xml:space="preserve"><value>Dosya Gezgini’nde aç</value></data>
+  <data name="Choose" xml:space="preserve"><value>Başka bir uygulama seç…</value></data>
+  <data name="Error" xml:space="preserve"><value>Öğe açılamıyor</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Öğenin hâlâ var olduğundan ve okuma izninizin bulunduğundan emin olun.</value></data>
+  <data name="LaunchError" xml:space="preserve"><value>Windows bu öğeyi açamadı.</value></data>
+  <data name="Select" xml:space="preserve"><value>Dosya Gezgini’nde bir dosya seçin</value></data>
+  <data name="Hint" xml:space="preserve"><value>Burada önizlemek için Boşluk tuşuna basın.</value></data>
+  <data name="Modified" xml:space="preserve"><value>Değiştirilme tarihi: {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>Oluşturulma tarihi: {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Değiştirilme tarihi</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Oluşturulma tarihi</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Konum</value></data>
+  <data name="Hide" xml:space="preserve"><value>Önizlemeyi gizle</value></data>
+  <data name="Show" xml:space="preserve"><value>Önizlemeyi göster</value></data>
+  <data name="Settings" xml:space="preserve"><value>Ayarlar</value></data>
+  <data name="Startup" xml:space="preserve"><value>Oturum açıldığında başlat</value></data>
+  <data name="Exit" xml:space="preserve"><value>Çıkış</value></data>
+  <data name="Bytes" xml:space="preserve"><value>{0} bayt</value></data>
+  <data name="Byte" xml:space="preserve"><value>1 bayt</value></data>
+  <data name="OneItem" xml:space="preserve"><value>1 öğe</value></data>
+  <data name="Items" xml:space="preserve"><value>{0:N0} öğe</value></data>
+  <data name="MoreItems" xml:space="preserve"><value>Öğe sayısı: {0:N0} üzeri</value></data>
+  <data name="ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
+  <data name="ZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
+  <data name="Fit" xml:space="preserve"><value>Pencereye sığdır</value></data>
+  <data name="OriginalSize" xml:space="preserve"><value>Gerçek boyut</value></data>
+  <data name="EmptyText" xml:space="preserve"><value>Boş metin dosyası</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Kısmi önizleme</value></data>
+  <data name="PreviousPage" xml:space="preserve"><value>Önceki sayfa</value></data>
+  <data name="NextPage" xml:space="preserve"><value>Sonraki sayfa</value></data>
+  <data name="PageError" xml:space="preserve"><value>Sayfa kullanılamıyor</value></data>
+  <data name="Default" xml:space="preserve"><value>Sistem temasını kullan</value></data>
+  <data name="Light" xml:space="preserve"><value>Açık</value></data>
+  <data name="Dark" xml:space="preserve"><value>Koyu</value></data>
+  <data name="Loading" xml:space="preserve"><value>Önizleme yükleniyor</value></data>
+  <data name="FullScreen" xml:space="preserve"><value>Tam ekran modunu aç veya kapat</value></data>
+</root>

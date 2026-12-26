@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Druk in Verkenner op de spatiebalk om een voorbeeld van een bestand te bekijken. Ga met de pijltoetsen naar het volgende bestand.",
+  "Description": [
+    "Vind de juiste foto of pdf zonder elk bestand in een aparte app te openen. Terwijl u door een map bladert, toont WinQuickLook de voorbeelden in hetzelfde venster.",
+    "U kunt alle functies van WinQuickLook gratis en zonder tijdslimiet gebruiken. Door de app te kopen steunt u de verdere ontwikkeling.",
+    "Start WinQuickLook, selecteer één bestand in Verkenner of op het bureaublad en druk op de spatiebalk. Zolang Verkenner actief is, kunt u met de pijltoetsen een ander bestand selecteren. Het voorbeeld verandert automatisch mee.",
+    "Hebt u het juiste bestand gevonden? Kies Openen om het in uw gebruikelijke app te openen of druk op Esc om het voorbeeld te sluiten.",
+    "Voor Office-documenten is een compatibele voorbeeldhandler voor Windows vereist. Voor sommige afbeeldings-, audio- en videoformaten zijn extra codecs nodig."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nHet vernieuwde voorbeeldvenster past zich aan de afmetingen van afbeeldingen, pdf’s en video’s aan. Bij muziekbestanden ziet u nu ook de ingesloten albumhoes.",
+    "Versie 4 vereist Windows 11 24H2 of hoger op x64 of ARM64."
+  ],
+  "Features": [
+    "Zoom in op afbeeldingen en pdf’s of bekijk ze op het volledige scherm",
+    "Blader met Page Up en Page Down door een pdf",
+    "Speel audio en video af, pauzeer of ga naar een bepaald fragment",
+    "Lees opgemaakte Markdown-documenten en bekijk code met syntaxismarkering en regelnummers",
+    "Bekijk voorbeelden van lettertypen en zie hoeveel items een map bevat"
+  ],
+  "SearchTerms": [
+    "bestandsvoorbeeld",
+    "spatiebalk",
+    "afbeeldingsviewer",
+    "pdf-lezer",
+    "videovoorbeeld",
+    "Markdown",
+    "lettertypeviewer"
+  ],
+  "Captions": {
+    "sunrise": "Selecteer een afbeelding in Verkenner en druk op de spatiebalk om een voorbeeld te bekijken.",
+    "islands": "Ga in Verkenner met de pijltoetsen naar het volgende bestand, hier een pdf, om het in hetzelfde venster te bekijken.",
+    "video": "Pauzeer de video en versleep de afspeelkop om een scène te vinden.",
+    "markdown": "Lees een reisplan in Markdown met koppen en lijsten.",
+    "code": "Bekijk broncode met syntaxismarkering en regelnummers."
+  }
+}
