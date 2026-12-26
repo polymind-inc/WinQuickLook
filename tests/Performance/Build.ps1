@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 # Build a committed revision with the same timing probes, without changing the working tree.
-param([string]$Revision = 'HEAD')
+param([string]$Revision = 'HEAD', [switch]$FreshCodeViews)
 
 $ErrorActionPreference = 'Stop'
 $commit = git rev-parse --verify --end-of-options "$Revision^{commit}"
@@ -25,17 +25,34 @@ function Add-Measurement([string]$File, [string]$Anchor, [string]$Before, [strin
 
 Copy-Item -LiteralPath "$PSScriptRoot/PreviewTiming.cs" -Destination $project
 Add-Measurement Preview/PreviewService.cs 'using var request = new CancellationTokenSource();' 'PreviewTiming.Begin(path);'
-Add-Measurement Preview/PreviewService.cs 'Session = next;' 'PreviewTiming.Publish();'
+$single = [IO.File]::Exists("$project/Preview/CodeView.cs")
+if ($single) {
+    Add-Measurement Preview/PreviewService.cs 'Session = next;' 'PreviewTiming.Mark("Ready");'
+    Add-Measurement Preview/PreviewService.cs 'if (previous is not null)' 'PreviewTiming.Publish();'
+} else {
+    Add-Measurement Preview/PreviewService.cs 'Session = next;' 'PreviewTiming.Mark("Ready"); PreviewTiming.Publish();'
+}
 Add-Measurement Preview/Handlers/TextPreviewHandler.cs 'await using var stream = new FileStream(path,' 'PreviewTiming.Mark("Read");'
 Add-Measurement Preview/Handlers/TextPreviewHandler.cs 'ArrayPool<byte>.Shared.Return(buffer, clearArray: true);' '' 'PreviewTiming.Mark("Decoded");'
 Add-Measurement Preview/Handlers/DocumentPreviewHandler.cs 'var document = Format(context.Extension, text);' 'PreviewTiming.Mark("Format");' 'PreviewTiming.Mark("Formatted");'
-Add-Measurement Components/WebPreview.cs 'var view = new WebView2 { IsTabStop = false };' 'PreviewTiming.Mark("Initialize");'
+if ($single) {
+    $disable = if ($FreshCodeViews) { 'current = null;' }
+    Add-Measurement Components/WebPreview.cs 'if (codeSlots is not null && current is { CanReuse: true })' "$disable PreviewTiming.Mark(`"Initialize`");"
+    Add-Measurement Components/WebPreview.cs 'return current.CreateSession(context, detail, glyph, size, html);' 'PreviewTiming.Mark("Reused"); PreviewTiming.Mark("Initialized"); html += PreviewTiming.Stripe();'
+    Add-Measurement Components/WebPreview.cs 'var core = _view.CoreWebView2;' 'PreviewTiming.Mark("Navigate");'
+    Add-Measurement Components/WebPreview.cs 'AutomationProperties.SetName(_view, name);' 'PreviewTiming.Mark("Navigated");'
+    Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
+    Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
+} else {
+    Add-Measurement Components/WebPreview.cs 'var view = new WebView2 { IsTabStop = false };' 'PreviewTiming.Mark("Initialize");'
+    Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
+    Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
+}
 Add-Measurement Components/WebPreview.cs 'var core = view.CoreWebView2;' '' 'PreviewTiming.Mark("Initialized");'
-Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
-Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
 
 dotnet publish $project -c Release -p:Platform=x64 -p:WindowsPackageType=None -p:PublishAot=true `
     -p:WindowsAppSDKSelfContained=true -p:RestoreLockedMode=true -o "$build/app" | Out-Host
 if ($LASTEXITCODE) { throw 'Native AOT publish failed.' }
 $commit | Set-Content -LiteralPath "$build/commit.txt"
+if ($FreshCodeViews) { New-Item -ItemType File -Path "$build/fresh-code-views" | Out-Null }
 Write-Output $build

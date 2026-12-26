@@ -69,7 +69,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
 
         // A quick reversal can return to the still visible file before its replacement loads.
-        if (path is null || (_pending is not null && Session?.Context.Path == path))
+        if (path is null || (_pending is not null && Session?.Context.Path == path && Session.CodeView?.Failed != true))
         {
             var pending = _pending;
             _pending = null;
@@ -177,7 +177,28 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         Session = next;
         _startPlayback = next?.StartPlayback;
         Failed = next is null;
+        // Only a committed selection may change a shared visual. A reversal
+        // during preparation can still return to the unmodified previous file.
+        var update = next?.OnPublish?.Invoke();
         NotifyChanged();
+
+        if (update is not null)
+        {
+            try
+            {
+                await update;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+                if (Session == next && !IsLoading && next?.CodeView?.Failed == true)
+                {
+                    // The failed control has disabled reuse. Retry through
+                    // normal routing, including the plain text fallback.
+                    await ShowAsync(path);
+                }
+            }
+        }
 
         if (previous is not null)
         {

@@ -14,6 +14,92 @@ public sealed class PreviewServiceTests
     private static readonly string s_file = typeof(PreviewServiceTests).Assembly.Location;
 
     [Fact]
+    public async Task ReversalBeforePublicationDoesNotWriteThePendingDocument()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var updates = 0;
+        var closed = 0;
+        var view = new CodeView(() => throw new NotSupportedException(), (_, _) =>
+        {
+            updates++;
+            return Task.CompletedTask;
+        }, () =>
+        {
+            closed++;
+            return ValueTask.CompletedTask;
+        });
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (!context.IsDirectory)
+            {
+                return view.CreateSession(context, "", "", null);
+            }
+
+            var next = view.CreateSession(context, "", "", null, "pending");
+            started.SetResult();
+            await finish.Task;
+            return next;
+        }));
+
+        await service.ShowAsync(s_file);
+        var first = service.Session;
+        var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await service.FollowSelectionAsync(s_file);
+        finish.SetResult();
+        await pending;
+        Assert.Same(first, service.Session);
+        Assert.Equal(0, updates);
+        Assert.Equal(0, closed);
+        await service.CloseAsync();
+        Assert.Equal(1, closed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedUpdateRetriesOnlyIfItsSessionIsStillCurrent(bool reopen)
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closes = 0;
+        var view = new CodeView(() => throw new NotSupportedException(), (_, _) =>
+        {
+            started.SetResult();
+            return finish.Task;
+        }, () =>
+        {
+            closes++;
+            return ValueTask.CompletedTask;
+        });
+        var calls = 0;
+        var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult((++calls) switch
+        {
+            1 => view.CreateSession(context, "", "", null),
+            2 => view.CreateSession(context, "", "", null, "new"),
+            _ => Session(context)
+        })));
+
+        await service.ShowAsync(s_file);
+        var update = service.ShowAsync(s_file);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        if (reopen)
+        {
+            await service.CloseAsync();
+            await service.ShowAsync(s_file);
+        }
+
+        finish.SetException(new IOException());
+        await update;
+        Assert.Equal(3, calls);
+        Assert.Equal(1, closes);
+        Assert.Equal(s_file, service.Session?.Context.Path);
+        Assert.Null(service.Session?.CodeView);
+        await service.CloseAsync();
+    }
+
+    [Fact]
     public async Task StartsOnlyTheVisibleSessionOnceEvenWhenAPathIsReopened()
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

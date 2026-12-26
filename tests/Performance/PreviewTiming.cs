@@ -58,7 +58,6 @@ internal sealed class PreviewTiming(int id)
             return;
         }
 
-        Mark("Ready");
         // Only the UI thread publishes. Never log file names, paths or content.
         s_output ??= new StreamWriter(Environment.GetEnvironmentVariable("WQL_PERF_LOG")!) { AutoFlush = true };
         s_output.WriteLine(record._record);

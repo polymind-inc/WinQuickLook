@@ -17,6 +17,16 @@ $release = ./tests/Performance/Build.ps1 -Revision v4.0.0
 $development = ./tests/Performance/Build.ps1 -Revision 108e896
 ```
 
+For the [#421 comparison](SingleView.md), export the same revision twice. The switch bypasses
+reuse only in the benchmark copy. Check `Metadata.ForceFreshCodeViews`
+and each sample's `Reused` flag. On older revisions both builds create fresh
+controls.
+
+```powershell
+$release = ./tests/Performance/Build.ps1 -Revision HEAD -FreshCodeViews
+$development = ./tests/Performance/Build.ps1 -Revision HEAD
+```
+
 Exit other WinQuickLook instances. Keep the desktop unlocked and idle with
 Explorer unobscured. **These commands send Space, arrow keys and Escape.**
 The driver checks the foreground window and test folder before every key-down.
@@ -33,7 +43,10 @@ foreach ($path in $before, $after) {
 }
 ```
 
-The eight-item smoke run checks the desktop setup. Exclude it from comparisons.
+The eight-item smoke run checks the desktop setup. It also reverses a code
+selection, sends Escape shortly after another switch, checks that the preview
+stays hidden and opens the files exclusively before terminating the app.
+Exclude it from comparisons.
 Use identical warm-up, power, display scale, refresh rate, theme, WebView2
 Runtime and background activity for comparisons. A new process starts each
 sequence. The first preview includes process-local initialization. OS and
@@ -60,8 +73,11 @@ WebView2 disk caches can stay warm. Repeat in reverse order if the result is clo
 - `InputToRequestMs` includes Explorer selection and debounce. `ReadDecodeMs`
   covers opening and decoding the file. `FormatMs`, `InitializeMs` and
   `NavigateMs` cover HTML generation, control construction through core
-  initialization and navigation through completion. `PresentationMs` measures
-  session publication to visible content. Uninstrumented gaps include file
+  initialization and navigation through completion. On a reused control,
+  `InitializeMs` measures acquiring the active view and `NavigateMs`
+  measures the host call that patches the document. `PresentationMs` measures
+  session publication to visible content, including the in-place update.
+  The timing record is written after the update. Uninstrumented gaps include file
   metadata and layout preparation. Stage times need not sum to total latency.
 - `Idle` covers two seconds before Space. `Active` spans the 100 previews,
   excluding the held-key test. `Closed` covers seconds two through four
@@ -88,7 +104,8 @@ variant. Keep these criteria fixed during the comparison. See the
 1. Compare first and second display separately. Pool items 3–100 for
    subsequent median and nearest-rank p95. For the reuse decision, compare
    the 38 third-or-later consecutive code previews per mixed run. Reset the
-   streak at every non-code file.
+   streak at every non-code file. The single-view policy also reuses the
+   second file of each streak. Verify all 49 reuse flags separately.
 2. For each metric, take the median of the per-run values and use the
    baseline range (maximum minus minimum) as the noise allowance. Require
    a reduction in the code median greater than both that range and 5% of its

@@ -16,13 +16,16 @@ using WinQuickLook.Components;
 
 namespace WinQuickLook.Preview.Handlers;
 
-internal sealed class DocumentPreviewHandler : IPreviewHandler
+internal sealed class DocumentPreviewHandler(Func<CodeView?>? currentCodeView = null) : IPreviewHandler
 {
     // Raw HTML has the same limits as an HTML file. WebPreview blocks its scripts and network access.
     private static readonly Lazy<MarkdownPipeline> s_markdown = new(() => new MarkdownPipelineBuilder()
         .UsePipeTables().UseTaskLists().UseEmphasisExtras().Build());
 
     private Grid? _staging;
+    // At replacement the old visual can still be attached while the new one
+    // initializes. Bound this overlap even if selections arrive faster than detach.
+    private readonly SemaphoreSlim _codeSlots = new(2, 2);
 
     public Grid Staging => _staging ??= new Grid
     {
@@ -38,7 +41,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         extension.ToLowerInvariant() is ".md" or ".markdown" or ".html" or ".htm" or ".xhtml" ||
         IsCode(extension);
 
-    private static bool IsCode(string extension) => IsServerSource(extension) || Language(extension) is not null;
+    internal static bool IsCode(string extension) => IsServerSource(extension) || Language(extension) is not null;
 
     internal static string Glyph(string extension) => extension.ToLowerInvariant() switch
     {
@@ -52,6 +55,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
+        var code = IsCode(context.Extension);
         var (html, detail, size) = await Task.Run(async () =>
         {
             var (text, encoding, truncated) = await TextPreviewHandler.ReadAsync(context.Path, cancellationToken);
@@ -64,11 +68,12 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
 
             var document = Format(context.Extension, text);
             return (document.Html, $"{document.Kind} · {encoding}",
-                IsCode(context.Extension) ? TextPreviewHandler.FitText(text, wrap: false) : null);
+                code ? TextPreviewHandler.FitText(text, wrap: false) : null);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(Staging, context, html, detail, Glyph(context.Extension), size, cancellationToken);
+        return await WebPreview.CreateAsync(Staging, context, html, detail, Glyph(context.Extension), size, cancellationToken,
+            codeSlots: code ? _codeSlots : null, current: code ? currentCodeView?.Invoke() : null);
     }
 
     internal static (string Kind, string Html) Format(string extension, string text)

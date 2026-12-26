@@ -36,6 +36,10 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public PreviewSize? PreferredSize { get; init; }
 
+    public CodeView? CodeView { get; init; }
+
+    public Func<Task>? OnPublish { get; init; }
+
     public Func<RenderContext, Element>? Commands { get; init; }
 
     public Element Render() => render();
