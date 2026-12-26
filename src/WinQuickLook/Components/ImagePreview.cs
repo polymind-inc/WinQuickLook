@@ -32,7 +32,6 @@ internal sealed class ImagePreview
     private readonly Checkerboard _picture;
     private readonly PreviewSize? _size;
     private readonly ImageSource _source;
-    private TextBlock? _percentage;
     private double _baseScale = 1;
     private bool _fit = true;
 
@@ -44,7 +43,6 @@ internal sealed class ImagePreview
         _picture = new Checkerboard(_image);
         _viewer.Content = _picture;
         _viewer.SizeChanged += OnSizeChanged;
-        _viewer.ViewChanged += OnViewChanged;
         PreviewShortcuts.AddZoom(_viewer, () => Zoom(_viewer.ZoomFactor * 1.25f), () => Zoom(_viewer.ZoomFactor / 1.25f), Fit);
     }
 
@@ -57,17 +55,21 @@ internal sealed class ImagePreview
             Glyph = "\uEB9F",
             PreferredSize = size,
             Detail = size is { Kind: PreviewSizeKind.Image } bitmap ? $"{bitmap.Width} × {bitmap.Height}" : "SVG",
-            Commands = preview.Commands
+            Commands = preview.UseCommands
         };
     }
 
-    private Element Commands() => HStack(4,
-        ZoomButton("\uE71F", "ZoomOut", () => Zoom(_viewer.ZoomFactor / 1.25f)),
-        Button(TextBlock(Percentage).FontSize(14).SemiBold().Set(label => _percentage = label), () => Zoom((float)(1 / _baseScale)))
-            .SubtleButton().Padding(0).Size(68, 32).AutomationName(Strings.Get("OriginalSize")).ToolTip(Strings.Get("OriginalSize")),
-        ZoomButton("\uE8A3", "ZoomIn", () => Zoom(_viewer.ZoomFactor * 1.25f)),
-        PreviewCommandBar.Divider(),
-        ZoomButton("\uE9A6", "Fit", Fit));
+    private Element UseCommands(RenderContext context)
+    {
+        var percentage = context.UseExternalStore(Subscribe, () => Percentage);
+        return HStack(4,
+            ZoomButton("\uE71F", "ZoomOut", () => Zoom(_viewer.ZoomFactor / 1.25f)),
+            Button(TextBlock(percentage).FontSize(14).SemiBold().AutomationName(percentage), () => Zoom((float)(1 / _baseScale)))
+                .SubtleButton().Padding(0).Size(68, 32).AutomationName(Strings.Get("OriginalSize")).ToolTip(Strings.Get("OriginalSize")),
+            ZoomButton("\uE8A3", "ZoomIn", () => Zoom(_viewer.ZoomFactor * 1.25f)),
+            PreviewCommandBar.Divider(),
+            ZoomButton("\uE9A6", "Fit", Fit));
+    }
 
     private static Element ZoomButton(string glyph, string key, Action click) =>
         Button(Icon(FontIcon(glyph, fontSize: 14)), click)
@@ -76,13 +78,19 @@ internal sealed class ImagePreview
 
     private string Percentage => $"{_baseScale * _viewer.ZoomFactor * 100:0.#}%";
 
-    private void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs args)
+    private Action Subscribe(Action changed)
     {
-        if (_percentage is { } label)
+        void OnViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => changed();
+        // A resize can change the base scale without changing the viewer's zoom.
+        void OnResized(object sender, SizeChangedEventArgs args) => changed();
+
+        _viewer.ViewChanged += OnViewChanged;
+        _viewer.SizeChanged += OnResized;
+        return () =>
         {
-            label.Text = Percentage;
-            AutomationProperties.SetName(label, label.Text);
-        }
+            _viewer.ViewChanged -= OnViewChanged;
+            _viewer.SizeChanged -= OnResized;
+        };
     }
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs args)
@@ -141,8 +149,6 @@ internal sealed class ImagePreview
     private ValueTask ReleaseAsync()
     {
         _viewer.SizeChanged -= OnSizeChanged;
-        _viewer.ViewChanged -= OnViewChanged;
-        _percentage = null;
         _image.Source = null;
         // The bitmap of an icon holds native memory.
         (_source as IDisposable)?.Dispose();

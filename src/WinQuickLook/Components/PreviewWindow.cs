@@ -24,12 +24,15 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         var current = session?.Context;
         var path = current?.Path ?? state.SelectedPath;
         var switching = state.IsLoading && current is not null;
-        var (failedLaunch, setFailedLaunch) = UseState<PreviewContext?>(null);
+        var (failedLaunch, setFailedLaunch) = UseState<string?>(null);
         var error = state.Failed ? Strings.Get("ReadError") : null;
+
+        // Reactor runs the previous effect's cleanup after committing the replacement.
+        UseEffect(() => session is null ? static () => { } : session.Attach(), session);
 
         async void Open(bool chooseApp)
         {
-            if (current is null || session != state.Session || state.IsLoading)
+            if (session is null || session != state.Session || state.IsLoading)
             {
                 return;
             }
@@ -37,7 +40,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
             try
             {
                 setFailedLaunch(null);
-                var opened = await AssociationService.OpenAsync(current, chooseApp, preview.Handle);
+                var opened = await AssociationService.OpenAsync(session.Context, chooseApp, preview.Handle);
 
                 if (state.Session != session || state.IsLoading)
                 {
@@ -50,38 +53,36 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 }
                 else if (!chooseApp)
                 {
-                    setFailedLaunch(current);
+                    setFailedLaunch(session.RenderKey);
                 }
             }
             catch (Exception)
             {
                 if (state.Session == session && !state.IsLoading)
                 {
-                    setFailedLaunch(current);
+                    setFailedLaunch(session.RenderKey);
                 }
             }
         }
 
         var name = path is null ? "WinQuickLook" : PreviewContext.DisplayName(path);
-        var (width, _) = UseWindowSize();
-        var compact = width < 680;
+        var compact = !UseBreakpoint(680);
         var details = Details(session);
         var detailsTip = current is null ? details : details + Environment.NewLine + Strings.Format("Modified", current.Modified);
         // WinUI treats the entire LeftHeader as interactive. Content lets us reserve
         // pointer input for the button while keeping the file information draggable.
         var titleContent = Grid([GridSize.Auto, GridSize.Star(), GridSize.Auto], [GridSize.Star()],
             Border(TextBlock(session?.Glyph ?? "\uE7C3").FontFamily("Segoe Fluent Icons").FontSize(18)
-                .HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center)
-                .Foreground(Theme.Ref("AccentTextFillColorPrimaryBrush")))
+                .Center().Foreground(Theme.AccentText))
                 .Size(32, 32).CornerRadius(8)
-                .Background(Theme.Ref("ControlFillColorDefaultBrush"))
+                .Background(Theme.ControlFill)
                 .VerticalAlignment(VerticalAlignment.Center),
             VStack(0,
                 UseTitleText(name, path ?? name).FontSize(14).SemiBold().AutomationName(name)
                     .HeadingLevel(AutomationHeadingLevel.Level1)
                     .LiveRegion(AutomationLiveSetting.Polite),
                 UseTitleText(details, detailsTip).FontSize(12)
-                    .Foreground(Theme.Ref("TextFillColorSecondaryBrush")))
+                    .Foreground(Theme.SecondaryText))
                 .Margin(10, 0, 12, 0).VerticalAlignment(VerticalAlignment.Center).Grid(column: 1),
             current is null ? Empty() : OpenWithButton(current, Open, compact)
                 .IsEnabled(!switching).IsDragRegion(false).VerticalAlignment(VerticalAlignment.Center).Grid(column: 2))
@@ -107,11 +108,12 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
         var content = PreviewHost.Render(path, session, error).Flex(grow: 1, basis: 0);
         var header = title.Flex(shrink: 0);
-        var layout = current is not null && ReferenceEquals(current, failedLaunch)
-            ? FlexColumn(header, content, InfoBar(Strings.Get("Error"), Strings.Get("LaunchError")).Error().IsClosable(true).Flex(shrink: 0))
-            : FlexColumn(header, content);
+        var layout = FlexColumn(header, content,
+            When(session is not null && session.RenderKey == failedLaunch,
+                () => InfoBar(Strings.Get("Error"), Strings.Get("LaunchError"))
+                    .Error().Closed(() => setFailedLaunch(null)).Flex(shrink: 0)));
         return Grid([GridSize.Star()], [GridSize.Star()],
-            XamlHost(() => preview.Documents.Staging).Width(1).Height(1), layout)
+            XamlHost(() => preview.Documents.Staging).Size(1, 1), layout)
             .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
     }
 

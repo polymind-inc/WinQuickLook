@@ -181,8 +181,6 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
         if (previous is not null)
         {
-            // Give Reactor a turn to detach the old native controls before clearing them.
-            await Task.Yield();
             await ReleaseAsync(previous);
         }
     }
