@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -42,6 +43,26 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
         using var input = stream.AsRandomAccessStream();
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
+        if (decoder.FrameCount > 1 && context.Extension.Equals(".ico", StringComparison.OrdinalIgnoreCase))
+        {
+            var largest = await GetLargestFrameAsync(decoder, cancellationToken);
+            using var bitmap = await largest.GetSoftwareBitmapAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
+                ScaleTo(largest.PixelWidth, largest.PixelHeight, MaxDecodeSize), ExifOrientationMode.IgnoreExifOrientation,
+                ColorManagementMode.ColorManageToSRgb).AsTask(cancellationToken);
+            var source = new SoftwareBitmapSource();
+            try
+            {
+                await source.SetBitmapAsync(bitmap).AsTask(cancellationToken);
+                return ImagePreview.Create(context, source,
+                    new PreviewSize(largest.PixelWidth, largest.PixelHeight, PreviewSizeKind.Image));
+            }
+            catch
+            {
+                source.Dispose();
+                throw;
+            }
+        }
+
         var width = decoder.OrientedPixelWidth;
         var height = decoder.OrientedPixelHeight;
         var image = CreateBitmap(width, height, MaxDecodeSize);
@@ -50,6 +71,44 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
         await image.SetSourceAsync(input).AsTask(cancellationToken);
 
         return ImagePreview.Create(context, image, new PreviewSize(width, height, PreviewSizeKind.Image));
+    }
+
+    // Icons hold one picture in several sizes, in no fixed order. The same size can come with fewer colors
+    // for old displays, and the decoder does not tell the color depth.
+    internal static async Task<BitmapFrame> GetLargestFrameAsync(BitmapDecoder decoder, CancellationToken cancellationToken)
+    {
+        var largest = await decoder.GetFrameAsync(0).AsTask(cancellationToken);
+        for (var i = 1u; i < decoder.FrameCount; i++)
+        {
+            var frame = await decoder.GetFrameAsync(i).AsTask(cancellationToken);
+            var area = (ulong)frame.PixelWidth * frame.PixelHeight;
+            var largestArea = (ulong)largest.PixelWidth * largest.PixelHeight;
+            if (area > largestArea || (area == largestArea && area <= 256 * 256 &&
+                await CountColorsAsync(frame, cancellationToken) > await CountColorsAsync(largest, cancellationToken)))
+            {
+                largest = frame;
+            }
+        }
+
+        return largest;
+    }
+
+    private static async Task<int> CountColorsAsync(BitmapFrame frame, CancellationToken cancellationToken)
+    {
+        var data = await frame.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Straight, new BitmapTransform(),
+            ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage).AsTask(cancellationToken);
+        return new HashSet<int>(MemoryMarshal.Cast<byte, int>(data.DetachPixelData()).ToArray()).Count;
+    }
+
+    internal static BitmapTransform ScaleTo(uint width, uint height, int limit)
+    {
+        var scale = Math.Min(1, (double)limit / Math.Max(width, height));
+        return new BitmapTransform
+        {
+            ScaledWidth = (uint)Math.Max(1, Math.Round(width * scale)),
+            ScaledHeight = (uint)Math.Max(1, Math.Round(height * scale)),
+            InterpolationMode = BitmapInterpolationMode.Fant
+        };
     }
 
     internal static bool IsCandidate(Stream stream, string extension)

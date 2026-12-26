@@ -156,7 +156,8 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
         if (session?.Detail is { } detail)
         {
-            details = $"{detail}   ·   {details}";
+            // The summary of a folder already lists the created date.
+            details = item is { IsDirectory: true } ? detail : $"{detail} · {details}";
         }
 
         return details;

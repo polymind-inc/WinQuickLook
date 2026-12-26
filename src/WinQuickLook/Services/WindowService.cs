@@ -45,6 +45,7 @@ internal sealed class WindowService
         new ImagePreviewHandler(),
         new SvgPreviewHandler(),
         Documents,
+        new FontPreviewHandler(Documents),
         new PdfPreviewHandler(),
         new MediaPreviewHandler(),
         new TextPreviewHandler(),

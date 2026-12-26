@@ -15,6 +15,9 @@
   <data name="Hint" xml:space="preserve"><value>Press Space to preview it here.</value></data>
   <data name="Modified" xml:space="preserve"><value>Modified {0:g}</value></data>
   <data name="Created" xml:space="preserve"><value>Created {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Modified</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Created</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Location</value></data>
   <data name="Hide" xml:space="preserve"><value>Hide preview</value></data>
   <data name="Show" xml:space="preserve"><value>Show preview</value></data>
   <data name="Settings" xml:space="preserve"><value>Settings</value></data>
