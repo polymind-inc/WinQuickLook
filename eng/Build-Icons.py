@@ -60,13 +60,13 @@ def build_icons(source: Path) -> None:
             unplated.save(assets / f"Square44x44Logo.altform-{form}_targetsize-{size}.png")
 
     for scale in (100, 125, 150, 200, 400):
-        for name, base_size, margin in (
-            ("Square44x44Logo", 44, 0.125),
-            ("Square150x150Logo", 150, 0.125),
-            ("StoreLogo", 50, 0.04),
+        for name, base_size in (
+            ("Square44x44Logo", 44),
+            ("Square150x150Logo", 150),
+            ("StoreLogo", 50),
         ):
             size = (base_size * scale + 50) // 100
-            render_icon(artwork, size, margin).save(assets / f"{name}.scale-{scale}.png")
+            render_icon(artwork, size, 0.125).save(assets / f"{name}.scale-{scale}.png")
 
     # Supply exact frames for both common desktop sizes and higher DPI.
     frames = [render_icon(artwork, size, 0.04) for size in (16, 20, 24, 32, 40, 48, 64, 96, 256)]
