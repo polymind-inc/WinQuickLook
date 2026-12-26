@@ -51,6 +51,7 @@ function Invoke-WebRequest {
         "Post $appUrl/submissions" {
             $state.created = $true
             if ($case -eq 'changed') { $draft.pricing.priceId = 'Tier1013' }
+            if ($case -eq 'incomplete') { $draft.applicationPackages = @() }
             $draft
         }
         "Put $appUrl/submissions/11" {
@@ -70,6 +71,11 @@ function Invoke-WebRequest {
         "Get $appUrl/submissions/11" {
             if ($case -eq 'market') { $state.saved.pricing.marketSpecificPricings.JP = 'Free' }
             if ($case -eq 'missing') { $state.saved.applicationPackages = @() }
+            if ($case -eq 'dropped') { $state.saved.applicationPackages = @($state.saved.applicationPackages[-1]) }
+            if ($case -eq 'replaced') { $state.saved.applicationPackages[0].fileName = 'other.msixupload' }
+            if ($case -eq 'modified') { $state.saved.applicationPackages[0].version = '3.1.0.0' }
+            if ($case -eq 'deleted') { $state.saved.applicationPackages[0].fileStatus = 'PendingDelete' }
+            if ($case -eq 'reordered') { [array]::Reverse($state.saved.applicationPackages) }
             $state.saved
         }
         "Post $appUrl/submissions/11/commit" { $state.commits++ }
@@ -112,6 +118,12 @@ try {
         changed = 'pricing differs'
         market = 'pricing differs'
         missing = 'Unexpected Store draft'
+        incomplete = 'preserve the published packages'
+        dropped = 'preserve the published packages'
+        replaced = 'preserve the published packages'
+        modified = 'preserve the published packages'
+        deleted = 'preserve the published packages'
+        reordered = ''
         rejected = 'CommitFailed'
         retry = ''
         timeout = 'Timed out waiting for Store submission 11'
@@ -129,6 +141,9 @@ try {
             listings = @{ 'ja-jp' = @{ title = 'テスト' } }
             applicationPackages = @(@{ fileName = 'previous.msixupload'; version = '3.0.0.0'; fileStatus = 'Uploaded' })
         }
+        if ($case -eq 'reordered') {
+            $draft.applicationPackages += @{ fileName = 'older.msixupload'; version = '2.0.0.0'; fileStatus = 'Uploaded' }
+        }
         $failure = ''
         try { $warnings = & "$eng/Publish-Store.ps1" -Version 4.0.0 3>&1 6>$null } catch { $failure = $_.Exception.Message }
         if ($failure -notmatch $cases[$case] -or (!$cases[$case] -and $failure)) { throw "$case failed: $failure" }
@@ -136,11 +151,13 @@ try {
             throw 'Expected the HTTP status without the response body in the retry warning.'
         }
         if ($case -in 'busy', 'free', 'base', 'unknown', 'old' -and $state.created) { throw "$case created a draft." }
+        if ($case -eq 'incomplete' -and ($state.saved -or $state.upload)) { throw 'Saved an incomplete draft.' }
         $expectedPolls = switch ($case) {
             retry { 2 }
             timeout { 60 }
             rejected { 1 }
             awaiting { 1 }
+            reordered { 1 }
             success { 1 }
             default { 0 }
         }

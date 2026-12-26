@@ -68,6 +68,15 @@ function Assert-Price($Submission) {
     }
 }
 
+function Assert-PublishedPackages($Submission) {
+    # The Store can reorder packages. Each previous file and version must still be present.
+    $retained = @($Submission.applicationPackages | Where-Object fileStatus -ne 'PendingUpload')
+    if (($retained | Where-Object fileStatus -ne 'Uploaded') -or
+        (Compare-Object $published.applicationPackages $retained -Property fileName, version -CaseSensitive)) {
+        throw 'The draft does not preserve the published packages. Check Partner Center.'
+    }
+}
+
 if ($env:GITHUB_REPOSITORY -cne 'polymind-inc/WinQuickLook' -or
     $env:GITHUB_EVENT_NAME -cne 'push' -or $env:GITHUB_REF -cne "refs/tags/v$Version") {
     throw 'A stable WinQuickLook tag push is required.'
@@ -90,6 +99,7 @@ if ($published.pricing.priceId -notmatch '^Tier[1-9][0-9]*$') {
 $publishedPricing = [JsonNode]::Parse((ConvertTo-Json $published.pricing -Depth 100))
 if (!$published.applicationPackages) { throw 'No published package versions to compare.' }
 foreach ($existing in $published.applicationPackages) {
+    if ([string]::IsNullOrWhiteSpace($existing.fileName)) { throw 'Cannot verify a published package name.' }
     if (!($existing.version -as [version])) { throw 'Cannot verify a published package version.' }
     if ([version]$existing.version -ge [version]"$Version.0") {
         throw 'The release must be newer than all published packages.'
@@ -102,6 +112,7 @@ if ($draft.id -notmatch '^[0-9]+$' -or $draft.status -ne 'PendingCommit') { thro
 $path = "/submissions/$($draft.id)"
 Write-Host "Created Store submission $($draft.id)."
 Assert-Price $draft
+Assert-PublishedPackages $draft
 $upload = [uri]$draft.fileUploadUrl
 if ($upload.Scheme -ne 'https' -or $upload.Host -notlike '*.blob.core.windows.net' -or !$upload.Query) {
     throw 'Unexpected Store upload URL.'
@@ -139,10 +150,10 @@ $saved = Invoke-Store Get $path
 Assert-Price $saved
 $pending = @($saved.applicationPackages | Where-Object fileStatus -eq 'PendingUpload')
 if ($saved.status -ne 'PendingCommit' -or $saved.targetPublishMode -ne 'Immediate' -or
-    $pending.Count -ne 1 -or $pending[0].fileName -cne $fileName -or
-    $saved.applicationPackages.fileStatus -contains 'PendingDelete') {
+    $pending.Count -ne 1 -or $pending[0].fileName -cne $fileName) {
     throw 'Unexpected Store draft state. Check Partner Center before committing.'
 }
+Assert-PublishedPackages $saved
 $null = Invoke-Store Post "$path/commit"
 for ($attempt = 1; $attempt -le 60; $attempt++) {
     if ($attempt -gt 1) { Start-Sleep -Seconds 10 }

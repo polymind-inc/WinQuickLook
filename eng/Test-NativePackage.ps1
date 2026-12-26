@@ -26,7 +26,7 @@ function Assert-NativeImage([ZipArchiveEntry]$Entry, [string]$Architecture) {
                 throw "Unexpected managed image $name in $Architecture package"
             }
             $expected = if ($Architecture -eq 'arm64') { 'Arm64' } else { 'Amd64' }
-            if ($name -in 'WinQuickLook.exe', 'WebView2Loader.dll' -and $reader.PEHeaders.CoffHeader.Machine.ToString() -ne $expected) {
+            if ($reader.PEHeaders.CoffHeader.Machine.ToString() -ne $expected) {
                 throw "Wrong CPU architecture for $Name in $Architecture package"
             }
             if ($Name -eq 'WinQuickLook.exe') {
