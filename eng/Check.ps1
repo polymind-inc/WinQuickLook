@@ -39,7 +39,7 @@ $previousConfiguration = $env:Configuration
 Push-Location (Split-Path $PSScriptRoot)
 try {
     # These checks need neither a solution build nor an interactive desktop.
-    foreach ($test in 'PreviewVersion', 'StoreSubmission', 'NativePackage', 'StoreDependencies', 'Localization', 'StoreLogo', 'ExplorerHarness') {
+    foreach ($test in 'PreviewVersion', 'StoreSubmission', 'NativePackage', 'StoreDependencies', 'Localization', 'StoreLogo', 'ExplorerHarness', 'PerformanceHarness') {
         if ($test -eq 'StoreSubmission' -and $PSVersionTable.PSVersion -lt [version]'7.5') {
             Write-Warning 'Store submission tests require PowerShell 7.5 or later.'
             continue
