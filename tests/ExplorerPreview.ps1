@@ -210,6 +210,22 @@ try {
     Send-ExplorerKey ' '
     Assert-Preview 'First.txt'
     $original = $app.MainWindowHandle
+
+    # The first Escape belongs to the rename editor, the next to the preview.
+    Send-ExplorerKey '{F2}'
+    $null = Wait-ExplorerCondition 'rename with preview open' { (Get-RenameText) -in 'First', 'First.txt' }
+    Send-ExplorerKey '{HOME}{RIGHT} '
+    $null = Wait-ExplorerCondition 'cursor movement and Space while renaming' { (Get-RenameText) -in 'F irst', 'F irst.txt' }
+    Send-ExplorerKey '{ESC}'
+    $null = Wait-ExplorerCondition 'rename cancellation with preview open' { $null -eq (Get-RenameText) }
+    Start-Sleep -Milliseconds 400
+    Assert-Preview 'First.txt'
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on rename cancellation' }
+    Send-ExplorerKey '{ESC}'
+    Assert-Preview
+
+    Send-ExplorerKey ' '
+    Assert-Preview 'First.txt'
     # Exercise keyboard focus changes without a second Space, even on machines without Office.
     Send-ExplorerKey '{DOWN}'
     Assert-Preview 'Second.txt' -Content $legacy
@@ -218,6 +234,23 @@ try {
     Assert-Preview 'First.txt'
     if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Up' }
     Assert-PreviewTitleBar $original 'First.txt'
+
+    # In icon view, Left/Right must follow the selection without another Space.
+    Assert-ExplorerFocus
+    $window.Document.CurrentViewMode = 1 # FVM_ICON
+    Start-Sleep -Milliseconds 400
+    Select-ExplorerItem 'First.txt'
+    Send-ExplorerKey ' '
+    Assert-Preview 'First.txt'
+    Send-ExplorerKey '{RIGHT}'
+    Assert-Preview 'Second.txt' -Content $legacy
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Right' }
+    Send-ExplorerKey '{LEFT}'
+    Assert-Preview 'First.txt'
+    if ($original -ne $app.MainWindowHandle) { throw 'Preview window changed on Left' }
+    Send-ExplorerKey ' '
+    Assert-Preview
+    Set-TestDetailsView
 
     Select-ExplorerItem 'Second.txt'
     Send-ExplorerKey ' '

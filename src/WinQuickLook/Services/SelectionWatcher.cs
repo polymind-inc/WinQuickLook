@@ -48,6 +48,14 @@ internal sealed class SelectionWatcher : IDisposable
         t_current = this;
     }
 
+    public void ScheduleRefresh(HWND foreground)
+    {
+        if (foreground == _source)
+        {
+            _timer.Start();
+        }
+    }
+
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static void OnEvent(HWINEVENTHOOK hook, uint eventId, HWND window, int idObject, int idChild, uint thread, uint time)
     {
@@ -62,9 +70,9 @@ internal sealed class SelectionWatcher : IDisposable
             {
                 current._updateZOrder();
             }
-            else if ((nint)hook == current._hook?.DangerousGetHandle() && PInvoke.GetForegroundWindow() == current._source)
+            else if ((nint)hook == current._hook?.DangerousGetHandle())
             {
-                current._timer.Start();
+                current.ScheduleRefresh(PInvoke.GetForegroundWindow());
             }
         }
         catch (Exception ex)
