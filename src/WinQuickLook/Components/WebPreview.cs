@@ -11,6 +11,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
 
 using WinQuickLook.Preview;
@@ -19,8 +20,65 @@ using static Microsoft.UI.Reactor.Factories;
 
 namespace WinQuickLook.Components;
 
-internal static class WebPreview
+internal sealed class WebPreview
 {
+    private readonly WebView2 _view = new();
+    private bool _failed;
+
+    private void Configure(CoreWebView2 core)
+    {
+        core.Settings.IsScriptEnabled = false;
+        core.Settings.AreHostObjectsAllowed = false;
+        core.Settings.IsWebMessageEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.NewWindowRequested += (_, args) => args.Handled = true;
+        core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
+        core.DownloadStarting += (_, args) => args.Cancel = true;
+        core.ProcessFailed += (_, args) => _failed |= InvalidatesDocument(args.ProcessFailedKind);
+    }
+
+    // WebView2 automatically restarts GPU and utility processes.
+    internal static bool InvalidatesDocument(CoreWebView2ProcessFailedKind kind) => kind is
+        CoreWebView2ProcessFailedKind.BrowserProcessExited or
+        CoreWebView2ProcessFailedKind.RenderProcessExited or
+        CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
+
+    internal sealed class Navigation
+    {
+        private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool _started;
+        private ulong? _id;
+
+        public Task<bool> Ready => _ready.Task;
+
+        public bool Start(ulong id, string uri)
+        {
+            if (_started)
+            {
+                return false;
+            }
+
+            _started = true;
+            if (uri != "about:blank" && !uri.StartsWith("data:text/html", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            _id = id;
+            return true;
+        }
+
+        public void Complete(ulong id, bool success)
+        {
+            if (id == _id)
+            {
+                _ready.TrySetResult(success);
+            }
+        }
+    }
+
     // The 800 px column of a Markdown document with its padding, and the tallest text that gets a smaller window.
     private const double MarkdownWidth = 864;
     private const double MarkdownHeight = 720;
@@ -177,45 +235,62 @@ internal static class WebPreview
     }
 
     public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
-        PreviewSize? size, CancellationToken token, byte[]? font = null)
+        PreviewSize? size, CancellationToken token, byte[]? font = null, SemaphoreSlim? codeSlots = null, CodeView? current = null)
     {
         if (Encoding.UTF8.GetByteCount(html) >= 2_000_000)
         {
             throw new InvalidDataException("Document exceeds the WebView2 string limit.");
         }
 
-        var view = new WebView2 { IsTabStop = false };
-        var page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
-        var markdown = context.Extension.ToLowerInvariant() is ".md" or ".markdown";
-        if (!page)
+        if (codeSlots is not null && current is { CanReuse: true })
         {
-            // Generated documents share the window surface. HTML files keep the browser's page color.
-            view.DefaultBackgroundColor = Colors.Transparent;
+            return current.CreateSession(context, detail, glyph, size, html);
         }
 
-        if (markdown)
+        if (codeSlots is not null)
         {
-            // Lay out the text at its full column width to measure the height below.
-            (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
+            await codeSlots.WaitAsync(token);
         }
-
-        staging.Children.Add(view);
 
         try
         {
+            token.ThrowIfCancellationRequested();
+            return await new WebPreview().LoadAsync(staging, context, html, detail, glyph, size, token, font, codeSlots);
+        }
+        catch
+        {
+            codeSlots?.Release();
+            throw;
+        }
+    }
+
+    private async Task<PreviewSession> LoadAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
+        PreviewSize? size, CancellationToken token, byte[]? font, SemaphoreSlim? codeSlots)
+    {
+        var view = _view;
+        var page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
+        var markdown = context.Extension.ToLowerInvariant() is ".md" or ".markdown";
+        try
+        {
+            view.IsTabStop = false;
+            if (!page)
+            {
+                // Generated documents share the window surface. HTML files keep the browser's page color.
+                view.DefaultBackgroundColor = Colors.Transparent;
+            }
+
+            if (markdown)
+            {
+                // Lay out the text at its full column width to measure the height below.
+                (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
+            }
+
+            staging.Children.Add(view);
             await view.EnsureCoreWebView2Async().AsTask().WaitAsync(TimeSpan.FromSeconds(10), token);
             token.ThrowIfCancellationRequested();
-
             var core = view.CoreWebView2;
-            core.Settings.IsScriptEnabled = false;
-            core.Settings.AreHostObjectsAllowed = false;
-            core.Settings.IsWebMessageEnabled = false;
-            core.Settings.AreDevToolsEnabled = false;
-            core.Settings.AreDefaultContextMenusEnabled = false;
-            core.Settings.IsStatusBarEnabled = false;
-            core.NewWindowRequested += (_, args) => args.Handled = true;
-            core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
-            core.DownloadStarting += (_, args) => args.Cancel = true;
+            Configure(core);
+
             HtmlAssets? assets = null;
             if ((page || markdown) && Path.GetDirectoryName(context.Path) is { } directory)
             {
@@ -230,16 +305,15 @@ internal static class WebPreview
                 EnableFont(core, fontUri, font);
             }
 
-            var initial = true;
-            core.NavigationStarting += (sender, args) =>
+            var navigation = new Navigation();
+            void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
             {
-                args.Cancel = !initial || !(args.Uri == "about:blank" || args.Uri.StartsWith("data:text/html", StringComparison.Ordinal));
-                initial = false;
+                args.Cancel = !navigation.Start(args.NavigationId, args.Uri);
                 if (FragmentScript(assets, args.Uri) is { } script)
                 {
                     _ = FollowFragmentAsync(sender, script);
                 }
-            };
+            }
 
             void OnLoaded(object sender, RoutedEventArgs args) => ApplyTheme(view, args);
 
@@ -258,16 +332,21 @@ internal static class WebPreview
             AutomationProperties.SetName(view, context.Name);
             view.Loaded += OnLoaded;
 
-            // Keep the current preview visible until navigation has replaced the blank page.
-            var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            core.NavigationStarting += OnNavigationStarting;
+            if (codeSlots is not null)
+            {
+                // Keep even the first document's generated styles inside the replaceable body.
+                html = "<body>" + html;
+            }
+
             void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args) =>
-                ready.TrySetResult(args.IsSuccess);
+                navigation.Complete(args.NavigationId, args.IsSuccess);
 
             core.NavigationCompleted += OnNavigationCompleted;
             try
             {
                 core.NavigateToString(Header(assets, fontUri) + html);
-                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10), token))
+                if (!await navigation.Ready.WaitAsync(TimeSpan.FromSeconds(10), token))
                 {
                     throw new InvalidDataException("Unable to load the preview document.");
                 }
@@ -275,6 +354,11 @@ internal static class WebPreview
             finally
             {
                 core.NavigationCompleted -= OnNavigationCompleted;
+            }
+
+            if (_failed)
+            {
+                throw new InvalidDataException("The preview process failed.");
             }
 
             if (page)
@@ -294,16 +378,41 @@ internal static class WebPreview
                 await CheckFontAsync(core, token);
             }
 
+            token.ThrowIfCancellationRequested();
             view.IsTabStop = true;
             // Elements that have moved to another parent do not raise this event. The staging area stays in place.
             staging.ActualThemeChanged += ApplyTheme;
-            return new PreviewSession(context, () => XamlHost(() => view), () =>
+            ValueTask CloseAsync()
             {
-                view.Loaded -= OnLoaded;
-                staging.ActualThemeChanged -= ApplyTheme;
-                view.Close();
+                try
+                {
+                    staging.ActualThemeChanged -= ApplyTheme;
+                    view.Loaded -= OnLoaded;
+                    core.NavigationStarting -= OnNavigationStarting;
+                }
+                finally
+                {
+                    try
+                    {
+                        view.Close();
+                    }
+                    finally
+                    {
+                        codeSlots?.Release();
+                    }
+                }
+
                 return ValueTask.CompletedTask;
-            })
+            }
+
+            if (codeSlots is not null)
+            {
+                var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync,
+                    () => view.Visibility = Visibility.Collapsed, () => _failed, RevealCodeAsync);
+                return source.CreateSession(context, detail, glyph, size);
+            }
+
+            return new PreviewSession(context, () => XamlHost(() => view), CloseAsync)
             { Glyph = glyph, Detail = detail, PreferredSize = size };
         }
         catch
@@ -316,6 +425,105 @@ internal static class WebPreview
             staging.Children.Remove(view);
         }
     }
+
+    private async Task UpdateCodeAsync(string name, string html, CancellationToken token)
+    {
+        var core = _view.CoreWebView2;
+        if (_failed || core.CanGoBack || core.CanGoForward ||
+            await RunAsync(core, StageCode(html), token) != "true" || _failed)
+        {
+            throw new InvalidDataException("Unable to stage the source preview.");
+        }
+
+        token.ThrowIfCancellationRequested();
+        // The old document stays visible until staging completes. Mask it
+        // in the same WinUI commit that changes the title, without suspending
+        // the renderer or taking a full-window bitmap on each switch.
+        _view.Opacity = 0;
+        _view.IsHitTestVisible = false;
+        _view.IsTabStop = false;
+        AutomationProperties.SetName(_view, name);
+    }
+
+    private async Task RevealCodeAsync(CancellationToken token)
+    {
+        // Reactor has committed the new title. Let WinUI render it before
+        // the WebView can display or accept input for the new document.
+        var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendering(object? sender, object args) => frame.TrySetResult();
+        CompositionTarget.Rendering += OnRendering;
+        try
+        {
+            await frame.Task.WaitAsync(TimeSpan.FromSeconds(1), token);
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= OnRendering;
+        }
+
+        token.ThrowIfCancellationRequested();
+        if (_failed || await RunAsync(_view.CoreWebView2, CommitCode, token) != "true" || _failed)
+        {
+            throw new InvalidDataException("Unable to commit the source preview.");
+        }
+
+        token.ThrowIfCancellationRequested();
+        _view.Opacity = 1;
+        _view.IsHitTestVisible = true;
+        _view.IsTabStop = true;
+    }
+
+    // Keep the new markup and styles outside the live document. Only
+    // generated source previews use this private staging slot.
+    internal static string StageCode(string html) => $$"""
+        (() => {
+            const template = document.createElement('template');
+            template.innerHTML = "{{JsonEncodedText.Encode(html)}}";
+            window[Symbol.for('pendingCode')] = template;
+            // Reusing nodes must not anchor the next file to a line in this one.
+            document.documentElement.style.overflowAnchor = 'none';
+            document.documentElement.inert = true;
+            return true;
+        })()
+        """;
+
+    internal const string CommitCode = """
+        (() => {
+            const key = Symbol.for('pendingCode');
+            const template = window[key];
+            delete window[key];
+            if (!template) return false;
+            function patch(parent, source) {
+                let current = parent.firstChild;
+                for (const node of Array.from(source.childNodes)) {
+                    if (!current) {
+                        parent.appendChild(node);
+                        continue;
+                    }
+                    const next = current.nextSibling;
+                    if (node.nodeName !== current.nodeName || node.className !== current.className) {
+                        current.replaceWith(node);
+                    } else if (node.nodeType === Node.TEXT_NODE) {
+                        if (current.data !== node.data) current.data = node.data;
+                    } else if (!current.isEqualNode(node)) {
+                        patch(current, node);
+                    }
+                    current = next;
+                }
+                while (current) {
+                    const next = current.nextSibling;
+                    current.remove();
+                    current = next;
+                }
+            }
+            window.getSelection().removeAllRanges();
+            window.scrollTo(0, 0);
+            patch(document.body, template.content);
+            document.documentElement.inert = false;
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            return !window.scrollX && !window.scrollY && !window.getSelection().rangeCount;
+        })()
+        """;
 
     internal static PreviewSize? FitMarkdown(string height) =>
         double.TryParse(height, CultureInfo.InvariantCulture, out var value) && value is > 0 and <= MarkdownHeight

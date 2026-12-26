@@ -77,6 +77,9 @@ function Wait-PreviewBody($Sample) {
         if ($app.HasExited) { throw 'Benchmark app exited.' }
         $hwnd = $app.MainWindowHandle
         if ($hwnd -ne [IntPtr]::Zero -and $Sample.Type -ne 'txt') {
+            if ($Smoke -and $Sample.Index -in 2, 3 -and (Test-DocumentStripe $hwnd ($Sample.Index - 2))) {
+                throw 'Content from an earlier preview resurfaced.'
+            }
             if (Test-DocumentStripe $hwnd $Sample.Index) { return [Diagnostics.Stopwatch]::GetTimestamp() }
         } elseif ($hwnd -ne [IntPtr]::Zero) {
             try {
@@ -142,12 +145,31 @@ function Invoke-PreviewSequence([string]$Scenario, [int]$Run) {
         $stamp = Send-MeasurementKey 0x26 $repeat
         $visible = Wait-PreviewBody $samples[$count - 1 - $repeat]
         $heldMs = [Math]::Round(($visible - $stamp) * 1000.0 / [Diagnostics.Stopwatch]::Frequency, 3)
+        if ($Smoke -and $Scenario -eq 'Mixed') {
+            # Back at sample 0. Reverse a selection during loading, then close on another switch.
+            $null = Send-MeasurementKey 0x28
+            $null = Wait-PreviewBody $samples[1]
+            $null = Send-MeasurementKey 0x28
+            Start-Sleep -Milliseconds 65
+            $null = Send-MeasurementKey 0x26
+            Start-Sleep -Milliseconds 350
+            $null = Wait-PreviewBody $samples[1]
+            $null = Send-MeasurementKey 0x28
+            Start-Sleep -Milliseconds 65
+        }
         $null = Send-MeasurementKey 0x1B
         $null = Wait-ExplorerCondition 'hidden preview' { $app.MainWindowHandle -eq [IntPtr]::Zero }
         Start-Sleep -Seconds 2
         $resources.Begin()
         Start-Sleep -Seconds 2
         $closed = $resources.End()
+        if ($Smoke) {
+            $app.Refresh()
+            if ($app.HasExited -or $app.MainWindowHandle -ne [IntPtr]::Zero) { throw 'Unexpected app state after Escape.' }
+            foreach ($path in $context.CreatedFiles) {
+                [IO.File]::Open($path, 'Open', 'Read', 'None').Dispose()
+            }
+        }
         $trace = Get-Content -LiteralPath $log
         $rows = foreach ($record in $inputs) {
             $line = $trace[$record.Index]
@@ -181,6 +203,7 @@ $metadata = [ordered]@{
     Commit = $commit; Build = 'x64 Release Native AOT'; Windows = [Environment]::OSVersion.Version.ToString()
     UBR = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion').UBR
     Runtime = Get-WebView2RuntimeVersion
+    ForceFreshCodeViews = Test-Path -LiteralPath "$Build/fresh-code-views"
     CPU = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
     MemoryBytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
     Samples = 'v1'; Method = 'QPC before key-down to visible UIA text or document stripe'; Smoke = [bool]$Smoke

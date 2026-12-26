@@ -10,6 +10,8 @@ namespace WinQuickLook.Preview;
 internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotifyPropertyChanged
 {
     private CancellationTokenSource? _pending;
+    private PreviewSession? _updating;
+    private TaskCompletionSource? _titleReady;
     private Action? _startPlayback;
     private Action? _resumePlayback;
     private long _displayVersion;
@@ -19,6 +21,16 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     public string? SelectedPath { get; private set; }
 
     public PreviewSession? Session { get; private set; }
+
+    public PreviewSession? PendingTitle => _titleReady is null ? null : _updating;
+
+    public void TitleCommitted(PreviewSession session)
+    {
+        if (PendingTitle == session)
+        {
+            _titleReady?.TrySetResult();
+        }
+    }
 
     public bool Failed { get; private set; }
 
@@ -57,7 +69,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public Task FollowSelectionAsync(string? path)
     {
-        if (path == SelectedPath)
+        if (path == SelectedPath && (IsLoading || Session?.CodeView?.Failed != true))
         {
             // A quick A → B → A can settle on A after the first callback skipped playback.
             if (!IsLoading && _startPlayback is not null)
@@ -68,8 +80,15 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             return Task.CompletedTask;
         }
 
-        // A quick reversal can return to the still visible file before its replacement loads.
-        if (path is null || (_pending is not null && Session?.Context.Path == path))
+        // Once a script has been dispatched the original document is no
+        // longer safe to restore, even if the selection returns to its path.
+        if (path is null && (_updating is not null || Session?.CodeView?.Failed == true))
+        {
+            return CloseAsync().AsTask();
+        }
+
+        if (path is null || (_pending is not null && _updating is null &&
+            Session?.Context.Path == path && Session.CodeView?.Failed != true))
         {
             var pending = _pending;
             _pending = null;
@@ -171,6 +190,56 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             return;
         }
 
+        if (next?.UpdateContentAsync is { } update)
+        {
+            // Keep the previous title and disable Open until the DOM is ready.
+            _updating = next;
+            NotifyChanged();
+
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                await update(token);
+                token.ThrowIfCancellationRequested();
+                if (next.RevealContentAsync is { } reveal)
+                {
+                    // The old body is masked. Commit the new title before
+                    // changing the live DOM, keeping Open disabled throughout.
+                    var ready = _titleReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    NotifyChanged();
+                    await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                    token.ThrowIfCancellationRequested();
+                    await reveal(token);
+                    token.ThrowIfCancellationRequested();
+                    _titleReady = null;
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+                if (ReferenceEquals(_pending, request))
+                {
+                    // Starting a new request retires the failed host and retries
+                    // through normal routing, including the text fallback.
+                    await ShowAsync(path);
+                }
+
+                return;
+            }
+
+            if (!ReferenceEquals(_pending, request))
+            {
+                // The superseding request already discarded this session.
+                return;
+            }
+
+            _updating = null;
+        }
+
         _pending = null;
         _resumePlayback = null;
         var previous = Session;
@@ -210,8 +279,27 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         return previous is null ? ValueTask.CompletedTask : ReleaseAsync(previous);
     }
 
-    private static void Cancel(CancellationTokenSource? pending)
+    private void Cancel(CancellationTokenSource? pending)
     {
+        if (_updating is { } update)
+        {
+            // ExecuteScriptAsync can still mutate the document after cancellation.
+            // Hide it synchronously and release the unattached candidate now.
+            // The mounted session owns the last reference until visual detach.
+            _updating = null;
+            _titleReady = null;
+            try
+            {
+                update.CodeView?.Retire();
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+            }
+
+            _ = ReleaseAsync(update);
+        }
+
         try
         {
             pending?.Cancel();

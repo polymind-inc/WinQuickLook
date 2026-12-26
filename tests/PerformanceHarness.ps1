@@ -73,7 +73,12 @@ $record = @{ Index = 0; Type = 'txt'; Input = 0L; Visible = [Diagnostics.Stopwat
 $trace = '0 Request=10 Read=20 Decoded=30 Ready=40'
 $row = Get-PreviewMeasurement $record $trace
 if ($row.VisibleMs -ne 1000 -or $null -ne $row.NavigateMs) { throw 'Bad native timing.' }
+if ($row.Reused) { throw 'Counted a native sample as reuse.' }
 $record.Type = 'cs'
+$webTrace = '0 Request=10 Read=20 Decoded=30 Format=40 Formatted=50 Initialize=60 Initialized=70 Navigate=80 Navigated=90 Ready=100'
+if ((Get-PreviewMeasurement $record $webTrace).Reused -or !(Get-PreviewMeasurement $record "$webTrace Reused=65").Reused) {
+    throw 'Expected only an explicit reuse marker to count.'
+}
 try {
     Get-PreviewMeasurement $record $trace
     throw 'Accepted a fallback as a successful code preview.'

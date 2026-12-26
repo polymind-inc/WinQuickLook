@@ -38,7 +38,8 @@ internal sealed class WindowService
 
     public ThemeSetting Theme { get; } = new();
 
-    public DocumentPreviewHandler Documents { get; } = new();
+    private DocumentPreviewHandler? _documents;
+    public DocumentPreviewHandler Documents => _documents ??= new(() => Previews.Session?.CodeView);
 
     public PreviewService Previews => _previews ??= new(
         new DirectoryPreviewHandler(),

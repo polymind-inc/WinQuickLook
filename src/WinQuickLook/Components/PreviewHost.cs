@@ -21,7 +21,7 @@ internal static class PreviewHost
                 TextBlock(Strings.Get("Select")).FontSize(20).SemiBold(),
                 TextBlock(Strings.Get("Hint"))),
             (_, null, _) => Center(ProgressRing().AutomationName(Strings.Get("Loading")).Size(32, 32).IsActive()),
-            _ => session.Render().WithKey(session.RenderKey)
+            _ => session.Render().WithKey(session.CodeView?.HostKey ?? session.RenderKey)
         };
 
         if (error is null && session?.Commands is { } commands)

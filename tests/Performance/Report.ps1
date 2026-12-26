@@ -25,8 +25,8 @@ function Get-Distribution([double[]]$Values) {
     }
 }
 
-# The first two code previews of each uninterrupted group can both create a
-# control. Only the third and later ones are candidates for alternating reuse.
+# Keep the original 38-sample comparison population. The single-view
+# implementation also reuses the second file, reported separately.
 function Get-RepeatedCode($Samples) {
     $length = 0
     foreach ($sample in $Samples) {
@@ -86,6 +86,7 @@ function Get-PreviewMeasurement($InputRecord, [string]$Trace) {
     [pscustomobject]@{
         Index = $InputRecord.Index
         Type = $InputRecord.Type
+        Reused = $times.ContainsKey('Reused')
         VisibleMs = Get-Interval Input Visible
         InputToRequestMs = Get-Interval Input Request
         ReadDecodeMs = Get-Interval Read Decoded
