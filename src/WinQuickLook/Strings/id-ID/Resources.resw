@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Open" xml:space="preserve"><value>Buka</value></data>
+  <data name="OpenIn" xml:space="preserve"><value>Buka dengan {0}</value></data>
+  <data name="Folder" xml:space="preserve"><value>Buka di File Explorer</value></data>
+  <data name="Choose" xml:space="preserve"><value>Pilih aplikasi lain…</value></data>
+  <data name="Error" xml:space="preserve"><value>Tidak dapat membuka item</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Pastikan item masih ada dan Anda memiliki izin untuk membacanya.</value></data>
+  <data name="LaunchError" xml:space="preserve"><value>Windows tidak dapat membuka item ini.</value></data>
+  <data name="Select" xml:space="preserve"><value>Pilih file di File Explorer</value></data>
+  <data name="Hint" xml:space="preserve"><value>Tekan Spasi untuk melihat pratinjau di sini.</value></data>
+  <data name="Modified" xml:space="preserve"><value>Diubah pada {0:g}</value></data>
+  <data name="Created" xml:space="preserve"><value>Dibuat pada {0:d}</value></data>
+  <data name="ModifiedLabel" xml:space="preserve"><value>Diubah</value></data>
+  <data name="CreatedLabel" xml:space="preserve"><value>Dibuat</value></data>
+  <data name="LocationLabel" xml:space="preserve"><value>Lokasi</value></data>
+  <data name="Hide" xml:space="preserve"><value>Sembunyikan pratinjau</value></data>
+  <data name="Show" xml:space="preserve"><value>Tampilkan pratinjau</value></data>
+  <data name="Settings" xml:space="preserve"><value>Pengaturan</value></data>
+  <data name="Startup" xml:space="preserve"><value>Jalankan saat masuk</value></data>
+  <data name="Exit" xml:space="preserve"><value>Keluar</value></data>
+  <data name="Bytes" xml:space="preserve"><value>{0} byte</value></data>
+  <data name="Byte" xml:space="preserve"><value>1 byte</value></data>
+  <data name="OneItem" xml:space="preserve"><value>1 item</value></data>
+  <data name="Items" xml:space="preserve"><value>{0:N0} item</value></data>
+  <data name="MoreItems" xml:space="preserve"><value>Lebih dari {0:N0} item</value></data>
+  <data name="ZoomIn" xml:space="preserve"><value>Perbesar</value></data>
+  <data name="ZoomOut" xml:space="preserve"><value>Perkecil</value></data>
+  <data name="Fit" xml:space="preserve"><value>Sesuaikan dengan jendela</value></data>
+  <data name="OriginalSize" xml:space="preserve"><value>Ukuran sebenarnya</value></data>
+  <data name="EmptyText" xml:space="preserve"><value>File teks kosong</value></data>
+  <data name="Truncated" xml:space="preserve"><value>Pratinjau sebagian</value></data>
+  <data name="PreviousPage" xml:space="preserve"><value>Halaman sebelumnya</value></data>
+  <data name="NextPage" xml:space="preserve"><value>Halaman berikutnya</value></data>
+  <data name="PageError" xml:space="preserve"><value>Halaman tidak tersedia</value></data>
+  <data name="Default" xml:space="preserve"><value>Gunakan tema sistem</value></data>
+  <data name="Light" xml:space="preserve"><value>Terang</value></data>
+  <data name="Dark" xml:space="preserve"><value>Gelap</value></data>
+  <data name="Loading" xml:space="preserve"><value>Memuat pratinjau</value></data>
+  <data name="FullScreen" xml:space="preserve"><value>Aktifkan atau nonaktifkan layar penuh</value></data>
+</root>

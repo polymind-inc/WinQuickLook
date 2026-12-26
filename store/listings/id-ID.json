@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Tekan Spasi di File Explorer untuk melihat pratinjau file. Gunakan tombol panah untuk beralih ke file berikutnya.",
+  "Description": [
+    "Temukan foto atau PDF yang Anda cari tanpa harus membuka setiap file di aplikasi lain. Saat Anda menelusuri folder, WinQuickLook menampilkan pratinjau di jendela yang sama.",
+    "Semua fitur WinQuickLook dapat Anda gunakan secara gratis tanpa batas waktu. Dengan membeli aplikasi ini, Anda mendukung pengembangan selanjutnya.",
+    "Jalankan WinQuickLook, pilih satu file di File Explorer atau di desktop, lalu tekan Spasi. Saat File Explorer aktif, gunakan tombol panah untuk memilih file lain. Pratinjau akan berubah sesuai pilihan Anda.",
+    "Sudah menemukan file yang dicari? Pilih Buka untuk membukanya di aplikasi yang biasa Anda gunakan, atau tekan Esc untuk menutup pratinjau.",
+    "Dokumen Office memerlukan penangan pratinjau Windows yang kompatibel. Beberapa format gambar dan media memerlukan kodek tambahan."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nJendela pratinjau yang baru menyesuaikan ukurannya dengan gambar, PDF, dan video. Pratinjau musik kini menampilkan sampul album yang disematkan dalam file.",
+    "Versi 4 memerlukan Windows 11 24H2 atau yang lebih baru pada perangkat x64 atau ARM64."
+  ],
+  "Features": [
+    "Perbesar gambar dan PDF atau lihat dalam mode layar penuh",
+    "Gunakan Page Up dan Page Down untuk berpindah halaman PDF",
+    "Putar audio dan video, jeda pemutaran, atau lompat ke bagian yang diinginkan",
+    "Baca dokumen Markdown yang sudah diformat dan lihat kode dengan penyorotan sintaks dan nomor baris",
+    "Lihat pratinjau font dan periksa jumlah item dalam folder"
+  ],
+  "SearchTerms": [
+    "pratinjau file",
+    "tombol spasi",
+    "penampil gambar",
+    "pembaca PDF",
+    "pratinjau video",
+    "Markdown",
+    "penampil font"
+  ],
+  "Captions": {
+    "sunrise": "Pilih gambar di File Explorer dan tekan Spasi untuk melihat pratinjaunya.",
+    "islands": "Gunakan tombol panah di File Explorer untuk melihat pratinjau file berikutnya, yaitu PDF, di jendela yang sama.",
+    "video": "Jeda video dan seret penanda posisi pemutaran untuk menemukan adegan tertentu.",
+    "markdown": "Baca rencana perjalanan dalam format Markdown lengkap dengan judul dan daftar.",
+    "code": "Baca kode sumber dengan penyorotan sintaks dan nomor baris."
+  }
+}
