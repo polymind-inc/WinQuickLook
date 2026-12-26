@@ -9,7 +9,7 @@
   <data name="Folder" xml:space="preserve"><value>Dosya Gezgini’nde aç</value></data>
   <data name="Choose" xml:space="preserve"><value>Başka bir uygulama seç…</value></data>
   <data name="Error" xml:space="preserve"><value>Öğe açılamıyor</value></data>
-  <data name="ReadError" xml:space="preserve"><value>Öğenin silinmediğini ve okuma izniniz olduğunu kontrol edin.</value></data>
+  <data name="ReadError" xml:space="preserve"><value>Öğenin hâlâ var olduğundan ve okuma izniniz olduğundan emin olun.</value></data>
   <data name="LaunchError" xml:space="preserve"><value>Windows bu öğeyi açamadı.</value></data>
   <data name="Select" xml:space="preserve"><value>Dosya Gezgini’nde bir dosya seçin</value></data>
   <data name="Hint" xml:space="preserve"><value>Önizleme için Boşluk tuşuna basın.</value></data>
