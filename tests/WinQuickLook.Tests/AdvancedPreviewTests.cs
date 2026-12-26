@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -250,6 +251,33 @@ public sealed class AdvancedPreviewTests
         var origin = assets.BaseUri.GetLeftPart(UriPartial.Authority);
         Assert.Contains($"img-src data: {origin};", WebPreview.Header(assets, null));
         Assert.Contains("font-src https://a.invalid;", WebPreview.Header(null, new Uri("https://a.invalid/font")));
+    }
+
+    [Fact]
+    public void ShowsTheCharactersOfFontsWithoutTheLatinAlphabet()
+    {
+        Assert.Null(FontCharacters.SelectSample(new (uint, uint)[] { (0x20, 0x7E), (0x3041, 0x3096) }, 4));
+        Assert.Null(FontCharacters.SelectSample(Array.Empty<(uint, uint)>(), 4));
+        Assert.Null(FontCharacters.FindSample([1, 2, 3], 4));
+
+        // Icons come before digits. Spaces, controls and combining marks stay out.
+        Assert.Equal([0xE700, 0xE701, '1', '2'],
+            Select((0, 0), (0x20, 0x20), ('1', '3'), (0x300, 0x301), (0xE700, 0xE701)));
+        // A symbol font lists the same characters twice.
+        Assert.Equal(['a', 'b', '1'], Select(('1', '1'), ('a', 'b'), (0xF031, 0xF031), (0xF061, 0xF062)));
+
+        static int[] Select(params (uint, uint)[] ranges) =>
+            [.. FontCharacters.SelectSample(ranges, 4)!.Select(rune => rune.Value)];
+    }
+
+    [Fact]
+    public void FormatsTheSampleOfAFont()
+    {
+        Assert.Contains("The quick brown fox", FontPreviewHandler.Format(null));
+        var icons = FontPreviewHandler.Format(new[] { new Rune(0xE700) });
+        Assert.DoesNotContain("The quick brown fox", icons);
+        Assert.Contains("<header><p>&#59136;</header>", icons);
+        Assert.Contains("<p style='font-size:72px'>&#59136;</p>", icons);
     }
 
     [Fact]
