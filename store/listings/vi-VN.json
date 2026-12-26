@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Nhấn phím cách trong File Explorer để xem trước tệp. Dùng các phím mũi tên để chuyển sang tệp tiếp theo.",
+  "Description": [
+    "Tìm đúng ảnh hoặc tệp PDF bạn cần mà không phải mở từng tệp bằng ứng dụng khác. Khi bạn duyệt thư mục, WinQuickLook hiển thị bản xem trước của các tệp trong cùng một cửa sổ.",
+    "Bạn có thể sử dụng miễn phí mọi tính năng của WinQuickLook mà không bị giới hạn thời gian. Việc mua ứng dụng giúp chúng tôi tiếp tục phát triển sản phẩm.",
+    "Khởi động WinQuickLook, chọn một tệp trong File Explorer hoặc trên màn hình nền rồi nhấn phím cách. Khi cửa sổ File Explorer đang hoạt động, hãy dùng các phím mũi tên để chọn tệp khác. Bản xem trước sẽ tự động cập nhật.",
+    "Bạn đã tìm thấy tệp mình cần? Chọn Mở để mở tệp bằng ứng dụng thường dùng hoặc nhấn Esc để đóng bản xem trước.",
+    "Để xem trước tài liệu Office, bạn cần có trình xử lý xem trước tương thích với Windows. Một số định dạng hình ảnh, âm thanh và video cần thêm bộ giải mã."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nCửa sổ xem trước được thiết kế lại để tự điều chỉnh theo kích thước của ảnh, tệp PDF và video. Giờ đây, khi xem trước tệp nhạc, bạn có thể thấy ảnh bìa album được nhúng trong tệp.",
+    "Phiên bản 4 yêu cầu Windows 11 24H2 trở lên trên thiết bị x64 hoặc ARM64."
+  ],
+  "Features": [
+    "Phóng to ảnh và tệp PDF hoặc xem ở chế độ toàn màn hình",
+    "Dùng phím Page Up và Page Down để chuyển trang trong tệp PDF",
+    "Phát, tạm dừng hoặc tua đến đoạn bạn muốn trong tệp âm thanh và video",
+    "Đọc tài liệu Markdown đã định dạng và xem mã có tô màu cú pháp và đánh số dòng",
+    "Xem trước phông chữ và kiểm tra số mục trong thư mục"
+  ],
+  "SearchTerms": [
+    "xem trước tệp",
+    "phím cách",
+    "xem ảnh",
+    "đọc PDF",
+    "xem trước video",
+    "Markdown",
+    "xem phông chữ"
+  ],
+  "Captions": {
+    "sunrise": "Chọn một ảnh trong File Explorer rồi nhấn phím cách để xem trước.",
+    "islands": "Dùng các phím mũi tên trong File Explorer để xem trước tệp tiếp theo, ở đây là một tệp PDF, trong cùng cửa sổ.",
+    "video": "Tạm dừng video rồi kéo con trượt trên thanh phát để tìm một cảnh.",
+    "markdown": "Đọc lịch trình du lịch viết bằng Markdown với các tiêu đề và danh sách.",
+    "code": "Đọc mã nguồn có tô màu cú pháp và đánh số dòng."
+  }
+}

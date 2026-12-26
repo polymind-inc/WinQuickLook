@@ -13,7 +13,7 @@ $scripts = Join-Path $PSScriptRoot '../scripts'
 $languages = Join-Path $scripts 'Get-Languages.ps1'
 if (@(& $languages -Language $null).Count) { throw 'Default capture should keep the guest language.' }
 $jobs = @(& $languages -AllLanguages)
-if (($jobs.Language -join ' ') -cne 'de-DE en-US es-ES es-MX it-IT ja-JP pl-PL pt-BR pt-PT ru-RU zh-CN') {
+if (($jobs.Language -join ' ') -cne 'de-DE en-US es-ES es-MX fr-FR id-ID it-IT ja-JP ko-KR pl-PL pt-BR pt-PT ru-RU vi-VN zh-CN zh-TW') {
     throw 'Expected all supported resource languages, including regional variants.'
 }
 $selected = @(& $languages -Language ja-jp,pt-PT,pt-BR)
@@ -21,7 +21,7 @@ if (($selected.Language -join ' ') -cne 'ja-JP pt-PT pt-BR' -or
     $selected[0].FullScreen -cne '全画面表示の切り替え' -or $selected[1].FullScreen -eq $selected[2].FullScreen) {
     throw 'Expected canonical language names and per-locale UI labels in the requested order.'
 }
-foreach ($invalid in 'fr-FR', '../en-US', 'ja-JP') {
+foreach ($invalid in 'xx-XX', '../en-US', 'ja-JP') {
     try {
         & $languages -Language ja-jp,$invalid | Out-Null
         throw "Accepted an invalid or duplicate language: $invalid"
