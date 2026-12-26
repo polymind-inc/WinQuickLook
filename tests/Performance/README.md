@@ -75,9 +75,10 @@ WebView2 disk caches can stay warm. Repeat in reverse order if the result is clo
   `NavigateMs` cover HTML generation, control construction through core
   initialization and navigation through completion. On a reused control,
   `InitializeMs` measures acquiring the active view and `NavigateMs`
-  measures the host call that patches the document. `PresentationMs` measures
-  the time from a prepared session to visible content, including the
-  in-place update. The title and Open action wait for that update to finish.
+  measures staging the next document in a detached template. `PresentationMs`
+  spans the time from a prepared session to visible content, including
+  staging, committing the title and applying the DOM update. Open stays
+  disabled until the update finishes.
   The timing record is written after the update. Uninstrumented gaps include file
   metadata and layout preparation. Stage times need not sum to total latency.
 - `Idle` covers two seconds before Space. `Active` spans the 100 previews,

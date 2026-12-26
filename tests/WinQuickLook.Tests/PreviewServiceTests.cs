@@ -20,6 +20,104 @@ public sealed class PreviewServiceTests
     [InlineData("finish")]
     [InlineData("reverse")]
     [InlineData("close")]
+    [InlineData("fail")]
+    public async Task StagedCodeWaitsForItsTitleAndKeepsOpenDisabledUntilRevealed(string action)
+    {
+        var title = new TaskCompletionSource<PreviewSession>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var revealing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var closes = 0;
+        var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => Task.CompletedTask,
+            () =>
+            {
+                closes++;
+                return ValueTask.CompletedTask;
+            }, () => { }, () => false, _ =>
+            {
+                revealing.SetResult();
+                return finish.Task;
+            });
+        var calls = 0;
+        var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult((++calls) switch
+        {
+            1 => view.CreateSession(context, "", "", null),
+            2 => view.CreateSession(context, "", "", null, "B"),
+            _ => Session(context)
+        })));
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.PendingTitle is { } pending)
+            {
+                title.TrySetResult(pending);
+            }
+        };
+
+        await service.ShowAsync(s_file);
+        var first = service.Session!;
+        var loading = service.FollowSelectionAsync(AppContext.BaseDirectory);
+        var next = await title.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        service.TitleCommitted(first);
+        Assert.False(revealing.Task.IsCompleted);
+        Assert.Same(first, service.Session);
+        Assert.True(service.IsLoading);
+        Assert.False(view.CanReuse);
+        if (action == "reverse")
+        {
+            await service.FollowSelectionAsync(s_file);
+            service.TitleCommitted(next);
+            Assert.False(revealing.Task.IsCompleted);
+            Assert.Equal(s_file, service.Session?.Context.Path);
+            Assert.Equal(1, closes);
+        }
+        else
+        {
+            service.TitleCommitted(next);
+            await revealing.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.True(service.IsLoading);
+            Assert.Same(first, service.Session);
+            Assert.False(view.CanReuse);
+            if (action == "close")
+            {
+                await service.CloseAsync();
+                Assert.Equal(1, closes);
+            }
+
+            if (action == "fail")
+            {
+                finish.SetException(new IOException());
+            }
+            else
+            {
+                finish.SetResult();
+            }
+        }
+
+        await loading;
+        Assert.Null(service.PendingTitle);
+        Assert.False(service.IsLoading);
+        Assert.Equal(action == "finish", view.CanReuse);
+        if (action == "finish")
+        {
+            Assert.Same(next, service.Session);
+        }
+        else if (action == "fail")
+        {
+            Assert.Equal(AppContext.BaseDirectory, service.Session?.Context.Path);
+            Assert.Null(service.Session?.CodeView);
+        }
+        else if (action == "close")
+        {
+            Assert.Null(service.Session);
+        }
+
+        await service.CloseAsync();
+        Assert.Equal(1, closes);
+    }
+
+    [Theory]
+    [InlineData("finish")]
+    [InlineData("reverse")]
+    [InlineData("close")]
     [InlineData("clear")]
     public async Task InPlaceUpdateRemainsPendingUntilTheBodyIsReady(string action)
     {
@@ -35,7 +133,7 @@ public sealed class PreviewServiceTests
         {
             closed++;
             return ValueTask.CompletedTask;
-        }, () => hidden = true, () => false);
+        }, () => hidden = true, () => false, _ => Task.CompletedTask);
         var calls = 0;
         var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult((++calls) switch
         {
@@ -45,6 +143,13 @@ public sealed class PreviewServiceTests
         })));
         await service.ShowAsync(s_file);
         var first = service.Session;
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.PendingTitle is { } next)
+            {
+                service.TitleCommitted(next);
+            }
+        };
         var detach = action == "close" ? first!.Attach() : null;
         var pending = service.FollowSelectionAsync(AppContext.BaseDirectory);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -107,7 +212,7 @@ public sealed class PreviewServiceTests
         {
             started.SetResult();
             return script.Task;
-        }, () => ValueTask.CompletedTask, () => hidden = true, () => false);
+        }, () => ValueTask.CompletedTask, () => hidden = true, () => false, _ => Task.CompletedTask);
         var handler = new Handler(async (context, _) =>
         {
             if (context.Path == s_file)
@@ -165,7 +270,7 @@ public sealed class PreviewServiceTests
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var processFailed = false;
         var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => throw new InvalidOperationException(),
-            () => ValueTask.CompletedTask, () => { }, () => processFailed);
+            () => ValueTask.CompletedTask, () => { }, () => processFailed, _ => Task.CompletedTask);
         var handler = new Handler(async (context, _) =>
         {
             if (context.IsDirectory)
@@ -208,7 +313,7 @@ public sealed class PreviewServiceTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => Task.FromException(new IOException()),
-            () => ValueTask.CompletedTask, () => { }, () => false);
+            () => ValueTask.CompletedTask, () => { }, () => false, _ => Task.CompletedTask);
         var handler = new Handler(async (context, _) =>
         {
             if (context.IsDirectory)
@@ -259,7 +364,7 @@ public sealed class PreviewServiceTests
         {
             closed++;
             return ValueTask.CompletedTask;
-        }, () => { }, () => false);
+        }, () => { }, () => false, _ => Task.CompletedTask);
         var service = new PreviewService(new Handler(async (context, _) =>
         {
             if (!context.IsDirectory)
@@ -303,7 +408,7 @@ public sealed class PreviewServiceTests
         {
             closes++;
             return ValueTask.CompletedTask;
-        }, () => { }, () => false);
+        }, () => { }, () => false, _ => Task.CompletedTask);
         var calls = 0;
         var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult((++calls) switch
         {

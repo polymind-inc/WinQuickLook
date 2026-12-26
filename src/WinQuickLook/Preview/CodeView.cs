@@ -9,7 +9,7 @@ namespace WinQuickLook.Preview;
 // The current session is the only source of reuse. A new session can share
 // its host while the previous session is still waiting for visual detachment.
 internal sealed class CodeView(Func<Element> render, Func<string, string, CancellationToken, Task> update,
-    Func<ValueTask> close, Action hide, Func<bool> processFailed)
+    Func<ValueTask> close, Action hide, Func<bool> processFailed, Func<CancellationToken, Task> reveal)
 {
     internal const int DisplayLimit = 24;
     private int _references;
@@ -40,7 +40,8 @@ internal sealed class CodeView(Func<Element> render, Func<string, string, Cancel
             Detail = detail,
             Glyph = glyph,
             PreferredSize = size,
-            UpdateContentAsync = html is null ? null : token => UpdateAsync(context.Name, html, token)
+            UpdateContentAsync = html is null ? null : token => UpdateAsync(context.Name, html, token),
+            RevealContentAsync = html is null ? null : RevealAsync
         };
     }
 
@@ -51,17 +52,20 @@ internal sealed class CodeView(Func<Element> render, Func<string, string, Cancel
         {
             await update(name, html, token);
             token.ThrowIfCancellationRequested();
-            _displays++;
         }
         catch
         {
             _retired = true;
             throw;
         }
-        finally
-        {
-            _updating = false;
-        }
+    }
+
+    private async Task RevealAsync(CancellationToken token)
+    {
+        await reveal(token);
+        token.ThrowIfCancellationRequested();
+        _updating = false;
+        _displays++;
     }
 
     private ValueTask ReleaseAsync() => --_references == 0 ? close() : ValueTask.CompletedTask;

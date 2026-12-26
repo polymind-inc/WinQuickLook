@@ -11,6 +11,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 {
     private CancellationTokenSource? _pending;
     private PreviewSession? _updating;
+    private TaskCompletionSource? _titleReady;
     private Action? _startPlayback;
     private Action? _resumePlayback;
     private long _displayVersion;
@@ -20,6 +21,16 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     public string? SelectedPath { get; private set; }
 
     public PreviewSession? Session { get; private set; }
+
+    public PreviewSession? PendingTitle => _titleReady is null ? null : _updating;
+
+    public void TitleCommitted(PreviewSession session)
+    {
+        if (PendingTitle == session)
+        {
+            _titleReady?.TrySetResult();
+        }
+    }
 
     public bool Failed { get; private set; }
 
@@ -189,6 +200,19 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             {
                 token.ThrowIfCancellationRequested();
                 await update(token);
+                token.ThrowIfCancellationRequested();
+                if (next.RevealContentAsync is { } reveal)
+                {
+                    // The old body is masked. Commit the new title before
+                    // changing the live DOM, keeping Open disabled throughout.
+                    var ready = _titleReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    NotifyChanged();
+                    await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+                    token.ThrowIfCancellationRequested();
+                    await reveal(token);
+                    token.ThrowIfCancellationRequested();
+                    _titleReady = null;
+                }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
@@ -263,6 +287,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             // Hide it synchronously and release the unattached candidate now.
             // The mounted session owns the last reference until visual detach.
             _updating = null;
+            _titleReady = null;
             try
             {
                 update.CodeView?.Retire();

@@ -40,6 +40,8 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public Func<CancellationToken, Task>? UpdateContentAsync { get; init; }
 
+    public Func<CancellationToken, Task>? RevealContentAsync { get; init; }
+
     public Func<RenderContext, Element>? Commands { get; init; }
 
     public Element Render() => render();

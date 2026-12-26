@@ -11,6 +11,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.Web.WebView2.Core;
 
 using WinQuickLook.Preview;
@@ -407,7 +408,7 @@ internal sealed class WebPreview
             if (codeSlots is not null)
             {
                 var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync,
-                    () => view.Visibility = Visibility.Collapsed, () => _failed);
+                    () => view.Visibility = Visibility.Collapsed, () => _failed, RevealCodeAsync);
                 return source.CreateSession(context, detail, glyph, size);
             }
 
@@ -429,21 +430,69 @@ internal sealed class WebPreview
     {
         var core = _view.CoreWebView2;
         if (_failed || core.CanGoBack || core.CanGoForward ||
-            await RunAsync(core, ReplaceCode(html), token) != "true" || _failed)
+            await RunAsync(core, StageCode(html), token) != "true" || _failed)
         {
-            throw new InvalidDataException("Unable to replace the source preview.");
+            throw new InvalidDataException("Unable to stage the source preview.");
         }
 
         token.ThrowIfCancellationRequested();
+        // The old document stays visible until staging completes. Mask it
+        // in the same WinUI commit that changes the title, without suspending
+        // the renderer or taking a full-window bitmap on each switch.
+        _view.Opacity = 0;
+        _view.IsHitTestVisible = false;
+        _view.IsTabStop = false;
         AutomationProperties.SetName(_view, name);
     }
 
-    // Only generated source markup enters this path. Parse it off the live
-    // tree, then patch matching nodes in one script turn without navigating.
-    internal static string ReplaceCode(string html) => $$"""
+    private async Task RevealCodeAsync(CancellationToken token)
+    {
+        // Reactor has committed the new title. Let WinUI render it before
+        // the WebView can display or accept input for the new document.
+        var frame = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendering(object? sender, object args) => frame.TrySetResult();
+        CompositionTarget.Rendering += OnRendering;
+        try
+        {
+            await frame.Task.WaitAsync(TimeSpan.FromSeconds(1), token);
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= OnRendering;
+        }
+
+        token.ThrowIfCancellationRequested();
+        if (_failed || await RunAsync(_view.CoreWebView2, CommitCode, token) != "true" || _failed)
+        {
+            throw new InvalidDataException("Unable to commit the source preview.");
+        }
+
+        token.ThrowIfCancellationRequested();
+        _view.Opacity = 1;
+        _view.IsHitTestVisible = true;
+        _view.IsTabStop = true;
+    }
+
+    // Keep the new markup and styles outside the live document. Only
+    // generated source previews use this private staging slot.
+    internal static string StageCode(string html) => $$"""
         (() => {
             const template = document.createElement('template');
             template.innerHTML = "{{JsonEncodedText.Encode(html)}}";
+            window[Symbol.for('pendingCode')] = template;
+            // Reusing nodes must not anchor the next file to a line in this one.
+            document.documentElement.style.overflowAnchor = 'none';
+            document.documentElement.inert = true;
+            return true;
+        })()
+        """;
+
+    internal const string CommitCode = """
+        (() => {
+            const key = Symbol.for('pendingCode');
+            const template = window[key];
+            delete window[key];
+            if (!template) return false;
             function patch(parent, source) {
                 let current = parent.firstChild;
                 for (const node of Array.from(source.childNodes)) {
@@ -468,8 +517,10 @@ internal sealed class WebPreview
                 }
             }
             window.getSelection().removeAllRanges();
-            patch(document.body, template.content);
             window.scrollTo(0, 0);
+            patch(document.body, template.content);
+            document.documentElement.inert = false;
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
             return !window.scrollX && !window.scrollY && !window.getSelection().rangeCount;
         })()
         """;

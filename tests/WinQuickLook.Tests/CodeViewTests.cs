@@ -51,7 +51,7 @@ public sealed class CodeViewTests
         {
             closes++;
             return ValueTask.CompletedTask;
-        }, () => throw new InvalidOperationException(), () => false);
+        }, () => throw new InvalidOperationException(), () => false, _ => Task.CompletedTask);
         var context = new PreviewContext("a.cs", 10, default, default);
         var first = view.CreateSession(context, "", "", null);
         Assert.Null(first.UpdateContentAsync);
@@ -67,6 +67,8 @@ public sealed class CodeViewTests
             Assert.Same(first.CodeView, next.CodeView);
             Assert.NotEqual(current.RenderKey, next.RenderKey);
             await next.UpdateContentAsync!(TestContext.Current.CancellationToken);
+            Assert.False(view.CanReuse);
+            await next.RevealContentAsync!(TestContext.Current.CancellationToken);
             if (i == 2)
             {
                 closing = current.DisposeAsync().AsTask();
@@ -95,7 +97,7 @@ public sealed class CodeViewTests
     {
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => finish.Task,
-            () => ValueTask.CompletedTask, () => { }, () => false);
+            () => ValueTask.CompletedTask, () => { }, () => false, _ => Task.CompletedTask);
         var context = new PreviewContext("a.cs", 10, default, default);
         await using var first = view.CreateSession(context, "", "", null);
         await using var second = view.CreateSession(context, "", "", null, "new");
@@ -112,7 +114,7 @@ public sealed class CodeViewTests
     [InlineData("日本語\u2028` ${value} \u2029 emoji 🐾")]
     public void BodyReplacementPassesMarkupAsOneStringLiteral(string html)
     {
-        var script = WebPreview.ReplaceCode(html);
+        var script = WebPreview.StageCode(html);
         var start = script.IndexOf('"');
         var end = script.LastIndexOf('"');
         Assert.Equal(html, JsonSerializer.Deserialize<string>(script[start..(end + 1)]));

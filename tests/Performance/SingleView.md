@@ -2,10 +2,11 @@
 
 ## Decision
 
-Use the mounted code view for up to 24 published files. After the review
-fixes, Explorer code switching improved by 56.9% at the median and 61.3%
-at p95. Mixed CPU time fell by 38.6%. Peak and post-close private memory
-stayed within the [baseline allowances](README.md).
+The staged update reuses the mounted code view for up to 24 published
+files. Explorer code switching improved by 39.0% at the median and 25.0%
+at p95 against fresh controls. Mixed CPU time fell by 38.4%. Mixed
+held-key latency and post-close private memory exceeded the
+[baseline allowances](README.md) and need follow-up before release.
 
 The [two-control trials](Reuse.md) retained an extra view. The
 [interval experiment](CodeViewInterval.md) found renderer growth in
@@ -16,7 +17,75 @@ the incoming one until its visual detaches. Failed or busy views cannot
 take a second update. No idle spare is retained. Markdown, HTML and
 font previews have independent controls.
 
-## Review retest on 2026-12-27
+## Staged update retest on 2026-12-27
+
+WebView2 can paint before the host receives a script result. The first
+script now parses a detached template and leaves the old body in place
+with interaction disabled. WinUI masks the control while changing the
+title. Once the title commits and WinUI reaches a rendering callback,
+the second script applies the template. Open remains disabled until
+the script succeeds. A superseding selection retires the control during
+either step. A trial that captured the previous page as a bitmap failed
+the stale-content smoke check and was discarded.
+
+Both x64 Release Native AOT builds used the same changes over `334f3aa`
+on the desktop and runtime described below. We ran the [Explorer
+comparison](README.md) three times per build, fresh first. Each cell
+gives the median of the three runs. Times are in ms unless noted.
+
+| Metric | Fresh | Staged reuse |
+| --- | ---: | ---: |
+| Eligible code median / p95 | 202.68 / 249.27 | 123.73 / 187.06 |
+| Mixed first / second | 519.92 / 187.66 | 473.57 / 125.38 |
+| Mixed subsequent median / p95 | 189.60 / 248.04 | 141.04 / 218.75 |
+| Mixed held key | 78.57 | 96.47 |
+| Mixed active CPU (s) | 17.53 | 10.80 |
+| Mixed peak / after close (MiB) | 291.73 / 102.52 | 297.87 / 112.21 |
+| Mixed app handles after close | 1,438 | 1,216 |
+| Native first / second | 109.63 / 90.41 | 114.23 / 84.26 |
+| Native subsequent median / p95 | 63.84 / 82.89 | 63.45 / 84.16 |
+| Native held key | 66.15 | 66.59 |
+| Native active CPU (s) | 2.08 | 2.11 |
+| Native peak / after close (MiB) | 88.60 / 89.14 | 89.09 / 89.45 |
+
+The 78.95 ms code median improvement exceeded the 28.41 ms baseline
+range and the 10.13 ms threshold. The earlier in-place patch measured
+93.46 ms on a separate run. Staging trades some of that gain for
+consistent titles and content. The mixed runs reused all 147 expected
+views, including the 114 qualifying switches. The 50-file sequence
+created controls only for files 1, 25 and 49. Reversal, Escape during
+loading and exclusive file opens after closing passed.
+
+Mixed held-key latency rose by 17.90 ms against a 5.47 ms allowance.
+The destination is a native text file at index 87. This measurement
+includes input handling and the transition out of the code sequence.
+After hiding, private memory rose by 9.69 MiB against a 5.13 MiB
+allowance. All 12 timed sequences had zero idle CPU time and no
+remaining child processes at four seconds. The additional private
+memory was in the app process.
+
+To check whether memory leveled off, a separate Windows Sandbox probe
+ran four cycles of the first 40 mixed files in one app process per
+policy. It called the preview service directly, waited 35 ms between
+files and sampled app private memory four seconds after each close.
+Fresh controls used 96.79, 99.89, 102.37 and 103.18 MiB. Reuse used
+96.36, 104.19, 106.96 and 111.26 MiB with 19 reuses per cycle.
+After a diagnostic full collection and finalization, private memory
+was 102.59 versus 109.79 MiB, managed heap size was 1.89 versus
+2.11 MiB and handle counts were 1,097 versus 996. Four cycles do
+not establish a plateau or identify the allocation responsible.
+The shipping app does not force a collection.
+
+In Windows Sandbox, a probe held the result of staging for 350 ms.
+The original body stayed unchanged and inert with the next document
+in a detached template. Reversal, clearing selection and closing each
+released the retired view before the probe returned. A 100-file check
+across ten formats also caught scroll anchoring after node reuse.
+With anchoring disabled, all 95 updates matched independently parsed
+markup, cleared selection and reset scrolling, including 76 updates
+starting below the top. All five controls closed.
+
+## Earlier in-place patch retest on 2026-12-27
 
 The previous title stays visible and Open stays disabled during a patch.
 If another request supersedes the patch, the app immediately hides the
