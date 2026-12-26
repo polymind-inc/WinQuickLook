@@ -35,8 +35,14 @@ internal sealed class WebPreview
         core.NewWindowRequested += (_, args) => args.Handled = true;
         core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
         core.DownloadStarting += (_, args) => args.Cancel = true;
-        core.ProcessFailed += (_, _) => _failed = true;
+        core.ProcessFailed += (_, args) => _failed |= InvalidatesDocument(args.ProcessFailedKind);
     }
+
+    // WebView2 automatically restarts GPU and utility processes.
+    internal static bool InvalidatesDocument(CoreWebView2ProcessFailedKind kind) => kind is
+        CoreWebView2ProcessFailedKind.BrowserProcessExited or
+        CoreWebView2ProcessFailedKind.RenderProcessExited or
+        CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
 
     internal sealed class Navigation
     {
@@ -400,7 +406,8 @@ internal sealed class WebPreview
 
             if (codeSlots is not null)
             {
-                var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync);
+                var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync,
+                    () => view.Visibility = Visibility.Collapsed);
                 return source.CreateSession(context, detail, glyph, size);
             }
 
@@ -418,15 +425,16 @@ internal sealed class WebPreview
         }
     }
 
-    private async Task UpdateCodeAsync(string name, string html)
+    private async Task UpdateCodeAsync(string name, string html, CancellationToken token)
     {
         var core = _view.CoreWebView2;
         if (_failed || core.CanGoBack || core.CanGoForward ||
-            await RunAsync(core, ReplaceCode(html), CancellationToken.None) != "true" || _failed)
+            await RunAsync(core, ReplaceCode(html), token) != "true" || _failed)
         {
             throw new InvalidDataException("Unable to replace the source preview.");
         }
 
+        token.ThrowIfCancellationRequested();
         AutomationProperties.SetName(_view, name);
     }
 

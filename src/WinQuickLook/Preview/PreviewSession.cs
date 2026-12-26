@@ -38,7 +38,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public CodeView? CodeView { get; init; }
 
-    public Func<Task>? OnPublish { get; init; }
+    public Func<CancellationToken, Task>? UpdateContentAsync { get; init; }
 
     public Func<RenderContext, Element>? Commands { get; init; }
 

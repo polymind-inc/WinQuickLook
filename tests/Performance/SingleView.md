@@ -2,23 +2,72 @@
 
 ## Decision
 
-Use the mounted code view for up to 24 published files. The Explorer
-comparison improved steady-state code median by 56.9%, p95 by 61.9%
-and mixed CPU time by 36.7%. Peak private memory stayed within the
-baseline allowance. Two observations warrant further monitoring during
-rapid browsing, the held-key delay and intermittent child processes
-after Escape. Neither reproduced in the separate checks below.
+Use the mounted code view for up to 24 published files. After the review
+fixes, Explorer code switching improved by 56.9% at the median and 61.3%
+at p95. Mixed CPU time fell by 38.6%. Peak and post-close private memory
+stayed within the [baseline allowances](README.md).
 
 The [two-control trials](Reuse.md) retained an extra view. The
 [interval experiment](CodeViewInterval.md) found renderer growth in
 long sequences without a limit. The implementation keeps one host,
-patches generated source markup after selection commits, and replaces
+patches generated source markup while the request is pending, and replaces
 the view on the next file after 24 displays. The old control can overlap
 the incoming one until its visual detaches. Failed or busy views cannot
 take a second update. No idle spare is retained. Markdown, HTML and
 font previews have independent controls.
 
-## Explorer comparison on 2026-12-26
+## Review retest on 2026-12-27
+
+The previous title stays visible and Open stays disabled during a patch.
+If another request supersedes the patch, the app immediately hides the
+old control and discards the pending session. The mounted owner can close
+on detach even if the script has not returned. An interrupted update
+therefore needs a fresh control when returning to the previous file.
+
+We repeated the comparison on the same desktop and runtime as the
+original run below. Both builds used the same local changes over
+`9cb6c3b`. The timing probe marks readiness before starting a patch
+because the page can paint before the host call returns. The end-to-end
+measurement still runs from Explorer key-down to visible content.
+The table gives medians over three runs per build. Times are in ms
+unless otherwise indicated.
+
+| Metric | Fresh | One view |
+| --- | ---: | ---: |
+| Eligible code median / p95 | 216.79 / 249.16 | 93.46 / 96.52 |
+| Mixed first / second | 451.46 / 187.48 | 466.29 / 94.23 |
+| Mixed subsequent median / p95 | 189.11 / 248.24 | 94.86 / 219.11 |
+| Mixed held key | 83.52 | 85.41 |
+| Mixed active CPU (s) | 17.56 | 10.78 |
+| Mixed peak / after close (MiB) | 288.27 / 105.02 | 290.58 / 109.86 |
+| Mixed app handles after close | 1,550 | 1,217 |
+| Native first / second | 128.72 / 59.61 | 119.98 / 84.41 |
+| Native subsequent median / p95 | 63.42 / 83.59 | 63.47 / 93.21 |
+| Native held key | 81.66 | 65.87 |
+| Native active CPU (s) | 2.03 | 1.84 |
+| Native peak / after close (MiB) | 88.96 / 89.41 | 88.51 / 88.94 |
+
+The 123.33 ms code median gain exceeded the 0.22 ms baseline range
+and the 10.84 ms threshold. All 147 expected reuses occurred, including
+114 eligible switches. Mixed post-close memory increased 4.83 MiB
+against a 5.25 MiB allowance. The native second preview and p95 were
+also close to their respective limits. Idle CPU remained zero. All
+12 timed sequences had zero child processes four seconds after hiding.
+The previous intermittent shutdown observation remains worth monitoring.
+
+The separate smoke checks passed reversal, Escape and exclusive file
+opens. The 50-file Explorer run again created views only at files 1,
+25 and 49. The two replacements took 246.76 and 187.09 ms.
+
+In Windows Sandbox, a diagnostic build delayed the patch script by
+300 ms and held its completion until the superseding action finished.
+Returning to the first file, closing and clearing selection each hid
+the old control immediately and closed it before releasing the delayed
+completion. No late result replaced the current session. Repeating the
+100-file content check below produced 95 matching updates, 66 nonzero
+starting scroll positions and five closes for five controls.
+
+## Original Explorer comparison on 2026-12-26
 
 Both x64 Release Native AOT builds used a working snapshot on `3f75c4b`
 with the same timestamp probes. The control disabled reuse in the

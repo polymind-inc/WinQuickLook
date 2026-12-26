@@ -2,6 +2,8 @@
 using System.Text.Json;
 using System.Threading.Tasks;
 
+using Microsoft.Web.WebView2.Core;
+
 using WinQuickLook.Components;
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
@@ -12,6 +14,16 @@ namespace WinQuickLook.Tests;
 
 public sealed class CodeViewTests
 {
+    [Theory]
+    [InlineData(CoreWebView2ProcessFailedKind.BrowserProcessExited, true)]
+    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessExited, true)]
+    [InlineData(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive, true)]
+    [InlineData(CoreWebView2ProcessFailedKind.FrameRenderProcessExited, false)]
+    [InlineData(CoreWebView2ProcessFailedKind.GpuProcessExited, false)]
+    [InlineData(CoreWebView2ProcessFailedKind.UtilityProcessExited, false)]
+    public void OnlyBrowserAndMainRendererFailuresInvalidateTheDocument(CoreWebView2ProcessFailedKind kind, bool invalid) =>
+        Assert.Equal(invalid, WebPreview.InvalidatesDocument(kind));
+
     [Theory]
     [InlineData(".cs", true)]
     [InlineData(".JSON", true)]
@@ -30,7 +42,7 @@ public sealed class CodeViewTests
     {
         var closes = 0;
         var updates = 0;
-        var view = new CodeView(() => throw new NotSupportedException(), (name, html) =>
+        var view = new CodeView(() => throw new NotSupportedException(), (name, html, _) =>
         {
             Assert.Equal(name, html);
             updates++;
@@ -39,11 +51,10 @@ public sealed class CodeViewTests
         {
             closes++;
             return ValueTask.CompletedTask;
-        });
+        }, () => throw new InvalidOperationException());
         var context = new PreviewContext("a.cs", 10, default, default);
         var first = view.CreateSession(context, "", "", null);
-        Assert.False(view.CanReuse);
-        await first.OnPublish!();
+        Assert.Null(first.UpdateContentAsync);
         var detach = first.Attach();
         var canceled = view.CreateSession(context, "", "", null, "ignored");
         await canceled.DisposeAsync();
@@ -55,7 +66,7 @@ public sealed class CodeViewTests
             var next = view.CreateSession(context, "", "", null, context.Name);
             Assert.Same(first.CodeView, next.CodeView);
             Assert.NotEqual(current.RenderKey, next.RenderKey);
-            await next.OnPublish!();
+            await next.UpdateContentAsync!(TestContext.Current.CancellationToken);
             if (i == 2)
             {
                 closing = current.DisposeAsync().AsTask();
@@ -83,13 +94,12 @@ public sealed class CodeViewTests
     public async Task BusyAndFailedViewsAreNotOfferedForReuse()
     {
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var view = new CodeView(() => throw new NotSupportedException(), (_, _) => finish.Task,
-            () => ValueTask.CompletedTask);
+        var view = new CodeView(() => throw new NotSupportedException(), (_, _, _) => finish.Task,
+            () => ValueTask.CompletedTask, () => { });
         var context = new PreviewContext("a.cs", 10, default, default);
         await using var first = view.CreateSession(context, "", "", null);
-        await first.OnPublish!();
         await using var second = view.CreateSession(context, "", "", null, "new");
-        var update = second.OnPublish!();
+        var update = second.UpdateContentAsync!(TestContext.Current.CancellationToken);
         Assert.False(view.CanReuse);
         finish.SetException(new InvalidOperationException());
         await Assert.ThrowsAsync<InvalidOperationException>(() => update);

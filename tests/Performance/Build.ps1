@@ -27,7 +27,10 @@ Copy-Item -LiteralPath "$PSScriptRoot/PreviewTiming.cs" -Destination $project
 Add-Measurement Preview/PreviewService.cs 'using var request = new CancellationTokenSource();' 'PreviewTiming.Begin(path);'
 $single = [IO.File]::Exists("$project/Preview/CodeView.cs")
 if ($single) {
-    Add-Measurement Preview/PreviewService.cs 'Session = next;' 'PreviewTiming.Mark("Ready");'
+    # A reused document can paint before ExecuteScriptAsync returns.
+    $ready = 'if (next?.UpdateContentAsync is { } update)'
+    if (![IO.File]::ReadAllText("$project/Preview/PreviewService.cs").Contains($ready)) { $ready = 'Session = next;' }
+    Add-Measurement Preview/PreviewService.cs $ready 'PreviewTiming.Mark("Ready");'
     Add-Measurement Preview/PreviewService.cs 'if (previous is not null)' 'PreviewTiming.Publish();'
 } else {
     Add-Measurement Preview/PreviewService.cs 'Session = next;' 'PreviewTiming.Mark("Ready"); PreviewTiming.Publish();'
