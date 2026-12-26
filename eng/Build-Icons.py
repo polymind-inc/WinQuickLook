@@ -1,36 +1,27 @@
-"""Regenerate WinQuickLook artwork from the source PDF.
+"""Regenerate WinQuickLook artwork from the vector source in eng/Icon.svg.
 
-Usage: python eng/Build-Icons.py path/to/source.pdf
-See README.md for the source checksum and renderer versions.
+Usage: python eng/Build-Icons.py
+See CONTRIBUTING.md for the renderer versions.
 """
 
 import argparse
+from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
-from pypdfium2 import PdfDocument
+from resvg_py import svg_to_bytes
 
 
 def read_artwork(source: Path) -> Image.Image:
-    with PdfDocument(source) as document:
-        if len(document) != 1:
-            raise ValueError("The icon source must contain exactly one page.")
-
-        page = document[0]
-        try:
-            scale = 1536 / max(page.get_size())
-            bitmap = page.render(scale=scale, fill_color=(0, 0, 0, 0))
-            try:
-                image = bitmap.to_pil().convert("RGBA")
-            finally:
-                bitmap.close()
-        finally:
-            page.close()
+    # Render the gradients and blurred shadows once before resizing for each asset.
+    png = svg_to_bytes(svg_path=str(source), width=2048, skip_system_fonts=True)
+    with Image.open(BytesIO(png)) as bitmap:
+        image = bitmap.convert("RGBA")
 
     alpha = image.getchannel("A")
     bounds = alpha.getbbox()
     if bounds is None or alpha.getextrema()[0] != 0:
-        raise ValueError("The icon source must contain artwork on a transparent page.")
+        raise ValueError("The SVG must contain artwork on a transparent background.")
     return image.crop(bounds)
 
 
@@ -60,13 +51,13 @@ def build_icons(source: Path) -> None:
             unplated.save(assets / f"Square44x44Logo.altform-{form}_targetsize-{size}.png")
 
     for scale in (100, 125, 150, 200, 400):
-        for name, base_size, margin in (
-            ("Square44x44Logo", 44, 0.125),
-            ("Square150x150Logo", 150, 0.125),
-            ("StoreLogo", 50, 0.04),
+        for name, base_size in (
+            ("Square44x44Logo", 44),
+            ("Square150x150Logo", 150),
+            ("StoreLogo", 50),
         ):
             size = (base_size * scale + 50) // 100
-            render_icon(artwork, size, margin).save(assets / f"{name}.scale-{scale}.png")
+            render_icon(artwork, size, 0.125).save(assets / f"{name}.scale-{scale}.png")
 
     # Supply exact frames for both common desktop sizes and higher DPI.
     frames = [render_icon(artwork, size, 0.04) for size in (16, 20, 24, 32, 40, 48, 64, 96, 256)]
@@ -76,5 +67,6 @@ def build_icons(source: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="Single-page PDF with transparent icon artwork")
+    parser.add_argument("source", type=Path, nargs="?", default=Path(__file__).with_name("Icon.svg"),
+                        help="Transparent SVG artwork (default: eng/Icon.svg)")
     build_icons(parser.parse_args().source)
