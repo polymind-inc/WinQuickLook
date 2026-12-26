@@ -1,118 +1,90 @@
 <p align="center">
-  <img width="128" align="center" src="docs/icon.png">
+  <img width="96" src="docs/icon.png" alt="">
 </p>
-<h1 align="center">
-  WinQuickLook
-</h1>
+<h1 align="center">WinQuickLook</h1>
 <p align="center">
-  <strong>Bring macOS Quick Look to Windows</strong>
+  Select a file in Windows File Explorer and press <kbd>Space</kbd> to preview it.
 </p>
 <p align="center">
-  Preview files instantly with a single keystroke—no need to open applications
+  <a href="https://winquicklook.app/">Website</a> ·
+  <a href="https://github.com/polymind-inc/WinQuickLook/releases">Release notes</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/polymind-inc/WinQuickLook/actions/workflows/build.yml" rel="nofollow"><img src="https://github.com/polymind-inc/WinQuickLook/workflows/Build/badge.svg" alt="Build" style="max-width: 100%;"></a>
-  <a href="https://github.com/polymind-inc/WinQuickLook/actions/workflows/publish.yml" rel="nofollow"><img src="https://github.com/polymind-inc/WinQuickLook/workflows/Publish/badge.svg" alt="Build" style="max-width: 100%;"></a>
+  <a href="https://github.com/polymind-inc/WinQuickLook/actions/workflows/publish.yml" rel="nofollow"><img src="https://github.com/polymind-inc/WinQuickLook/workflows/Publish/badge.svg" alt="Publish" style="max-width: 100%;"></a>
   <a href="https://github.com/polymind-inc/WinQuickLook/stargazers" rel="nofollow"><img src="https://badgen.net/github/stars/polymind-inc/WinQuickLook" alt="Stargazers" style="max-width: 100%;"></a>
   <a href="https://github.com/polymind-inc/WinQuickLook/network/members" rel="nofollow"><img src="https://badgen.net/github/forks/polymind-inc/WinQuickLook" alt="Forks" style="max-width: 100%;"></a>
-  <a href="https://www.microsoft.com/store/apps/9njmtkk6jc0q" rel="nofollow"><img src="https://badgen.net/github/release/polymind-inc/WinQuickLook" alt="Release" style="max-width: 100%;"></a>
+  <a href="https://github.com/polymind-inc/WinQuickLook/releases" rel="nofollow"><img src="https://badgen.net/github/release/polymind-inc/WinQuickLook" alt="Release" style="max-width: 100%;"></a>
   <a href="https://github.com/polymind-inc/WinQuickLook/blob/master/LICENSE"><img src="https://badgen.net/github/license/polymind-inc/WinQuickLook" alt="License" style="max-width: 100%;"></a>
 </p>
 
----
+## Install
 
-## ✨ Overview
+WinQuickLook 4 requires **Windows 11 24H2 (build 26100) or later** on **x64 or ARM64**.
+You don't need to install .NET separately. Earlier Store versions may have different requirements.
 
-WinQuickLook is a fast, lightweight file previewer for Windows that brings the beloved macOS Quick Look experience to your PC. Simply select a file in File Explorer and press <kbd>Space</kbd> to instantly preview it—no waiting for applications to launch.
-
-Perfect for quickly browsing through documents, images, videos, and more without the hassle of opening full applications.
-
-## 🎯 Features
-
-- **⚡ Lightning Fast** - Instant file previews without opening heavy applications
-- **🎨 Wide Format Support** - Preview images, documents, videos, audio files, and more
-- **⌨️ Simple Keyboard Shortcut** - Just press <kbd>Space</kbd> to preview, <kbd>Esc</kbd> to close
-- **🪶 Lightweight** - Minimal resource usage, runs quietly in the background
-- **🎨 Modern UI** - Clean, intuitive interface that fits seamlessly with Windows
-- **🔄 Seamless Integration** - Works directly with Windows File Explorer
-
-## 📦 Installation
-
-WinQuickLook 4 requires **Windows 11 24H2 (build 26100) or later** on x64
-or ARM64. No separate .NET installation is needed. Earlier Store releases
-have different system requirements.
-
-See [GitHub Releases](https://github.com/polymind-inc/WinQuickLook/releases)
-for release notes.
-
-### Option 1: Microsoft Store (Recommended)
-
-Get the app directly from the Microsoft Store for automatic updates:
-
-<a href="https://get.microsoft.com/installer/download/9njmtkk6jc0q?referrer=appbadge" target="_self" >
-	<img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200"/>
+<a href="https://get.microsoft.com/installer/download/9njmtkk6jc0q?referrer=appbadge">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="200" alt="Get WinQuickLook from Microsoft Store">
 </a>
 
-### Option 2: WinGet
+You can also install the Store version with WinGet.
 
-Install via command line using Windows Package Manager:
-
-```bash
+```powershell
 winget install 9NJMTKK6JC0Q --source msstore
 ```
 
-or
+## Preview your first file
 
-```bash
-winget install WinQuickLook --source msstore
-```
+1. Launch **WinQuickLook** from Start. Its icon appears in the system tray.
+2. Select one file in File Explorer or on the desktop and press <kbd>Space</kbd>.
+3. With Explorer still in focus, use the arrow keys to browse files in the same preview window.
+4. Press <kbd>Esc</kbd> to close the preview. To edit the file, use the **Open** button instead.
 
-## 🚀 Quick Start
+To try it with a sample, save [sunrise.svg](docs/sunrise.svg) to your PC and select it in Explorer.
 
-1. Launch WinQuickLook. It runs in the system tray.
-2. Select a file in File Explorer and press <kbd>Space</kbd> to preview it.
-3. Use the arrow keys in Explorer to preview other files in the same window.
-4. Press <kbd>Space</kbd> again or <kbd>Esc</kbd> to close the preview.
+### Keyboard shortcuts
 
-### Preview controls
+| Where | Keys | Action |
+| --- | --- | --- |
+| Explorer or desktop | <kbd>Space</kbd> | Preview the selected item. Press again on the same item to close. |
+| Explorer | Arrow keys | Preview the newly selected item. |
+| Image or PDF preview | <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>Ctrl</kbd> + <kbd>−</kbd> | Zoom in or out. |
+| Image or PDF preview | <kbd>Ctrl</kbd> + <kbd>0</kbd> | Fit to the window. |
+| PDF preview | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Go to the previous or next page. |
+| Preview | <kbd>F11</kbd> | Toggle full screen. |
+| Explorer or preview | <kbd>Esc</kbd> | Leave full screen first, then close the preview. |
 
-The window fits the selected image, video, SVG or first PDF page. Audio
-and video start when the preview appears. Use the playback controls to
-pause or seek.
+Click inside the preview before using zoom, page navigation or full screen.
+To change the theme or turn on **Start at sign-in** in the Store version,
+right-click the tray icon and open **Settings**.
 
-With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom
-images and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to
-navigate PDFs. **F11** toggles full screen. Press **Esc** once to leave
-full screen and again to close the preview.
+## What can I preview?
 
-Right-click the tray icon and open **Settings** to choose the system, light
-or dark theme. The app remembers your choice. In the Store version, you can
-also turn on **Start at sign-in** here.
+- **Images and PDFs** — Browse photos, animated GIFs, SVGs and PDF pages.
+- **Text and code** — Read plain text, Markdown and HTML. Supported source files
+  show syntax highlighting and line numbers. Text previews read up to 256 KiB.
+- **Audio and video** — Playback starts when the preview appears. Use the controls to pause or seek.
+- **Fonts and folders** — See sample text in a font or check a folder's item count.
 
-## 💡 Use Cases
+Some media and image formats require a Windows codec. Office documents rely
+on installed Windows preview handlers. If a preview is unavailable, you may
+see file details instead.
 
-- **Quick Document Review** - Scan through multiple documents without opening Word, PDF readers, etc.
-- **Image Browsing** - Preview photos instantly while organizing your photo library
-- **Code Review** - Quickly check source code files without launching your IDE
-- **Media Preview** - Check video or audio content before opening in a full media player
-- **File Management** - Verify file contents while cleaning up folders
+## Common questions
 
-## 🤝 Contributing
+**Why doesn't Space open a preview?** Check that WinQuickLook is running in the system tray.
+Select a single file and make sure the file list has focus. While you rename
+a file or type in the search box, Space inserts a space.
 
-We welcome contributions! Whether it's bug reports, feature requests, or code contributions, we appreciate your help in making WinQuickLook better.
+**How do I open a file in another app?** In the preview,
+select the arrow beside **Open** and then **Choose another app…**.
 
-- [Report a bug](https://github.com/polymind-inc/WinQuickLook/issues/new?template=bug_report.yml)
-- [Request a feature](https://github.com/polymind-inc/WinQuickLook/issues/new?template=feature_request.yml)
-- [Contribute code and open a pull request](CONTRIBUTING.md)
+## Contributing
 
-## 📄 License
+[Report a bug](https://github.com/polymind-inc/WinQuickLook/issues/new?template=bug_report.yml),
+[request a feature](https://github.com/polymind-inc/WinQuickLook/issues/new?template=feature_request.yml)
+or read the [contributing guide](CONTRIBUTING.md) to build, test and submit changes.
 
-This project is licensed under the [Apache License 2.0](https://github.com/polymind-inc/WinQuickLook/blob/master/LICENSE)
-
-## ⭐ Show Your Support
-
-If you find WinQuickLook useful, please consider:
-- ⭐ Starring this repository
-- 🐦 Sharing with your friends and colleagues
-- 💬 Leaving a review on the Microsoft Store
+WinQuickLook is licensed under the [Apache License 2.0](LICENSE).
