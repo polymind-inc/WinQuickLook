@@ -51,14 +51,21 @@ try {
             try {
                 $xml = Read-PackageXml $package 'AppxManifest.xml'
                 Assert-PackageIdentity $xml.Package.Identity
+                if ($xml.Package.Properties.PublisherDisplayName -cne 'Tatsuro Shibamura') {
+                    throw "Unexpected PublisherDisplayName in $($app.FileName)"
+                }
                 & "$PSScriptRoot/Test-StoreLanguages.ps1" -Application $xml.Package -Resources $resources -Locales $locales
                 $application = $xml.Package.Applications.Application
+                $startup = $application.Extensions.Extension | Where-Object Category -EQ 'windows.startupTask'
                 if ($xml.Package.Identity.ProcessorArchitecture -ne $app.Architecture -or
                     $application.Id -cne 'App' -or $application.Executable -cne 'WinQuickLook.exe' -or
-                    $application.Extensions.Extension.StartupTask.TaskId -cne 'WinQuickLookTask') {
+                    @($startup).Count -ne 1 -or $startup.Executable -cne $application.Executable -or
+                    $startup.EntryPoint -cne 'Windows.FullTrustApplication' -or
+                    $startup.StartupTask.TaskId -cne 'WinQuickLookTask' -or $startup.StartupTask.Enabled -ne 'false') {
                     throw "Invalid application registration in $($app.FileName)"
                 }
 
+                & "$PSScriptRoot/Test-StoreDependencies.ps1" -Dependencies $xml.Package.Dependencies -FileName $app.FileName
                 & "$PSScriptRoot/Test-NativePackage.ps1" -Package $package -Architecture $app.Architecture
                 Write-Host "Verified $($app.FileName)"
             } finally {

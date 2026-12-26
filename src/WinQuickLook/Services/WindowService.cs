@@ -20,6 +20,8 @@ using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
 using WinQuickLook.Shell;
 
+using WinRT;
+
 namespace WinQuickLook.Services;
 
 internal sealed class WindowService
@@ -34,6 +36,8 @@ internal sealed class WindowService
 
     private PreviewService? _previews;
 
+    public ThemeSetting Theme { get; } = new();
+
     public DocumentPreviewHandler Documents { get; } = new();
 
     public PreviewService Previews => _previews ??= new(
@@ -41,6 +45,7 @@ internal sealed class WindowService
         new ImagePreviewHandler(),
         new SvgPreviewHandler(),
         Documents,
+        new FontPreviewHandler(Documents),
         new PdfPreviewHandler(),
         new MediaPreviewHandler(),
         new TextPreviewHandler(),
@@ -111,6 +116,9 @@ internal sealed class WindowService
 
     public bool IsVisible => _window?.AppWindow.IsVisible == true;
 
+    // Native AOT trims the OverlappedPresenter projection unless the cast is declared.
+    // Without it the type test is always false.
+    [DynamicWindowsRuntimeCast(typeof(OverlappedPresenter))]
     private void UpdateZOrder()
     {
         // The preview must stay above its Explorer window without taking its keyboard focus.
@@ -183,6 +191,7 @@ internal sealed class WindowService
         window.Show(activateWindow: false);
     }
 
+    [DynamicWindowsRuntimeCast(typeof(OverlappedPresenter))]
     private void SizePreview(AppWindow window, RectInt32 area, bool opening)
     {
         if (window.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Restored })
@@ -284,7 +293,8 @@ internal sealed class WindowService
             ActivateOnOpen = false,
             ShowInTaskbar = false,
             ShowInSwitcher = false,
-            IsMinimizable = false
+            IsMinimizable = false,
+            IsMaximizable = false
         };
 
         var window = ReactorApp.OpenWindow(spec, () => new PreviewWindow(this));

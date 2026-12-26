@@ -28,7 +28,13 @@ function Read-Strings([string]$Locale) {
 }
 
 $english = Read-Strings 'en-US'
-foreach ($locale in 'de-DE', 'es-ES', 'es-MX', 'it-IT', 'ja-JP', 'pl-PL', 'pt-BR', 'pt-PT', 'ru-RU', 'zh-CN') {
+$locales = Get-ChildItem -Directory -LiteralPath "$PSScriptRoot/../src/WinQuickLook/Strings" -Name
+# All v3 locales are required. Also check any translations added since v3.
+foreach ($required in 'de-DE', 'es-ES', 'es-MX', 'it-IT', 'ja-JP', 'pl-PL', 'pt-BR', 'pt-PT', 'ru-RU', 'zh-CN') {
+    if ($required -notin $locales) { throw "Missing required locale $required" }
+}
+foreach ($locale in $locales) {
+    if ($locale -eq 'en-US') { continue }
     $strings = Read-Strings $locale
     foreach ($key in $english.Keys) {
         if (!$strings.ContainsKey($key) -or $strings[$key] -cne $english[$key]) {

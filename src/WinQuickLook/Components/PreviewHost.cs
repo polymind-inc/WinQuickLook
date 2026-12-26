@@ -20,16 +20,16 @@ internal static class PreviewHost
                 Icon(FontIcon("\uE8B7", fontSize: 56)),
                 TextBlock(Strings.Get("Select")).FontSize(20).SemiBold(),
                 TextBlock(Strings.Get("Hint"))),
-            (_, null, _) => Center(ProgressRing().AutomationName(Strings.Get("Loading")).Width(32).Height(32).IsActive()),
+            (_, null, _) => Center(ProgressRing().AutomationName(Strings.Get("Loading")).Size(32, 32).IsActive()),
             _ => session.Render().WithKey(session.RenderKey)
         };
 
         if (error is null && session?.Commands is { } commands)
         {
-            content = Grid([GridSize.Star()], [GridSize.Star()], content, PreviewCommandBar.Render(commands()).WithKey(session.RenderKey + "-bar"));
+            content = PreviewCommandBar.Overlay(content, commands).WithKey(session.RenderKey + "-bar");
         }
 
-        return Border(content).Background(Theme.Ref("LayerFillColorDefaultBrush"));
+        return Border(content).Background(Theme.LayerFill);
     }
 
     internal static Element Center(params Element[] children) =>

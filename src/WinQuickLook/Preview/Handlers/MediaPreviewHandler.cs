@@ -44,10 +44,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         {
             AreTransportControlsEnabled = true,
             PosterSource = audio ? null : cover,
-            TransportControls = new MediaTransportControls
-            {
-                ShowAndHideAutomatically = !audio
-            }
+            TransportControls = audio ? new AudioTransportControls() : new MediaTransportControls()
         };
 
         void Release()
@@ -87,6 +84,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
             var album = metadata?.Album;
             var title = string.IsNullOrWhiteSpace(metadata?.Title) ? Path.GetFileNameWithoutExtension(file.Name) : metadata.Title;
             var subtitle = string.IsNullOrWhiteSpace(metadata?.Artist) ? file.DisplayType : metadata.Artist;
+            var caption = string.Join(" · ", AudioSubtitles(subtitle, album));
             var playback = player.PlaybackSession;
             PreviewSize? video = !audio && playback.NaturalVideoWidth > 0 && playback.NaturalVideoHeight > 0
                 ? new PreviewSize(playback.NaturalVideoWidth, playback.NaturalVideoHeight, PreviewSizeKind.Video)
@@ -101,20 +99,19 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 }
 
                 Element art = cover is null
-                    ? Border(Icon(FontIcon("\uE8D6", fontSize: 80))
-                        .HorizontalAlignment(HorizontalAlignment.Center).VerticalAlignment(VerticalAlignment.Center))
-                        .Background(Theme.Ref("ControlFillColorDefaultBrush")).CornerRadius(8)
-                    : XamlHost(() => new Image { Source = cover });
+                    ? Border(Icon(FontIcon("\uE8D6", fontSize: 80)).Center())
+                        .Background(Theme.ControlFill).CornerRadius(8)
+                    : Border(XamlHost(() => new Image { Source = cover })).CornerRadius(8);
                 return FlexColumn(
                     PreviewHost.Center([
-                        art.Width(256).Height(256).Flex(shrink: 1),
-                        TextBlock(title).FontSize(22).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
+                        art.Size(256, 256).Flex(shrink: 1),
+                        TextBlock(title).FontSize(20).SemiBold().MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
                             .ToolTip(title).Flex(shrink: 0),
-                        .. AudioSubtitles(subtitle, album).Select(line => TextBlock(line).Foreground(Theme.Ref("TextFillColorSecondaryBrush"))
-                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(line).Flex(shrink: 0))
+                        TextBlock(caption).Foreground(Theme.SecondaryText)
+                            .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis).ToolTip(caption).Flex(shrink: 0)
                     ])
                         .Flex(grow: 1, basis: 0),
-                    media.Height(100).Flex(shrink: 0));
+                    media.Height(100).Margin(12, 0, 12, 12).Flex(shrink: 0));
             }
 
             Action? SuspendPlayback()
@@ -151,7 +148,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
     internal static string FormatDetail(string extension, PreviewSize? video)
     {
         var format = extension.TrimStart('.').ToUpperInvariant();
-        return video is { Width: > 0, Height: > 0 } size ? $"{size.Width} × {size.Height}   ·   {format}" : format;
+        return video is { Width: > 0, Height: > 0 } size ? $"{size.Width} × {size.Height} · {format}" : format;
     }
 
     private static async Task<BitmapImage?> GetArtworkAsync(string path, CancellationToken token)

@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest a new capability or an improvement to WinQuickLook.
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe your workflow and where you run into difficulty.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: How should WinQuickLook help?
+      description: For a new file format, include its extension and what the preview should show.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Alternatives or examples
+      description: Include any workaround you use today or a public example that illustrates your request.

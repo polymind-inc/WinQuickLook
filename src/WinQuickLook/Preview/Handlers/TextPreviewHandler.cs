@@ -33,7 +33,7 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
         : !context.IsDirectory && IsKnownText(context);
 
     private static bool IsKnownText(PreviewContext context) =>
-        (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".csv" or ".tsv" or ".ini" or ".cfg" or
+        (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".tsv" or ".ini" or ".cfg" or
             ".conf" or ".yml" or ".yaml" or ".gitignore" or ".gitattributes" or ".sh" or ".bat" or ".cmd" or
             ".patch" or ".diff" or ".boo" or ".atg" or ".tex" || DocumentPreviewHandler.Supports(context.Extension));
 
@@ -41,25 +41,109 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
     {
         var (text, encoding, truncated) = await Task.Run(() => ReadAsync(context.Path, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var detail = truncated ? $"{encoding}   ·   {Strings.Get("Truncated")}" : encoding;
+        var detail = truncated ? $"{encoding} · {Strings.Get("Truncated")}" : encoding;
 
         return new PreviewSession(context, () => text.Length == 0
             ? PreviewHost.Center(TextBlock(Strings.Get("EmptyText")))
             : ScrollViewer(TextBlock(text)
                 .FontFamily("Consolas")
-                .FontSize(15)
-                .LineHeight(23)
+                .FontSize(14)
+                .LineHeight(22)
                 .TextWrapping(TextWrapping.Wrap)
                 .IsTextSelectionEnabled()
-                .Margin(22, 18))
+                .Margin(24, 16))
                 .HorizontalScrollMode(ScrollMode.Disabled)
                 .Set(viewer => viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled)
                 .HorizontalContentAlignment(HorizontalAlignment.Stretch))
         {
+            PreferredSize = text.Length == 0 ? PreviewSize.Summary : FitText(text, wrap: true),
             Glyph = "\uE8A5",
             Detail = detail
         };
     }
+
+    // Short files do not need the full window. Longer files keep the normal size.
+    internal static PreviewSize? FitText(string text, bool wrap)
+    {
+        const int columns = 88;
+        const int maxRows = 32;
+        var rows = 0;
+        var widest = columns;
+        // Blank lines at the end are shown as well, and code has line numbers for them.
+        foreach (var line in text.AsSpan().EnumerateLines())
+        {
+            var (lineRows, cells) = Measure(line, wrap ? columns : int.MaxValue);
+            rows += lineRows;
+            if (rows > maxRows)
+            {
+                return null;
+            }
+
+            widest = wrap ? columns : Math.Max(widest, cells);
+        }
+
+        return new PreviewSize(widest * 8 + 96, Math.Max(PreviewSize.Summary.Height, rows * 22 + 112),
+            wrap ? PreviewSizeKind.Text : PreviewSizeKind.Window);
+    }
+
+    // Words move to the next row as a whole. Wide characters can wrap anywhere.
+    private static (int Rows, int Cells) Measure(ReadOnlySpan<char> line, int columns)
+    {
+        var rows = 1;
+        var used = 0;
+        var word = 0;
+        foreach (var rune in line.EnumerateRunes())
+        {
+            var wide = IsWide(rune.Value);
+            if (!wide && !Rune.IsWhiteSpace(rune))
+            {
+                word++;
+                continue;
+            }
+
+            Place(word);
+            word = 0;
+            if (wide)
+            {
+                Place(2);
+            }
+            else
+            {
+                // A tab ends at the next multiple of four columns.
+                used += rune.Value == '\t' ? 4 - used % 4 : 1;
+            }
+        }
+
+        Place(word);
+        return (rows, used);
+
+        void Place(int cells)
+        {
+            if (cells == 0)
+            {
+                return;
+            }
+
+            if (used > 0 && used + cells > columns)
+            {
+                rows++;
+                used = 0;
+            }
+
+            used += cells;
+            if (used > columns)
+            {
+                rows += (used - 1) / columns;
+                used = (used - 1) % columns + 1;
+            }
+        }
+    }
+
+    // CJK characters and emoji take two columns in the fallback fonts.
+    private static bool IsWide(int value) => value is
+        >= 0x1100 and <= 0x115f or >= 0x2e80 and <= 0x303e or >= 0x3041 and <= 0x4dbf or >= 0x4e00 and <= 0xa4cf or
+        >= 0xa960 and <= 0xa97f or >= 0xac00 and <= 0xd7a3 or >= 0xf900 and <= 0xfaff or >= 0xfe30 and <= 0xfe6f or
+        >= 0xff00 and <= 0xff60 or >= 0xffe0 and <= 0xffe6 or >= 0x1f300 and <= 0x1faff or >= 0x20000 and <= 0x3fffd;
 
     internal static async Task<(string Text, string EncodingName, bool Truncated)> ReadAsync(string path, CancellationToken token)
     {

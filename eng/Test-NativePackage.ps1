@@ -11,8 +11,8 @@ $ErrorActionPreference = 'Stop'
 function Assert-NativeImage([ZipArchiveEntry]$Entry, [string]$Architecture) {
     $name = $Entry.FullName
     $file = [IO.Path]::GetFileName($name)
-    if ($file -in 'WinQuickLook.dll', 'Reactor.dll', 'System.Private.CoreLib.dll', 'coreclr.dll', 'clrjit.dll',
-        'hostfxr.dll', 'hostpolicy.dll', 'mscordaccore.dll', 'mscordbi.dll', 'createdump.exe') {
+    if ($file -in 'WinQuickLook.dll', 'Reactor.dll', 'Microsoft.UI.Reactor.dll', 'System.Private.CoreLib.dll',
+        'coreclr.dll', 'clrjit.dll', 'hostfxr.dll', 'hostpolicy.dll', 'mscordaccore.dll', 'mscordbi.dll', 'createdump.exe') {
         throw "Unexpected runtime component $name in $Architecture package"
     }
     $stream = $Entry.Open()
@@ -26,7 +26,7 @@ function Assert-NativeImage([ZipArchiveEntry]$Entry, [string]$Architecture) {
                 throw "Unexpected managed image $name in $Architecture package"
             }
             $expected = if ($Architecture -eq 'arm64') { 'Arm64' } else { 'Amd64' }
-            if ($name -in 'WinQuickLook.exe', 'WebView2Loader.dll' -and $reader.PEHeaders.CoffHeader.Machine.ToString() -ne $expected) {
+            if ($reader.PEHeaders.CoffHeader.Machine.ToString() -ne $expected) {
                 throw "Wrong CPU architecture for $Name in $Architecture package"
             }
             if ($Name -eq 'WinQuickLook.exe') {
@@ -53,6 +53,6 @@ foreach ($entry in $Package.Entries) {
         Assert-NativeImage $entry $Architecture
     }
 }
-foreach ($name in 'WinQuickLook.exe', 'Icon.ico', 'resources.pri', 'Reactor.pri', 'WebView2Loader.dll') {
+foreach ($name in 'WinQuickLook.exe', 'Icon.ico', 'resources.pri', 'Microsoft.UI.Reactor.pri', 'WebView2Loader.dll') {
     if ($Package.GetEntry($name).Length -le 0) { throw "Missing $name in $Architecture package" }
 }

@@ -11,6 +11,9 @@ internal static class PreviewBounds
     public const int MinWidth = 420;
     public const int MinHeight = 320;
 
+    // Leaves room for the dimensions and file size below the name of a small image.
+    private const int MinImageWidth = 480;
+
     public static SizeInt32 RememberNormalSize(SizeInt32 normal, uint dpi, PreviewSize? previous, SizeInt32 current) =>
         current.Equals(Fit(normal, dpi, previous)) ? normal : current;
 
@@ -25,12 +28,26 @@ internal static class PreviewBounds
         var scale = dpi / 96d;
         var width = size.Width * scale;
         var height = size.Height * scale;
+        var minWidth = MinWidth;
         if (size.Kind == PreviewSizeKind.Image)
         {
-            // Bitmap dimensions are physical pixels. Keep large images in the normal window.
+            minWidth = MinImageWidth;
+            // Bitmap dimensions are physical pixels.
             width = size.Width + 48 * scale;
             height = size.Height + 96 * scale;
             if (width > normal.Width || height > normal.Height)
+            {
+                // Large images fill the window, so it takes their shape. The title bar and frame need the rest.
+                var frame = 16 * scale;
+                var title = 56 * scale;
+                var fit = Math.Min(1, Math.Min((normal.Width - frame) / size.Width, (normal.Height - title) / size.Height));
+                width = size.Width * fit + frame;
+                height = size.Height * fit + title;
+            }
+        }
+        else if (size.Kind == PreviewSizeKind.Text)
+        {
+            if (width > normal.Width)
             {
                 return normal;
             }
@@ -52,7 +69,7 @@ internal static class PreviewBounds
         }
 
         return new SizeInt32(
-            (int)Math.Min(normal.Width, Math.Max(MinWidth * scale, Math.Round(width))),
+            (int)Math.Min(normal.Width, Math.Max(minWidth * scale, Math.Round(width))),
             (int)Math.Min(normal.Height, Math.Max(MinHeight * scale, Math.Round(height))));
     }
 

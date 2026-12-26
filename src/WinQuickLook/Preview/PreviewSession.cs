@@ -6,7 +6,8 @@ using Microsoft.UI.Reactor.Core;
 
 namespace WinQuickLook.Preview;
 
-internal enum PreviewSizeKind { Window, Image, Video, Document, AspectRatio }
+// Text has been wrapped at its width, so its height is wrong in a narrower window.
+internal enum PreviewSizeKind { Window, Text, Image, Video, Document, AspectRatio }
 
 internal readonly record struct PreviewSize(double Width, double Height, PreviewSizeKind Kind = PreviewSizeKind.Window)
 {
@@ -17,6 +18,7 @@ internal readonly record struct PreviewSize(double Width, double Height, Preview
 internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
 {
     private Func<ValueTask>? _cleanup = cleanup;
+    private TaskCompletionSource? _detached;
 
     public PreviewContext Context { get; } = context;
 
@@ -34,9 +36,30 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public PreviewSize? PreferredSize { get; init; }
 
-    public Func<Element>? Commands { get; init; }
+    public Func<RenderContext, Element>? Commands { get; init; }
 
     public Element Render() => render();
 
-    public ValueTask DisposeAsync() => Interlocked.Exchange(ref _cleanup, null)?.Invoke() ?? ValueTask.CompletedTask;
+    // Only a session that reached the visual tree needs to wait for a later commit.
+    public Action Attach()
+    {
+        var detached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _detached = detached;
+        return () => detached.TrySetResult();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _cleanup, null) is not { } release)
+        {
+            return;
+        }
+
+        if (_detached is { } detached)
+        {
+            await detached.Task;
+        }
+
+        await release();
+    }
 }

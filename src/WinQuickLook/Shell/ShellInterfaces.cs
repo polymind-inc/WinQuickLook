@@ -3,11 +3,12 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
 using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.DirectWrite;
 using Windows.Win32.System.Com;
 using Windows.Win32.UI.Shell;
 
-// Apply unique marshalling to the typed outputs of the CsWin32 selection
-// interfaces. Each query can then release its wrappers on the calling STA.
+// Apply unique marshalling to the typed outputs of the CsWin32 interfaces.
+// Each query can then release its wrappers, on the calling STA for the Shell.
 namespace Windows.Win32.System.Com
 {
     [NativeMarshalling(typeof(UniqueComInterfaceMarshaller<IDispatch>))]
@@ -24,6 +25,21 @@ namespace Windows.Win32.UI.Shell
 
     [NativeMarshalling(typeof(UniqueComInterfaceMarshaller<IShellItem>))]
     internal partial interface IShellItem { }
+}
+
+namespace Windows.Win32.Graphics.DirectWrite
+{
+    [NativeMarshalling(typeof(UniqueComInterfaceMarshaller<IDWriteFontFace>))]
+    internal partial interface IDWriteFontFace { }
+
+    [NativeMarshalling(typeof(UniqueComInterfaceMarshaller<IDWriteFontFile>))]
+    internal partial interface IDWriteFontFile { }
+
+    [NativeMarshalling(typeof(UniqueComInterfaceMarshaller<IDWriteFontFileStream>))]
+    internal partial interface IDWriteFontFileStream { }
+
+    [NativeMarshalling(typeof(UniqueComInterfaceMarshaller<IDWriteInMemoryFontFileLoader>))]
+    internal partial interface IDWriteInMemoryFontFileLoader { }
 }
 
 namespace WinQuickLook.Shell

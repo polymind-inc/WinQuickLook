@@ -13,26 +13,13 @@ if (($Version.Split('.') | Where-Object { [int]$_ -gt 65535 })) {
 $root = Split-Path $PSScriptRoot
 $project = Join-Path $root 'src/WinQuickLook'
 $output = Join-Path $root "artifacts/Store/$Version"
-$manifest = Join-Path $output 'Package.appxmanifest'
-New-Item -ItemType Directory -Force -Path $output | Out-Null
-
-# Leave the source manifest unchanged, including after an interrupted build.
-[xml]$xml = Get-Content -Raw -LiteralPath (Join-Path $project 'Package.appxmanifest')
-$xml.Package.Identity.Version = "$Version.0"
-$xml.Save($manifest)
 
 $properties = @(
+    & "$PSScriptRoot/New-PackageProperties.ps1" -OutputDirectory $output -PackageVersion "$Version.0" -ProductVersion $Version
     '-p:Platform=x64'
-    "-p:Version=$Version"
-    "-p:StoreManifest=$manifest"
-    '-p:RestoreLockedMode=true'
-    '-p:SelfContained=true'
-    '-p:GenerateAppxPackageOnBuild=true'
     '-p:UapAppxPackageBuildMode=StoreUpload'
     '-p:AppxBundle=Always'
     '-p:AppxBundlePlatforms=x64|arm64'
-    '-p:AppxPackageSigningEnabled=false'
-    "-p:AppxPackageDir=$output\"
 )
 
 # The x64 rebuild can reuse the secondary platform's old PRI and silently omit new languages.

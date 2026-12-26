@@ -1,4 +1,7 @@
 GetForegroundWindow
+SetForegroundWindow
+GetWindowLong
+SetWindowLong
 GetDpiForWindow
 GetCursorPos
 GetGUIThreadInfo
@@ -50,3 +53,7 @@ GetWindowThreadProcessId
 EVENT_SYSTEM_FOREGROUND
 IMultiLanguage2
 CMultiLanguage
+DWRITE_FACTORY_TYPE
+IDWriteFactory5
+IDWriteInMemoryFontFileLoader
+IDWriteFontFace1

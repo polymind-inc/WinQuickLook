@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a problem with WinQuickLook or a file preview.
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include where you selected the file, its extension and the keys you pressed.
+      placeholder: |
+        1. Select a PDF in File Explorer.
+        2. Press Space to preview it.
+        3. Press Down to select the next file.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include any error message and whether the problem happens every time.
+    validations:
+      required: true
+  - type: input
+    id: app
+    attributes:
+      label: WinQuickLook version and install source
+      placeholder: Microsoft Store, GitHub preview release or local build
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version and architecture
+      description: Run winver for the Windows version and OS build. Include x64 or ARM64 if known.
+      placeholder: Windows 11 24H2, build 26100, x64
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional details or sample file
+      description: |
+        For Office previews, include the Office version and whether the title or document content changed.
+        For display issues, include monitor scaling. Share only screenshots or samples safe to post publicly.

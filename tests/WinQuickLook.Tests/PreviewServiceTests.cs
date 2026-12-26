@@ -497,6 +497,50 @@ public sealed class PreviewServiceTests
     }
 
     [Fact]
+    public async Task OnlyCommittedSessionsWaitForDetachmentWhenUpdatesCoalesce()
+    {
+        var filesReleased = 0;
+        var directoriesReleased = 0;
+        var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new PreviewService(new Handler((context, _) =>
+            ValueTask.FromResult(Session(context, context.IsDirectory ? () => directoriesReleased++ : () => filesReleased++))));
+
+        await service.ShowAsync(s_file);
+        var first = Assert.IsType<PreviewSession>(service.Session);
+        var detach = first.Attach();
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.Session?.Context.IsDirectory == true)
+            {
+                published.TrySetResult();
+            }
+        };
+
+        var replacement = service.ShowAsync(AppContext.BaseDirectory);
+        await published.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        // The intermediate directory never reaches the UI before the same file reopens.
+        await service.ShowAsync(s_file).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(1, directoriesReleased);
+        Assert.Equal(0, filesReleased);
+        Assert.False(replacement.IsCompleted);
+        var reopened = Assert.IsType<PreviewSession>(service.Session);
+        Assert.NotEqual(first.RenderKey, reopened.RenderKey);
+        var detachReopened = reopened.Attach();
+        detach();
+        await replacement.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(1, filesReleased);
+
+        var closing = service.CloseAsync().AsTask();
+        Assert.False(closing.IsCompleted);
+        Assert.Null(service.Session);
+        detachReopened();
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await service.CloseAsync();
+        Assert.Equal(2, filesReleased);
+        Assert.Equal(1, directoriesReleased);
+    }
+
+    [Fact]
     public async Task ReleasesSessionOnceOnReplacementAndClose()
     {
         var disposed = 0;

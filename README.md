@@ -87,77 +87,29 @@ That's it! WinQuickLook will run in the background, ready whenever you need it.
 
 WinQuickLook 4 uses WinUI 3. The window fits the selected image, video, SVG
 or first PDF page. Audio and video start when the preview appears. Use the
-Windows playback controls to pause or seek. In the tray menu, choose
-**Start at sign-in** to launch the packaged app automatically.
+Windows playback controls to pause or seek.
 
-Press **Space** in Explorer, then use the arrow keys to preview other files in the
-same window. Press **Space** again or **Esc** to close it. The **More options** menu switches
-between system, light and dark themes for this session.
+Press **Space** in Explorer, then use the arrow keys to preview other files
+in the same window. Press **Space** again or **Esc** to close it.
 
 With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom images
 and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs.
 **F11** switches full screen on or off. **Esc** leaves full screen first.
 
+Right-click the tray icon and open **Settings** to choose the system, light
+or dark theme. The app remembers your choice. In the Store version, you can
+also turn on **Start at sign-in** here.
+
 The [release notes](docs/v4.0.0.md) cover text limits, web previews and
 changes from v3.11.11.
-
-## Development
-
-The [WinQuickLook project](src/WinQuickLook) uses .NET 11, WinUI 3 and
-Microsoft.UI.Reactor. Native AOT compiles the app ahead of time into
-separate x64 and ARM64 executables for distribution.
-
-### Build and test
-
-Use Windows with the .NET 11 SDK specified in [global.json](global.json),
-the Windows 11 SDK (26100) and PowerShell 7. When updating the SDK, regenerate
-the NuGet lock files with `dotnet restore WinQuickLook.slnx -p:Platform=x64 --force-evaluate`
-so the Native AOT compiler and linker versions match.
-Run the same x64 Release checks as CI from the repository root. This restores
-locked dependencies, builds the solution, runs tests and verifies formatting.
-It also checks that switching to an unpackaged build without cleaning includes
-the WinUI resources in the app's resource index.
-Use `-Configuration Debug` for a Debug build. See [AGENTS.md](AGENTS.md) for
-regression checks by area.
-
-```powershell
-./eng/Check.ps1
-```
-
-To include the Explorer smoke test, exit WinQuickLook from the tray first.
-The script publishes the unpackaged x64 Native AOT app under `artifacts/Explorer/Release`
-and sends keystrokes to a temporary Explorer window. Install the Visual Studio
-Desktop development with C++ workload for native publishing. Use
-`-Configuration Debug -Explorer` to test a managed Debug build. Leave the x64
-desktop unlocked and the keyboard and mouse idle until the test finishes.
-
-```powershell
-./eng/Check.ps1 -Explorer
-```
-
-### Microsoft Store packaging
-
-Run `./eng/Build-Store.ps1 -Version 4.0.0` with the intended three-part release
-version. The script generates a separate manifest and writes the verified
-`.msixupload` under `artifacts/Store/<version>/`. Store and preview packages
-use Native AOT and require the MSVC build tools for both x64 and ARM64.
-The Store build declares the Windows App Runtime as a package dependency.
-Unsigned preview packages bundle it and use the separate `WinQuickLook.Preview`
-identity, so they cannot test upgrades from the Store version.
-
-The build workflow tests the solution and validates the Store bundle. A stable
-tag such as `v4.0.0` also uploads the verified file as a GitHub Actions artifact.
-Before submitting that file in Partner Center, check the version against published
-packages and test installation, upgrades, startup registration and previews on
-both architectures. Store submission remains a separate manual step.
 
 ## 🤝 Contributing
 
 We welcome contributions! Whether it's bug reports, feature requests, or code contributions, we appreciate your help in making WinQuickLook better.
 
-- **Report Issues** - [GitHub Issues](https://github.com/polymind-inc/WinQuickLook/issues)
-- **Feature Requests** - Share your ideas for new features
-- **Pull Requests** - Contribute code improvements
+- [Report a bug](https://github.com/polymind-inc/WinQuickLook/issues/new?template=bug_report.yml)
+- [Request a feature](https://github.com/polymind-inc/WinQuickLook/issues/new?template=feature_request.yml)
+- [Contribute code and open a pull request](CONTRIBUTING.md)
 
 ## 📄 License
 

@@ -1,4 +1,10 @@
 # Run from ExplorerPreview.ps1 on an idle interactive desktop.
+param([hashtable]$Context)
+
+$ErrorActionPreference = 'Stop'
+if (!$Context) { throw [InvalidOperationException]::new('Run ExplorerPreview.ps1 -Gif.') }
+$folder, $app, $window, $handle, $url = $Context.Folder, $Context.App, $Context.Window, $Context.Handle, $Context.Url
+Assert-ExplorerFocus
 Add-Type -AssemblyName System.Drawing
 
 function New-GifFrame([int]$Width, [Drawing.Color]$Color) {
@@ -16,7 +22,7 @@ function New-GifFrame([int]$Width, [Drawing.Color]$Color) {
     }
 }
 
-function New-LoopingGif([string]$Path, [int]$Width) {
+function New-LoopingGif([int]$Width) {
     $red = New-GifFrame $Width Red
     $blue = New-GifFrame $Width Blue
     # GDI+ encodes solid fills with the same global palette and an 8-byte frame control block.
@@ -28,41 +34,21 @@ function New-LoopingGif([string]$Path, [int]$Width) {
     $red[$offset + 4] = $blue[$offset + 4] = 25
     $loop = @(0x21, 0xff, 11) + [Text.Encoding]::ASCII.GetBytes('NETSCAPE2.0') + @(3, 1, 0, 0, 0)
     $bytes = $red[0..($offset-1)] + $loop + $red[$offset..($red.Length-2)] + $blue[$offset..($blue.Length-1)]
-    [IO.File]::WriteAllBytes($Path, $bytes)
-}
-
-function Get-GifBounds([string]$Name) {
-    $file = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
-    $image = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Image)
-    $condition = [System.Windows.Automation.AndCondition]::new($file, $image)
-    for ($i = 0; $i -lt 25; $i++) {
-        $app.Refresh()
-        if ($app.HasExited) { throw 'WinQuickLook exited unexpectedly' }
-        if ($app.MainWindowHandle) {
-            $root = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-            $element = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-            if ($element -and !$element.Current.IsOffscreen) {
-                $bounds = $element.Current.BoundingRectangle
-                if ($bounds.Width -gt 0 -and $bounds.Height -gt 0) { return $bounds }
-            }
-        }
-        Start-Sleep -Milliseconds 100
-    }
-    throw "Expected a visible image for $Name"
+    return ,([byte[]]$bytes)
 }
 
 function Assert-GifFrames([string]$Name, [bool]$Animated) {
     # The center of the window can be above a very wide image because of the title bar.
-    $bounds = Get-GifBounds $Name
+    $bounds = Get-PreviewImageBounds $Name
+    # UI Automation can expose the element just before the first frame is painted.
+    Start-Sleep -Milliseconds 100
     $pixel = [Drawing.Bitmap]::new(1, 1)
     $graphics = [Drawing.Graphics]::FromImage($pixel)
     try {
         $last = ''
         $changes = 0
         for ($i = 0; $i -lt 30; $i++) {
-            if ([PreviewTestWindow]::GetForegroundWindow() -ne $handle) { throw 'Test folder lost focus' }
+            Assert-ExplorerFocus
             $graphics.CopyFromScreen([int]($bounds.Left + $bounds.Width / 2), [int]($bounds.Top + $bounds.Height / 2),
                 0, 0, $pixel.Size)
             $color = $pixel.GetPixel(0, 0)
@@ -84,33 +70,23 @@ function Assert-GifFrames([string]$Name, [bool]$Animated) {
 }
 
 $files = @('Static.gif', 'Loop.gif', 'Wide.gif')
-try {
-    [IO.File]::WriteAllBytes((Join-Path $folder.FullName $files[0]), (New-GifFrame 256 Red))
-    New-LoopingGif (Join-Path $folder.FullName $files[1]) 256
-    New-LoopingGif (Join-Path $folder.FullName $files[2]) 5120
-    Start-Sleep -Milliseconds 800
-    foreach ($name in $files) {
-        $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
-        Start-Sleep -Milliseconds 700
-        if ($name -eq $files[0]) { Send-ExplorerKey ' ' 700 }
-        Assert-GifFrames $name ($name -ne $files[0])
-    }
-    foreach ($name in 'First.txt', 'Loop.gif', 'Second.txt', 'Wide.gif', 'First.txt') {
-        $window.Document.SelectItem($window.Document.Folder.ParseName($name), 29)
-        Start-Sleep -Milliseconds 60
-    }
-    Assert-Preview 'First.txt'
-    $window.Document.SelectItem($window.Document.Folder.ParseName('Loop.gif'), 29)
-    Start-Sleep -Milliseconds 700
-    Assert-GifFrames 'Loop.gif' $true
-    Send-ExplorerKey '{ESC}'
-    Assert-Preview
-    foreach ($name in $files) {
-        $stream = [IO.File]::Open((Join-Path $folder.FullName $name), 'Open', 'ReadWrite', 'None')
-        $stream.Dispose()
-    }
-} finally {
-    foreach ($name in $files) {
-        Remove-Item -LiteralPath (Join-Path $folder.FullName $name) -ErrorAction SilentlyContinue
-    }
+New-ExplorerSample $Context $files[0] (New-GifFrame 256 Red)
+New-ExplorerSample $Context $files[1] (New-LoopingGif 256)
+New-ExplorerSample $Context $files[2] (New-LoopingGif 5120)
+foreach ($name in $files) {
+    Select-ExplorerItem $name
+    if ($name -eq $files[0]) { Send-ExplorerKey ' ' }
+    Assert-GifFrames $name ($name -ne $files[0])
+}
+foreach ($name in 'First.txt', 'Loop.gif', 'Second.txt', 'Wide.gif', 'First.txt') {
+    Select-ExplorerItem $name
+    Start-Sleep -Milliseconds 60
+}
+Assert-Preview 'First.txt'
+Select-ExplorerItem 'Loop.gif'
+Assert-GifFrames 'Loop.gif' $true
+Send-ExplorerKey '{ESC}'
+Assert-Preview
+foreach ($name in $files) {
+    Assert-FileReleased (Join-Path $folder.FullName $name)
 }

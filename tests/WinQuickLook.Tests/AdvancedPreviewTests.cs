@@ -1,10 +1,14 @@
 ﻿using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 using Windows.Win32.Foundation;
 
+using WinQuickLook.Components;
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
 using WinQuickLook.Shell;
@@ -19,7 +23,7 @@ public sealed class AdvancedPreviewTests
     public void ShowsDisplayedResolutionOnlyForTheCurrentVideo()
     {
         var portrait = new PreviewSize(1080, 1920, PreviewSizeKind.Video);
-        Assert.Equal("1080 × 1920   ·   MP4", MediaPreviewHandler.FormatDetail(".Mp4", portrait));
+        Assert.Equal("1080 × 1920 · MP4", MediaPreviewHandler.FormatDetail(".Mp4", portrait));
         Assert.Equal("MOV", MediaPreviewHandler.FormatDetail(".mov", portrait with { Width = 0 }));
         Assert.Equal("MKV", MediaPreviewHandler.FormatDetail(".mkv", null));
         Assert.Equal("FLAC", MediaPreviewHandler.FormatDetail(".flac", null));
@@ -85,9 +89,13 @@ public sealed class AdvancedPreviewTests
     [InlineData("app.vue", typeof(DocumentPreviewHandler))]
     [InlineData("Guide.HTM", typeof(DocumentPreviewHandler))]
     [InlineData("Code.cs", typeof(DocumentPreviewHandler))]
+    [InlineData("Sans.TTF", typeof(FontPreviewHandler))]
+    [InlineData("Gothic.ttc", typeof(FontPreviewHandler))]
+    [InlineData("web.woff2", typeof(FontPreviewHandler))]
     public void RoutesFilesButSkipsDirectories(string name, Type expected)
     {
-        IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new PdfPreviewHandler(), new MediaPreviewHandler()];
+        IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new FontPreviewHandler(new DocumentPreviewHandler()),
+            new PdfPreviewHandler(), new MediaPreviewHandler()];
         var context = new PreviewContext(name, 100, default, default);
         Assert.IsType(expected, Assert.Single(handlers, handler => handler.CanHandle(context)));
         Assert.DoesNotContain(handlers, handler => handler.CanHandle(context with { Size = null }));
@@ -223,12 +231,105 @@ public sealed class AdvancedPreviewTests
     }
 
     [Fact]
-    public void FormatsMarkdownTablesAndEscapesRawHtml()
+    public void FormatsMarkdownTablesAndKeepsRawHtml()
     {
-        var result = DocumentPreviewHandler.Format(".MD", "# Title\n\nA | B\n--- | ---\n1 | 2\n\n<script>alert(1)</script>");
+        var result = DocumentPreviewHandler.Format(".MD", "# Title\n\nA | B\n--- | ---\n1 | 2\n\n<p align=\"center\">Press <kbd>Space</kbd></p>");
         Assert.Contains("<h1>Title</h1>", result.Html);
         Assert.Contains("<table>", result.Html);
-        Assert.DoesNotContain("<script>", result.Html);
+        Assert.Contains("<p align=\"center\">Press <kbd>Space</kbd></p>", result.Html);
+    }
+
+    [Fact]
+    public void BlocksScriptsAndLimitsRequestsToThePreview()
+    {
+        var plain = WebPreview.Header(null, null);
+        Assert.Contains("default-src 'none'", plain);
+        Assert.Contains("font-src 'none'", plain);
+        Assert.DoesNotContain("script-src", plain);
+        Assert.DoesNotContain("https:", plain);
+
+        var assets = new HtmlAssets(@"C:\docs");
+        var origin = assets.BaseUri.GetLeftPart(UriPartial.Authority);
+        Assert.Contains($"img-src data: {origin};", WebPreview.Header(assets, null));
+        Assert.Contains("font-src https://a.invalid;", WebPreview.Header(null, new Uri("https://a.invalid/font")));
+    }
+
+    [Fact]
+    public void ShowsTheCharactersOfFontsWithoutTheLatinAlphabet()
+    {
+        Assert.Null(FontCharacters.SelectSample(new (uint, uint)[] { (0x20, 0x7E), (0x3041, 0x3096) }, 4));
+        Assert.Null(FontCharacters.SelectSample(Array.Empty<(uint, uint)>(), 4));
+        Assert.Null(FontCharacters.FindSample([1, 2, 3], 4));
+
+        // Icons come before digits. Spaces, controls and combining marks stay out.
+        Assert.Equal([0xE700, 0xE701, '1', '2'],
+            Select((0, 0), (0x20, 0x20), ('1', '3'), (0x300, 0x301), (0xE700, 0xE701)));
+        // A symbol font lists the same characters twice.
+        Assert.Equal(['a', 'b', '1'], Select(('1', '1'), ('a', 'b'), (0xF031, 0xF031), (0xF061, 0xF062)));
+
+        static int[] Select(params (uint, uint)[] ranges) =>
+            [.. FontCharacters.SelectSample(ranges, 4)!.Select(rune => rune.Value)];
+    }
+
+    [Theory]
+    [InlineData("wOFF", 32 * 1024 * 1024, true)]
+    [InlineData("wOFF", 32 * 1024 * 1024 + 1, false)]
+    [InlineData("wOF2", uint.MaxValue, false)]
+    [InlineData("OTTO", uint.MaxValue, true)]
+    public void LimitsTheUnpackedSizeOfWebFonts(string signature, uint size, bool accepted)
+    {
+        var font = new byte[44];
+        Encoding.ASCII.GetBytes(signature, font);
+        BinaryPrimitives.WriteUInt32BigEndian(font.AsSpan(16), size);
+        var error = Record.Exception(() => FontPreviewHandler.CheckUnpackedSize(font));
+        Assert.Equal(accepted, error is null);
+        FontPreviewHandler.CheckUnpackedSize(font.AsSpan(0, 19));
+    }
+
+    [Fact]
+    public void FormatsTheSampleOfAFont()
+    {
+        Assert.Contains("The quick brown fox", FontPreviewHandler.Format(null));
+        var icons = FontPreviewHandler.Format(new[] { new Rune(0xE700) });
+        Assert.DoesNotContain("The quick brown fox", icons);
+        Assert.Contains("<header><p>&#59136;</header>", icons);
+        Assert.Contains("<p style='font-size:72px'>&#59136;</p>", icons);
+    }
+
+    [Fact]
+    public void FollowsOnlyLinksInsideTheDocument()
+    {
+        var assets = new HtmlAssets(@"C:\docs");
+        Assert.EndsWith(" + \"#usage\"", WebPreview.FragmentScript(assets, assets.BaseUri + "#usage"));
+        Assert.EndsWith(" + \"#\"", WebPreview.FragmentScript(assets, assets.BaseUri + "#"));
+        Assert.DoesNotContain("\"+alert", WebPreview.FragmentScript(assets, assets.BaseUri + "#\"+alert(1)+\""));
+        Assert.Null(WebPreview.FragmentScript(assets, assets.BaseUri + "other.html#usage"));
+        Assert.Null(WebPreview.FragmentScript(assets, "https://example.com/#usage"));
+        Assert.Null(WebPreview.FragmentScript(null, "https://example.com/#usage"));
+    }
+
+    [Theory]
+    [InlineData("582.4", 647)]
+    [InlineData("40", 340)]
+    [InlineData("720", 784)]
+    [InlineData("720.5", null)]
+    [InlineData("null", null)]
+    public void ShrinksForShortMarkdown(string measured, int? expectedHeight)
+    {
+        var size = WebPreview.FitMarkdown(measured);
+        Assert.Equal(expectedHeight, (int?)size?.Height);
+        Assert.Equal(expectedHeight is null ? null : 880, (int?)size?.Width);
+    }
+
+    [Fact]
+    public void NamesJsonAndUsesAnIconForEachKindOfDocument()
+    {
+        Assert.Equal("JSON", DocumentPreviewHandler.Format(".JSON", "{}").Kind);
+        Assert.Equal("JavaScript", DocumentPreviewHandler.Format(".js", "{}").Kind);
+        string[] glyphs = [DocumentPreviewHandler.Glyph(".Html"), DocumentPreviewHandler.Glyph(".MD"),
+            DocumentPreviewHandler.Glyph(".cs")];
+        Assert.Equal(glyphs.Length, glyphs.Distinct().Count());
+        Assert.Equal(DocumentPreviewHandler.Glyph(".cs"), DocumentPreviewHandler.Glyph(".json"));
     }
 
     [Fact]
