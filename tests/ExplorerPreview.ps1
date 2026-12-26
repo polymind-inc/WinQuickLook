@@ -18,7 +18,7 @@ if (!$Executable) {
 }
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -Path "$PSScriptRoot/ExplorerWindow.cs"
+if (!('PreviewTestWindow' -as [type])) { Add-Type -Path "$PSScriptRoot/ExplorerWindow.cs" }
 
 function Send-ExplorerKey([string]$Key) {
     Assert-ExplorerFocus

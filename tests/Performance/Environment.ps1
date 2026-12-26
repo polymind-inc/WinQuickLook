@@ -1,7 +1,8 @@
 # ExplorerPreview imports the same type. Assert-ExplorerFocus needs it in both drivers.
-Add-Type -Path "$PSScriptRoot/../ExplorerWindow.cs"
-Add-Type -Path "$PSScriptRoot/Resources.cs"
-Add-Type @'
+if (!('PreviewTestWindow' -as [type])) { Add-Type -Path "$PSScriptRoot/../ExplorerWindow.cs" }
+if (!('PreviewResources' -as [type])) { Add-Type -Path "$PSScriptRoot/Resources.cs" }
+if (!('PerformanceWindow' -as [type])) {
+    Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 public static class PerformanceWindow
@@ -12,6 +13,7 @@ public static class PerformanceWindow
     [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 }
 '@
+}
 
 function Get-WebView2RuntimeVersion {
     # Evergreen can be registered per machine or only for the current user.

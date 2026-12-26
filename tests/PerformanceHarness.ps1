@@ -3,14 +3,18 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/Performance/Report.ps1"
 
-# Load the smoke test's window type first, then initialize the benchmark twice
-# as in a before/after run. Neither driver should shadow the other's methods.
-Add-Type -Path "$PSScriptRoot/ExplorerWindow.cs"
-. "$PSScriptRoot/Performance/Environment.ps1"
+# Simulate running the benchmark after the Explorer smoke test.
+if (!('PreviewTestWindow' -as [type])) { Add-Type -Path "$PSScriptRoot/ExplorerWindow.cs" }
 . "$PSScriptRoot/Performance/Environment.ps1"
 if (![PreviewTestWindow].GetMethod('HitTest') -or ![PreviewTestWindow].GetMethod('GetForegroundWindow') -or
-    ![PerformanceWindow].GetMethod('keybd_event')) {
+    ![PerformanceWindow].GetMethod('keybd_event') -or ![PreviewResources].GetMethod('Begin')) {
     throw 'The Explorer and performance window helpers must coexist.'
+}
+
+# A second run must skip registration even when PowerShell caches identical source.
+& {
+    function Add-Type { throw 'Attempted to register an already loaded benchmark type.' }
+    . "$PSScriptRoot/Performance/Environment.ps1"
 }
 
 # Simulate both Evergreen installation scopes without touching the registry.
