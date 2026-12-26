@@ -9,6 +9,7 @@ changes. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 - [Report a bug or suggest a feature](#report-a-bug-or-suggest-a-feature)
 - [Build and test](#build-and-test)
 - [Choose regression checks](#choose-regression-checks)
+- [Measure preview performance](#measure-preview-performance)
 - [Open a pull request](#open-a-pull-request)
 
 ## Report a bug or suggest a feature
@@ -86,6 +87,13 @@ use xUnit v3 and Microsoft.Testing.Platform.
 
 See [AGENTS.md](AGENTS.md) for more cases, including file cleanup, media
 playback and moving between monitors with different scaling.
+
+## Measure preview performance
+
+The [performance harness](tests/Performance/README.md) compares committed revisions
+on the same x64 desktop. It instruments a separate Native AOT build under
+`artifacts/Performance` and sends real keystrokes to Explorer. The default check
+only tests the sample generator and reporting helpers.
 
 ## Open a pull request
 
