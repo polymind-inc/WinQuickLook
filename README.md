@@ -87,4 +87,6 @@ select the arrow beside **Open** and then **Choose another app…**.
 [request a feature](https://github.com/polymind-inc/WinQuickLook/issues/new?template=feature_request.yml)
 or read the [contributing guide](CONTRIBUTING.md) to build, test and submit changes.
 
-WinQuickLook is licensed under the [Apache License 2.0](LICENSE).
+## License
+
+Copyright © 2015 Polymind Inc. Licensed under the [Apache License 2.0](LICENSE).
