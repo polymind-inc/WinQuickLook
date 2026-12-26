@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Selecciona un archivo en el Explorador de archivos y pulsa la barra espaciadora para ver su contenido. Usa las flechas para pasar al siguiente.",
+  "Description": [
+    "Encuentra la foto o el PDF que buscas sin abrir los archivos uno por uno. Con WinQuickLook puedes recorrer una carpeta y ver las vistas previas en la misma ventana.",
+    "Puedes usar todas las funciones de WinQuickLook gratis y sin límite de tiempo. Al comprar la aplicación, contribuyes a su desarrollo.",
+    "Inicia WinQuickLook, selecciona un solo archivo en el Explorador de archivos o en el escritorio y pulsa la barra espaciadora. La vista previa cambia cuando usas las flechas en el Explorador para seleccionar otro archivo.",
+    "Elige Abrir para usar tu aplicación habitual o pulsa Esc para cerrar la vista previa.",
+    "Los documentos de Office requieren un controlador de vista previa compatible con Windows. Algunos formatos de imagen y multimedia requieren códecs adicionales."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nLa nueva ventana de vista previa se adapta al tamaño de las imágenes, los PDF y los vídeos. Ahora también muestra la portada del álbum incluida en los archivos de música.",
+    "La versión 4 requiere Windows 11 24H2 o posterior en x64 o ARM64."
+  ],
+  "Features": [
+    "Amplía imágenes y PDF o míralos a pantalla completa",
+    "Pasa las páginas de un PDF con Re Pág y Av Pág",
+    "Reproduce audio y vídeo, pausa o salta a otro punto",
+    "Lee Markdown con formato y código con resaltado de sintaxis y números de línea",
+    "Consulta muestras de fuentes y el número de elementos de una carpeta"
+  ],
+  "SearchTerms": [
+    "vista previa",
+    "barra espaciadora",
+    "visor de imágenes",
+    "lector PDF",
+    "vídeo",
+    "Markdown",
+    "visor de fuentes"
+  ],
+  "Captions": {
+    "sunrise": "Selecciona una imagen en el Explorador de archivos y pulsa la barra espaciadora.",
+    "islands": "Usa las flechas en el Explorador para ver el siguiente PDF en la misma ventana.",
+    "video": "Pausa el vídeo y busca la escena en la barra de reproducción.",
+    "markdown": "Consulta un itinerario en Markdown con títulos y listas.",
+    "code": "Lee el código con resaltado de sintaxis y números de línea."
+  }
+}

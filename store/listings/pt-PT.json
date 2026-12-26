@@ -1,0 +1,37 @@
+{
+  "ShortDescription": "Selecione um ficheiro no Explorador de Ficheiros e prima a barra de espaço para o pré-visualizar. Use as setas para avançar.",
+  "Description": [
+    "Encontre a fotografia ou o PDF que procura sem ter de abrir cada ficheiro. Com o WinQuickLook, pode percorrer uma pasta e ver o conteúdo dos ficheiros na mesma janela.",
+    "Pode utilizar todas as funcionalidades do WinQuickLook gratuitamente e sem limite de tempo. Ao comprar a aplicação, apoia o seu desenvolvimento.",
+    "Inicie o WinQuickLook, selecione um único ficheiro no Explorador de Ficheiros ou no ambiente de trabalho e prima a barra de espaço. A pré-visualização acompanha a seleção à medida que usa as setas no Explorador.",
+    "Selecione Abrir para usar a aplicação habitual ou prima Esc para fechar a pré-visualização.",
+    "Os documentos do Office requerem um processador de pré-visualização compatível com o Windows. Alguns formatos de imagem e multimédia requerem codecs adicionais."
+  ],
+  "WhatsNew": [
+    "WinQuickLook 4.0\nA nova janela de pré-visualização ajusta-se ao tamanho das imagens, dos PDF e dos vídeos. Apresenta também a capa do álbum incorporada nos ficheiros de música.",
+    "A versão 4 requer o Windows 11 24H2 ou posterior em x64 ou ARM64."
+  ],
+  "Features": [
+    "Amplie imagens e PDF ou veja-os em ecrã inteiro",
+    "Percorra as páginas de um PDF com Page Up e Page Down",
+    "Reproduza áudio e vídeo, faça uma pausa ou avance para outro ponto",
+    "Leia Markdown formatado e código com realce de sintaxe e números de linha",
+    "Veja amostras de tipos de letra e o número de itens de uma pasta"
+  ],
+  "SearchTerms": [
+    "pré-visualizar ficheiros",
+    "barra de espaço",
+    "visualizador de imagens",
+    "leitor PDF",
+    "pré-visualização de vídeo",
+    "Markdown",
+    "tipos de letra"
+  ],
+  "Captions": {
+    "sunrise": "Selecione uma imagem no Explorador de Ficheiros e prima a barra de espaço.",
+    "islands": "Use as setas no Explorador para pré-visualizar o PDF seguinte na mesma janela.",
+    "video": "Coloque o vídeo em pausa e procure a cena na barra de reprodução.",
+    "markdown": "Consulte um itinerário em Markdown com títulos e listas.",
+    "code": "Veja o código com realce de sintaxe e números de linha."
+  }
+}
