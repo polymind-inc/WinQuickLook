@@ -43,6 +43,9 @@ WinQuickLook 4 requires **Windows 11 24H2 (build 26100) or later** on x64
 or ARM64. No separate .NET installation is needed. Earlier Store releases
 have different system requirements.
 
+See [GitHub Releases](https://github.com/polymind-inc/WinQuickLook/releases)
+for release notes.
+
 ### Option 1: Microsoft Store (Recommended)
 
 Get the app directly from the Microsoft Store for automatic updates:
@@ -67,13 +70,25 @@ winget install WinQuickLook --source msstore
 
 ## 🚀 Quick Start
 
-1. **Install & Launch** - Download WinQuickLook and launch the application
-2. **Browse Files** - Open any folder in Windows File Explorer
-3. **Select a File** - Click on any file you want to preview
-4. **Press <kbd>Space</kbd>** - Instantly preview the file content
-5. **Press <kbd>Esc</kbd>** - Close the preview and continue browsing
+1. Launch WinQuickLook. It runs in the system tray.
+2. Select a file in File Explorer and press <kbd>Space</kbd> to preview it.
+3. Use the arrow keys in Explorer to preview other files in the same window.
+4. Press <kbd>Space</kbd> again or <kbd>Esc</kbd> to close the preview.
 
-That's it! WinQuickLook will run in the background, ready whenever you need it.
+### Preview controls
+
+The window fits the selected image, video, SVG or first PDF page. Audio
+and video start when the preview appears. Use the playback controls to
+pause or seek.
+
+With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom
+images and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to
+navigate PDFs. **F11** toggles full screen. Press **Esc** once to leave
+full screen and again to close the preview.
+
+Right-click the tray icon and open **Settings** to choose the system, light
+or dark theme. The app remembers your choice. In the Store version, you can
+also turn on **Start at sign-in** here.
 
 ## 💡 Use Cases
 
@@ -82,26 +97,6 @@ That's it! WinQuickLook will run in the background, ready whenever you need it.
 - **Code Review** - Quickly check source code files without launching your IDE
 - **Media Preview** - Check video or audio content before opening in a full media player
 - **File Management** - Verify file contents while cleaning up folders
-
-## What's new in WinQuickLook 4
-
-WinQuickLook 4 uses WinUI 3. The window fits the selected image, video, SVG
-or first PDF page. Audio and video start when the preview appears. Use the
-Windows playback controls to pause or seek.
-
-Press **Space** in Explorer, then use the arrow keys to preview other files
-in the same window. Press **Space** again or **Esc** to close it.
-
-With focus in the preview, use **Ctrl + Plus** and **Ctrl + Minus** to zoom images
-and PDFs, **Ctrl + 0** to fit, and **Page Up** or **Page Down** to navigate PDFs.
-**F11** switches full screen on or off. **Esc** leaves full screen first.
-
-Right-click the tray icon and open **Settings** to choose the system, light
-or dark theme. The app remembers your choice. In the Store version, you can
-also turn on **Start at sign-in** here.
-
-The [release notes](docs/v4.0.0.md) cover text limits, web previews and
-changes from v3.11.11.
 
 ## 🤝 Contributing
 
