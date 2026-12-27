@@ -4,6 +4,8 @@ Work from the repository root in PowerShell 7 on Windows 11 24H2 or newer.
 CI installs the .NET 11 SDK. Use the Windows 11 SDK (26100) and an explicit
 x64 platform for local checks. The app also ships for ARM64.
 
+When creating a branch, follow [Branch Naming](CONTRIBUTING.md#branch-naming).
+
 ## Stable releases
 
 Follow [RELEASING.md](RELEASING.md) for a stable version. Use the requested

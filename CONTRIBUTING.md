@@ -7,6 +7,7 @@ We welcome bug reports, feature requests, translations, documentation and code
 changes. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 - [Report a bug or suggest a feature](#report-a-bug-or-suggest-a-feature)
+- [Branch Naming](#branch-naming)
 - [Build and test](#build-and-test)
 - [Choose regression checks](#choose-regression-checks)
 - [Measure preview performance](#measure-preview-performance)
@@ -30,11 +31,31 @@ If the problem depends on file contents, try to reproduce it with a small
 sample you can share publicly. Check screenshots and recordings for private
 file names, paths and document contents before posting.
 
+## Branch Naming
+
+Contributors and coding agents should create new work branches from `master`
+using `<type>/<short-description>`. Choose the type by the main purpose of
+the pull request.
+
+| Type | Use for | Example |
+| --- | --- | --- |
+| `feat` | New features and enhancements | `feat/add-epub-preview` |
+| `fix` | Bug fixes | `fix/restore-pdf-zoom` |
+| `docs` | Documentation changes | `docs/update-store-guide` |
+| `deps` | Dependency updates | `deps/update-windows-app-sdk` |
+| `chore` | Refactoring, tests, CI and other maintenance | `chore/simplify-preview-tests` |
+
+Use a short English description with only lowercase letters, digits and
+hyphens. Put issue numbers in the pull request description. Do not use
+tool or contributor prefixes such as `codex/` or `copilot/`.
+Automated dependency update tools such as Dependabot may keep their
+generated branch names.
+
 ## Build and test
 
-Create a branch from `master` for your change. Install the exact .NET 11 SDK
-version in [global.json](global.json) and the Windows 11 SDK (26100). Open
-PowerShell 7 at the repository root and run the same x64 Release checks as CI.
+Install the exact .NET 11 SDK version in [global.json](global.json) and
+the Windows 11 SDK (26100). Open PowerShell 7 at the repository root and
+run the same x64 Release checks as CI.
 
 ```powershell
 ./eng/Check.ps1
