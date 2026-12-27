@@ -55,11 +55,12 @@ public sealed class AdvancedPreviewTests
     {
         const string extensions = ".xsl .xslt .xsd .manifest .config .addin .xshd .wxs .wxi .wxl .proj .vbproj .ilproj " +
             ".booproj .build .xfrm .targets .xpt .xft .MAP .wsdl .disco .ps1xml .nuspec";
+        var documents = new DocumentPreviewHandler(new());
         foreach (var extension in extensions.Split(' '))
         {
             var context = new PreviewContext("sample" + extension, 60, default, default);
-            Assert.True(new DocumentPreviewHandler().CanHandle(context));
-            Assert.False(new DocumentPreviewHandler().CanHandle(context with { Size = null }));
+            Assert.True(documents.CanHandle(context));
+            Assert.False(documents.CanHandle(context with { Size = null }));
             Assert.True(new TextPreviewHandler().CanHandle(context));
             Assert.Equal(DocumentPreviewHandler.Format(".xml", "  <doc/>"), DocumentPreviewHandler.Format(extension, "  <doc/>"));
             Assert.Throws<System.IO.InvalidDataException>(() => DocumentPreviewHandler.Format(extension, "{\"version\":3}"));
@@ -72,7 +73,7 @@ public sealed class AdvancedPreviewTests
         foreach (var name in ".gitignore .gitattributes a.SH a.bat a.cmd a.patch a.diff a.boo a.atg a.tex".Split(' '))
         {
             var context = new PreviewContext(name, 50, default, default);
-            Assert.False(new DocumentPreviewHandler().CanHandle(context));
+            Assert.False(new DocumentPreviewHandler(new()).CanHandle(context));
             Assert.True(new TextPreviewHandler().CanHandle(context));
             Assert.False(new TextPreviewHandler().CanHandle(context with { Size = null }));
         }
@@ -94,7 +95,8 @@ public sealed class AdvancedPreviewTests
     [InlineData("web.woff2", typeof(FontPreviewHandler))]
     public void RoutesFilesButSkipsDirectories(string name, Type expected)
     {
-        IPreviewHandler[] handlers = [new DocumentPreviewHandler(), new FontPreviewHandler(new DocumentPreviewHandler()),
+        var host = new WebPreviewHost();
+        IPreviewHandler[] handlers = [new DocumentPreviewHandler(host), new FontPreviewHandler(host),
             new PdfPreviewHandler(), new MediaPreviewHandler()];
         var context = new PreviewContext(name, 100, default, default);
         Assert.IsType(expected, Assert.Single(handlers, handler => handler.CanHandle(context)));
@@ -112,7 +114,7 @@ public sealed class AdvancedPreviewTests
     public void FallsBackToTextForEmptyOrOversizedDocuments(string name, long size)
     {
         var context = new PreviewContext(name, size, default, default);
-        Assert.False(new DocumentPreviewHandler().CanHandle(context));
+        Assert.False(new DocumentPreviewHandler(new()).CanHandle(context));
         Assert.True(new TextPreviewHandler().CanHandle(context));
     }
 

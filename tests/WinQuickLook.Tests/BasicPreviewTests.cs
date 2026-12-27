@@ -191,10 +191,11 @@ public sealed class BasicPreviewTests : IDisposable
         File.WriteAllBytes(path, [0, 1, 2, 3]);
 
         var context = PreviewContext.Read(path);
-        if (new DocumentPreviewHandler().CanHandle(context))
+        var documents = new DocumentPreviewHandler(new());
+        if (documents.CanHandle(context))
         {
             await Assert.ThrowsAsync<InvalidDataException>(() =>
-                new DocumentPreviewHandler().CreateAsync(context, TestContext.Current.CancellationToken).AsTask());
+                documents.CreateAsync(context, TestContext.Current.CancellationToken).AsTask());
         }
 
         await Assert.ThrowsAsync<InvalidDataException>(() =>

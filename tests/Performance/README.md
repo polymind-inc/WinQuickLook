@@ -33,6 +33,22 @@ foreach ($path in $before, $after) {
 }
 ```
 
+For revisions supporting staged code updates, use the same build twice.
+The app reuses generated code previews by default. The measurement driver
+uses fresh controls as its baseline unless `-ReuseCode` is set. Only the
+instrumented build reads the benchmark switch.
+
+```powershell
+$build = ./tests/Performance/Build.ps1 -Revision HEAD
+$fresh = ./tests/Performance/Measure.ps1 -Build $build -Runs 3
+$reuse = ./tests/Performance/Measure.ps1 -Build $build -Runs 3 -ReuseCode
+```
+
+The mixed run checks all 49 expected updates at their individual positions
+(three for smoke). A missing update, a fallback during staging or reuse in the
+fresh run invalidates the comparison. The longest source group is six files,
+so this sequence cannot test the 24-display limit.
+
 The eight-item smoke run checks the desktop setup. Exclude it from comparisons.
 Use identical warm-up, power, display scale, refresh rate, theme, WebView2
 Runtime and background activity for comparisons. A new process starts each
@@ -60,7 +76,10 @@ WebView2 disk caches can stay warm. Repeat in reverse order if the result is clo
 - `InputToRequestMs` includes Explorer selection and debounce. `ReadDecodeMs`
   covers opening and decoding the file. `FormatMs`, `InitializeMs` and
   `NavigateMs` cover HTML generation, control construction through core
-  initialization and navigation through completion. `PresentationMs` measures
+  initialization and navigation through completion. Reused samples have
+  `StageMs` from script preparation to masking and `MaskedMs` until WinUI
+  restores opacity. These measure app operations, excluding any additional
+  delay in screen composition. `PresentationMs` measures
   session publication to visible content. Uninstrumented gaps include file
   metadata and layout preparation. Stage times need not sum to total latency.
 - `Idle` covers two seconds before Space. `Active` spans the 100 previews,
@@ -79,7 +98,7 @@ WebView2 disk caches can stay warm. Repeat in reverse order if the result is clo
 
 ## Decide before trying reuse
 
-Use the same post-#418 source baseline with fresh controls and with reuse,
+Compare fresh controls and reuse on the same instrumented build,
 changing only the feature under test. Repeat the baseline on the target
 machine before making the decision. Record at least three valid runs per
 variant. Keep these criteria fixed during the comparison. See the
@@ -96,6 +115,14 @@ variant. Keep these criteria fixed during the comparison. See the
 3. Investigate increases beyond the larger of the baseline range and 5%
    for code p95, first and second display, native switches, held-key delay,
    combined active CPU and peak and post-close private bytes. Check idle
-   CPU, handle counts and residual children. Reject stale content, extra
-   idle WebViews, accumulating resources or reproducible regressions before
-   adopting reuse. These are engineering thresholds, not confidence intervals.
+   CPU, handle counts and residual children. Reject stale content or extra
+   idle WebViews.
+4. If resources grow after close, repeat open and close cycles in one
+   process per mode. Document the cost, measured benefit and remaining
+   uncertainty before accepting a regression. Keep the original thresholds
+   for future comparisons.
+
+For [#421](Baseline.md#reuse-decision), we accepted higher post-close
+private bytes for faster code switching and lower CPU use. Ten cycles did
+not establish a memory plateau. Recheck that trend when evaluating changes
+to reuse or the WebView2 Runtime.

@@ -2,12 +2,12 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.UI;
+using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -19,8 +19,25 @@ using static Microsoft.UI.Reactor.Factories;
 
 namespace WinQuickLook.Components;
 
-internal static class WebPreview
+// Owns a single control. All transitions, including final Close, run on the UI thread.
+internal partial class WebPreview(WebPreviewHost host)
 {
+    private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Task _initialization = Task.CompletedTask;
+    private CancellationTokenSource? _loading;
+    private WebView2? _view;
+    private CoreWebView2? _core;
+    private HtmlAssets? _assets;
+    private bool _page;
+    private bool _closing;
+    private bool _started;
+    private ulong? _navigationId;
+
+    public bool IsInvalidated { get; private set; }
+    public event Action? Invalidated;
+
+    public Element Render() => XamlHost(() => _view!);
+
     // The 800 px column of a Markdown document with its padding, and the tallest text that gets a smaller window.
     private const double MarkdownWidth = 864;
     private const double MarkdownHeight = 720;
@@ -176,144 +193,272 @@ internal static class WebPreview
         throw new TimeoutException();
     }
 
-    public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
-        PreviewSize? size, CancellationToken token, byte[]? font = null)
+    public async Task<PreviewSize?> LoadAsync(WebDocument document, CancellationToken token)
     {
-        if (Encoding.UTF8.GetByteCount(html) >= 2_000_000)
-        {
-            throw new InvalidDataException("Document exceeds the WebView2 string limit.");
-        }
-
-        var view = new WebView2 { IsTabStop = false };
-        var page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
-        var markdown = context.Extension.ToLowerInvariant() is ".md" or ".markdown";
-        if (!page)
-        {
-            // Generated documents share the window surface. HTML files keep the browser's page color.
-            view.DefaultBackgroundColor = Colors.Transparent;
-        }
-
-        if (markdown)
-        {
-            // Lay out the text at its full column width to measure the height below.
-            (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
-        }
-
-        staging.Children.Add(view);
-
+        using var loading = CancellationTokenSource.CreateLinkedTokenSource(token);
+        _loading = loading;
+        var initializing = true;
         try
         {
-            await view.EnsureCoreWebView2Async().AsTask().WaitAsync(TimeSpan.FromSeconds(10), token);
-            token.ThrowIfCancellationRequested();
-
-            var core = view.CoreWebView2;
-            core.Settings.IsScriptEnabled = false;
-            core.Settings.AreHostObjectsAllowed = false;
-            core.Settings.IsWebMessageEnabled = false;
-            core.Settings.AreDevToolsEnabled = false;
-            core.Settings.AreDefaultContextMenusEnabled = false;
-            core.Settings.IsStatusBarEnabled = false;
-            core.NewWindowRequested += (_, args) => args.Handled = true;
-            core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
-            core.DownloadStarting += (_, args) => args.Cancel = true;
-            HtmlAssets? assets = null;
-            if ((page || markdown) && Path.GetDirectoryName(context.Path) is { } directory)
-            {
-                assets = new HtmlAssets(directory);
-                EnableAssets(core, assets);
-            }
-
-            Uri? fontUri = null;
-            if (font is not null)
-            {
-                fontUri = new Uri($"https://{Guid.NewGuid():N}.invalid/font");
-                EnableFont(core, fontUri, font);
-            }
-
-            var initial = true;
-            core.NavigationStarting += (sender, args) =>
-            {
-                args.Cancel = !initial || !(args.Uri == "about:blank" || args.Uri.StartsWith("data:text/html", StringComparison.Ordinal));
-                initial = false;
-                if (FragmentScript(assets, args.Uri) is { } script)
-                {
-                    _ = FollowFragmentAsync(sender, script);
-                }
-            };
-
-            void OnLoaded(object sender, RoutedEventArgs args) => ApplyTheme(view, args);
-
-            void ApplyTheme(FrameworkElement sender, object args)
-            {
-                var dark = sender.ActualTheme == ElementTheme.Dark;
-                core.Profile.PreferredColorScheme = dark
-                    ? CoreWebView2PreferredColorScheme.Dark
-                    : CoreWebView2PreferredColorScheme.Light;
-                if (page)
-                {
-                    _ = UpdatePageBackgroundAsync(core, dark);
-                }
-            }
-
-            AutomationProperties.SetName(view, context.Name);
-            view.Loaded += OnLoaded;
-
-            // Keep the current preview visible until navigation has replaced the blank page.
-            var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args) =>
-                ready.TrySetResult(args.IsSuccess);
-
-            core.NavigationCompleted += OnNavigationCompleted;
-            try
-            {
-                core.NavigateToString(Header(assets, fontUri) + html);
-                if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(10), token))
-                {
-                    throw new InvalidDataException("Unable to load the preview document.");
-                }
-            }
-            finally
-            {
-                core.NavigationCompleted -= OnNavigationCompleted;
-            }
-
-            if (page)
-            {
-                await RunAsync(core, PageBackground, token);
-            }
-            else if (markdown)
-            {
-                // Floating images can extend below the box of the body.
-                var text = await RunAsync(core,
-                    "Math.max(document.body.getBoundingClientRect().height, document.body.scrollHeight)", token);
-                size = FitMarkdown(text);
-                (view.Width, view.Height) = (double.NaN, double.NaN);
-            }
-            else if (font is not null)
-            {
-                await CheckFontAsync(core, token);
-            }
-
-            view.IsTabStop = true;
-            // Elements that have moved to another parent do not raise this event. The staging area stays in place.
-            staging.ActualThemeChanged += ApplyTheme;
-            return new PreviewSession(context, () => XamlHost(() => view), () =>
-            {
-                view.Loaded -= OnLoaded;
-                staging.ActualThemeChanged -= ApplyTheme;
-                view.Close();
-                return ValueTask.CompletedTask;
-            })
-            { Glyph = glyph, Detail = detail, PreferredSize = size };
+            _initialization = InitializeAsync(document.Context);
+            await _initialization.WaitAsync(TimeSpan.FromSeconds(10), loading.Token);
+            initializing = false;
+            loading.Token.ThrowIfCancellationRequested();
+            return await NavigateAsync(document, loading.Token);
         }
-        catch
+        catch (Exception ex) when (!token.IsCancellationRequested && (IsInvalidated || (initializing && IsDisconnected(ex))))
         {
-            view.Close();
-            throw;
+            throw new PreviewInvalidatedException(ex);
         }
         finally
         {
-            staging.Children.Remove(view);
+            _loading = null;
+            if (_view is { } view)
+            {
+                host.Staging.Children.Remove(view);
+            }
+        }
+    }
+
+    protected virtual async Task InitializeAsync(PreviewContext context)
+    {
+        var view = new WebView2 { IsTabStop = false };
+        _view = view;
+        view.CoreProcessFailed += OnProcessFailed;
+        _page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
+        if (!_page)
+        {
+            view.DefaultBackgroundColor = Colors.Transparent;
+        }
+
+        if (context.Extension.ToLowerInvariant() is ".md" or ".markdown")
+        {
+            (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
+        }
+
+        host.Staging.Children.Add(view);
+        Exception? error = null;
+        void OnInitialized(WebView2 sender, CoreWebView2InitializedEventArgs args) => error = args.Exception;
+
+        view.CoreWebView2Initialized += OnInitialized;
+        try
+        {
+            await view.EnsureCoreWebView2Async();
+            if (error is not null)
+            {
+                throw error;
+            }
+        }
+        finally
+        {
+            view.CoreWebView2Initialized -= OnInitialized;
+        }
+    }
+
+    protected virtual async Task<PreviewSize?> NavigateAsync(WebDocument document, CancellationToken token)
+    {
+        var (context, html, _, _, size, font) = document;
+        var view = _view!;
+        var page = _page;
+        var markdown = context.Extension.ToLowerInvariant() is ".md" or ".markdown";
+        var core = view.CoreWebView2;
+        _core = core;
+        core.Settings.IsScriptEnabled = false;
+        core.Settings.AreHostObjectsAllowed = false;
+        core.Settings.IsWebMessageEnabled = false;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.NewWindowRequested += (_, args) => args.Handled = true;
+        core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
+        core.DownloadStarting += (_, args) => args.Cancel = true;
+        HtmlAssets? assets = null;
+        if ((page || markdown) && Path.GetDirectoryName(context.Path) is { } directory)
+        {
+            assets = new HtmlAssets(directory);
+            _assets = assets;
+            EnableAssets(core, assets);
+        }
+
+        Uri? fontUri = null;
+        if (font is not null)
+        {
+            fontUri = new Uri($"https://{Guid.NewGuid():N}.invalid/font");
+            EnableFont(core, fontUri, font);
+        }
+
+        AutomationProperties.SetName(view, context.Name);
+        view.Loaded += OnLoaded;
+        core.NavigationStarting += OnNavigationStarting;
+
+        // Keep the current preview visible until navigation has replaced the blank page.
+        void OnNavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args) =>
+            Complete(args.NavigationId, args.IsSuccess);
+
+        core.NavigationCompleted += OnNavigationCompleted;
+        try
+        {
+            // Keep generated styles in the body so the next file can replace them.
+            if (document.Code)
+            {
+                html = "<body>" + html;
+            }
+
+            core.NavigateToString(Header(assets, fontUri) + html);
+            await WaitForNavigationAsync(token);
+        }
+        finally
+        {
+            core.NavigationCompleted -= OnNavigationCompleted;
+        }
+
+        if (page)
+        {
+            await RunAsync(core, PageBackground, token);
+        }
+        else if (markdown)
+        {
+            // Floating images can extend below the box of the body.
+            var text = await RunAsync(core,
+                "Math.max(document.body.getBoundingClientRect().height, document.body.scrollHeight)", token);
+            size = FitMarkdown(text);
+            (view.Width, view.Height) = (double.NaN, double.NaN);
+        }
+        else if (font is not null)
+        {
+            await CheckFontAsync(core, token);
+        }
+
+        token.ThrowIfCancellationRequested();
+        view.IsTabStop = true;
+        // Elements that move to another parent do not raise Loaded again.
+        host.Staging.ActualThemeChanged += ApplyTheme;
+        return size;
+    }
+
+    private void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
+    {
+        args.Cancel = !Start(args.NavigationId, args.Uri);
+        if (FragmentScript(_assets, args.Uri) is { } script)
+        {
+            _ = FollowFragmentAsync(sender, script);
+        }
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs args) => ApplyTheme(_view!, args);
+
+    private void ApplyTheme(FrameworkElement sender, object args)
+    {
+        if (IsInvalidated || _closing)
+        {
+            return;
+        }
+
+        var dark = sender.ActualTheme == ElementTheme.Dark;
+        _core!.Profile.PreferredColorScheme = dark
+            ? CoreWebView2PreferredColorScheme.Dark
+            : CoreWebView2PreferredColorScheme.Light;
+        if (_page)
+        {
+            _ = UpdatePageBackgroundAsync(_core, dark);
+        }
+    }
+
+    // Initialization can fail without a process notification. Only explicit
+    // connection loss qualifies, never permission, configuration or timeout errors.
+    private static bool IsDisconnected(Exception ex) => ex is not OperationCanceledException && ex.HResult is
+        unchecked((int)0x80010108) or // RPC_E_DISCONNECTED
+        unchecked((int)0x80010007) or // RPC_E_SERVER_DIED
+        unchecked((int)0x80010012) or // RPC_E_SERVER_DIED_DNE
+        unchecked((int)0x800706BA) or // RPC_S_SERVER_UNAVAILABLE
+        unchecked((int)0x8007042B);   // ERROR_PROCESS_ABORTED
+
+    internal bool Start(ulong id, string uri)
+    {
+        if (_started)
+        {
+            return false;
+        }
+
+        _started = true;
+        if (uri != "about:blank" && !uri.StartsWith("data:text/html", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        _navigationId = id;
+        return true;
+    }
+
+    internal void Complete(ulong id, bool success)
+    {
+        if (_navigationId == id)
+        {
+            _ready.TrySetResult(success);
+        }
+    }
+
+    internal async Task WaitForNavigationAsync(CancellationToken token)
+    {
+        if (!await _ready.Task.WaitAsync(TimeSpan.FromSeconds(10), token) || IsInvalidated)
+        {
+            throw new InvalidDataException("Unable to load the preview document.");
+        }
+    }
+
+    private void OnProcessFailed(WebView2 sender, CoreWebView2ProcessFailedEventArgs args) =>
+        ProcessFailed(args.ProcessFailedKind);
+
+    internal void ProcessFailed(CoreWebView2ProcessFailedKind kind)
+    {
+        if (_closing || IsInvalidated || kind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or
+            CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive))
+        {
+            return;
+        }
+
+        IsInvalidated = true;
+        _loading?.Cancel();
+        Invalidated?.Invoke();
+    }
+
+    public async ValueTask CloseAsync()
+    {
+        if (_closing)
+        {
+            return;
+        }
+
+        _closing = true;
+        Invalidated = null;
+        // Cancelling the wait does not stop controller creation.
+        await _initialization.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        Close();
+    }
+
+    protected virtual void Close()
+    {
+        if (_view is not { } view)
+        {
+            return;
+        }
+
+        try
+        {
+            host.Staging.ActualThemeChanged -= ApplyTheme;
+            view.Loaded -= OnLoaded;
+            view.CoreProcessFailed -= OnProcessFailed;
+            if (_core is { } core)
+            {
+                core.NavigationStarting -= OnNavigationStarting;
+            }
+        }
+        finally
+        {
+            _view = null;
+            _core = null;
+            _assets = null;
+            view.Close();
         }
     }
 

@@ -15,6 +15,9 @@ internal readonly record struct PreviewSize(double Width, double Height, Preview
     public static PreviewSize Audio => new(520, 540);
 }
 
+// A handler lost its backing resource before it could return a session.
+internal sealed class PreviewInvalidatedException(Exception cause) : Exception("Preview unavailable.", cause);
+
 internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
 {
     private Func<ValueTask>? _cleanup = cleanup;
@@ -22,8 +25,40 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public PreviewContext Context { get; } = context;
 
+    public bool IsInvalidated { get; private set; }
+
+    public event Action? Invalidated;
+
+    public void Invalidate()
+    {
+        if (!IsInvalidated)
+        {
+            IsInvalidated = true;
+            Invalidated?.Invoke();
+            Invalidated = null;
+        }
+    }
+
     // Selecting A again before B loads must not reuse A's disposed XamlHost.
     public string RenderKey { get; } = Guid.NewGuid().ToString("N");
+
+    private string? _visualKey;
+    public string VisualKey => _visualKey ?? RenderKey;
+
+    public bool IsAttached => _detached is { Task.IsCompleted: false };
+
+    public PreviewTransition? Transition { get; set; }
+
+    // Reactor keeps the attachment alive across an in-place update. Only its
+    // final owner waits for the original effect's cleanup and releases the view.
+    public void TransferVisualTo(PreviewSession next)
+    {
+        next._visualKey = VisualKey;
+        next._detached = _detached;
+        next._cleanup = _cleanup;
+        _detached = null;
+        _cleanup = null;
+    }
 
     public Action? StartPlayback { get; init; }
 
@@ -50,6 +85,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public async ValueTask DisposeAsync()
     {
+        Invalidated = null;
         if (Interlocked.Exchange(ref _cleanup, null) is not { } release)
         {
             return;

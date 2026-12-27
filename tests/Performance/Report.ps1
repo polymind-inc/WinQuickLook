@@ -68,6 +68,19 @@ function Get-PerformanceSummary($Results) {
     }
 }
 
+# The mixed sequence never reaches the 24-display limit. Check every index
+# so an accidental fallback or two identical configurations cannot pass.
+function Assert-CodeReuse($Rows, [bool]$Enabled) {
+    $previousCode = $false
+    foreach ($row in $Rows) {
+        $code = $row.Type -eq 'cs'
+        if ($row.Reused -ne ($Enabled -and $previousCode -and $code)) {
+            throw "Unexpected reuse at sample $($row.Index)."
+        }
+        $previousCode = $code
+    }
+}
+
 function Get-PreviewMeasurement($InputRecord, [string]$Trace) {
     $times = @{}
     foreach ($pair in ($Trace.Split(' ') | Select-Object -Skip 1)) {
@@ -83,6 +96,11 @@ function Get-PreviewMeasurement($InputRecord, [string]$Trace) {
         [Math]::Round(($times[$To] - $times[$From]) * 1000.0 / [Diagnostics.Stopwatch]::Frequency, 3)
     }
     $web = $InputRecord.Type -ne 'txt'
+    $reused = $times.ContainsKey('Reused')
+    if ($reused -ne $times.ContainsKey('Stage') -or
+        ($reused -and ($InputRecord.Type -ne 'cs' -or $times.ContainsKey('Initialize')))) {
+        throw "Incomplete or conflicting reuse trace for sample $($InputRecord.Index)."
+    }
     [pscustomobject]@{
         Index = $InputRecord.Index
         Type = $InputRecord.Type
@@ -90,8 +108,11 @@ function Get-PreviewMeasurement($InputRecord, [string]$Trace) {
         InputToRequestMs = Get-Interval Input Request
         ReadDecodeMs = Get-Interval Read Decoded
         FormatMs = if ($web) { Get-Interval Format Formatted }
-        InitializeMs = if ($web) { Get-Interval Initialize Initialized }
-        NavigateMs = if ($web) { Get-Interval Navigate Navigated }
+        Reused = $reused
+        StageMs = if ($reused) { Get-Interval Stage Masked }
+        MaskedMs = if ($reused) { Get-Interval Masked Reused }
+        InitializeMs = if ($web -and !$reused) { Get-Interval Initialize Initialized }
+        NavigateMs = if ($web -and !$reused) { Get-Interval Navigate Navigated }
         PresentationMs = Get-Interval Ready Visible
     }
 }

@@ -80,3 +80,36 @@ try {
 } catch {
     if ($_.Exception.Message -notlike 'Invalid Format*') { throw }
 }
+
+$trace = '0 Request=10 Read=20 Decoded=30 Format=40 Formatted=50 Stage=60 Masked=70 Reused=80 Ready=90'
+$row = Get-PreviewMeasurement $record $trace
+if (!$row.Reused -or $null -eq $row.StageMs -or $null -eq $row.MaskedMs -or
+    $null -ne $row.InitializeMs -or $null -ne $row.NavigateMs) {
+    throw 'Incorrect timing for an in-place update.'
+}
+foreach ($bad in $trace.Replace(' Reused=80', ''), "$trace Initialize=35") {
+    try {
+        Get-PreviewMeasurement $record $bad
+        throw 'Accepted an incomplete or conflicting update.'
+    } catch {
+        if ($_.Exception.Message -notlike 'Incomplete or conflicting*') { throw }
+    }
+}
+
+$rows = foreach ($sample in $mixed) {
+    $i = $sample.Index
+    [pscustomobject]@{ Index = $i; Type = $sample.Type; Reused = $i -gt 0 -and ($i % 10) -in 0, 1, 2, 3, 9 }
+}
+Assert-CodeReuse $rows $true
+if (@($rows | Where-Object Reused).Count -ne 49) { throw 'Expected 49 reused views.' }
+foreach ($enabled in $true, $false) {
+    $rows[1].Reused = $false
+    try {
+        Assert-CodeReuse $rows $enabled
+        throw 'Accepted unexpected reuse.'
+    } catch {
+        if ($_.Exception.Message -notlike 'Unexpected reuse at sample*') { throw }
+    }
+}
+foreach ($row in $rows) { $row.Reused = $false }
+Assert-CodeReuse $rows $false

@@ -4,6 +4,7 @@
 param(
     [Parameter(Mandatory)][string]$Build,
     [ValidateRange(1, 20)][int]$Runs = 3,
+    [switch]$ReuseCode,
     [switch]$Smoke
 )
 
@@ -15,6 +16,9 @@ if ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64' -or [
     throw 'Run from x64 PowerShell on x64 Windows.'
 }
 $Build = (Resolve-Path -LiteralPath $Build).Path
+if ($ReuseCode -and !(Test-Path -LiteralPath "$Build/reuse.txt")) {
+    throw 'This build has no code reuse probes.'
+}
 $commit = Get-Content -LiteralPath "$Build/commit.txt"
 $exe = (Get-Item -LiteralPath "$Build/app/WinQuickLook.exe").FullName
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
@@ -111,6 +115,7 @@ function Invoke-PreviewSequence([string]$Scenario, [int]$Run) {
         $start.WindowStyle = 'Hidden'
         $start.Environment['WQL_PERF_FOLDER'] = $folder.FullName
         $start.Environment['WQL_PERF_LOG'] = $log
+        $start.Environment['WINQUICKLOOK_REUSE_CODE_VIEWS'] = if ($ReuseCode) { '1' } else { '0' }
         $app = [Diagnostics.Process]::Start($start)
         $resources = [PreviewResources]::new($app)
         $shell.Explore($folder.FullName)
@@ -154,6 +159,7 @@ function Invoke-PreviewSequence([string]$Scenario, [int]$Run) {
             if (!$line -or !$line.StartsWith("$($record.Index) ")) { throw 'Unexpected preview order.' }
             Get-PreviewMeasurement $record $line
         }
+        Assert-CodeReuse $rows ([bool]$ReuseCode)
         [pscustomobject]@{
             Scenario = $Scenario; Run = $Run; Idle = $idle; Active = $active; Closed = $closed
             FirstMs = $rows[0].VisibleMs; SecondMs = $rows[1].VisibleMs; HeldLastMs = $heldMs
@@ -178,6 +184,7 @@ function Invoke-PreviewSequence([string]$Scenario, [int]$Run) {
 $shell = New-Object -ComObject Shell.Application
 $output = (New-Item -ItemType Directory -Path "$Build/run-$([guid]::NewGuid())").FullName
 $metadata = [ordered]@{
+    ReuseCode = [bool]$ReuseCode
     Commit = $commit; Build = 'x64 Release Native AOT'; Windows = [Environment]::OSVersion.Version.ToString()
     UBR = (Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion').UBR
     Runtime = Get-WebView2RuntimeVersion
