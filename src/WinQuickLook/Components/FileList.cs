@@ -49,16 +49,17 @@ internal static class FileList
         return style;
     }
 
-    private static Element Row(ListingItem item)
+    // The rows are fixed for the lifetime of a preview. ZIP paths can repeat.
+    private static Element Row(ListingItem item, int index)
     {
         var size = item.Size is { } bytes ? PreviewWindow.FormatSize(bytes) : null;
+        var name = Strings.Format(item.IsFolder ? "FolderItem" : "FileItem", item.Name);
         return Line(item.Depth, item.IsFolder ? "\uE8B7" : Glyph(item.Name),
             item.IsFolder ? Theme.AccentText : Theme.SecondaryText, item.Name, Theme.PrimaryText, size)
-            .AutomationName(size is null ? item.Name : $"{item.Name}, {size}")
-            .HierarchyLevel(item.Depth + 1).ToolTip(item.Path).WithKey(item.Path);
+            .AutomationName(size is null ? name : $"{name}, {size}")
+            .HierarchyLevel(item.Depth + 1).ToolTip(item.Path).WithKey($"item-{index}");
     }
 
-    // No path starts with a slash, so this key is unique.
     private static Element More(string text) =>
         Line(0, "\uE712", Theme.SecondaryText, text, Theme.SecondaryText, null).AutomationName(text).WithKey("/more");
 

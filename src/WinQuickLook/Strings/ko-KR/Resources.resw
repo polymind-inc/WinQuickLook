@@ -47,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>어둡게</value></data>
   <data name="Loading" xml:space="preserve"><value>미리 보기 불러오는 중</value></data>
   <data name="FullScreen" xml:space="preserve"><value>전체 화면 전환</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, 폴더</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, 파일</value></data>
 </root>

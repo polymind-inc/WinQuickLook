@@ -47,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Escuro</value></data>
   <data name="Loading" xml:space="preserve"><value>Carregando visualização</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Alternar tela cheia</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, pasta</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, arquivo</value></data>
 </root>

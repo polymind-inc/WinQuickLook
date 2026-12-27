@@ -16,6 +16,13 @@ internal sealed class ZipPreviewHandler : IPreviewHandler
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
+        // Even an empty archive needs an end record. A zero-byte file would pass the text probe.
+        if (context.Size == 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return FilePreviewHandler.CreateSummary(context);
+        }
+
         var (items, shown, count) = await Task.Run(async () =>
         {
             var (entries, total) = await ZipDirectory.ReadAsync(context.Path, cancellationToken);

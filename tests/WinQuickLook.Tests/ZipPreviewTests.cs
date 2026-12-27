@@ -1,7 +1,9 @@
 ﻿using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -61,6 +63,61 @@ public sealed class ZipPreviewTests : IDisposable
 
         Assert.Single(_folder.GetFileSystemInfos());
         AssertReleased();
+    }
+
+    [Fact]
+    public async Task UnflaggedNamesUseCp437EvenWhenTheBytesAreValidUtf8()
+    {
+        var cp437 = CodePagesEncodingProvider.Instance.GetEncoding(437)!;
+        using (var zip = ZipFile.Open(ArchivePath, ZipArchiveMode.Create, cp437))
+        {
+            zip.CreateEntry("café.txt");
+            // C3 A9 is also the UTF-8 encoding of é.
+            zip.CreateEntry("├⌐.txt");
+        }
+
+        var (entries, _) = await ZipDirectory.ReadAsync(ArchivePath, TestContext.Current.CancellationToken);
+        Assert.Equal((string[])["café.txt", "├⌐.txt"], entries.Select(entry => entry.Path));
+        AssertReleased();
+    }
+
+    [Fact]
+    public async Task ReadsZip64SizeAfterAnUnrelatedExtraField()
+    {
+        const long size = (1L << 32) + 123;
+        WriteZip64Entry([0x34, 0x12, 1, 0, 0xff, 1, 0, 8, 0, 123, 0, 0, 0, 1, 0, 0, 0]);
+        var (entries, _) = await ZipDirectory.ReadAsync(ArchivePath, TestContext.Current.CancellationToken);
+        Assert.Equal(size, Assert.Single(entries).Size);
+        AssertReleased();
+    }
+
+    [Theory]
+    [InlineData("")] // Missing
+    [InlineData("0100080001")] // Declared size exceeds the extra field
+    [InlineData("010001000100000000000000")] // Short field followed by unrelated data
+    [InlineData("010008000000000000000080")] // Outside Int64
+    public async Task RejectsInvalidZip64Sizes(string hex)
+    {
+        WriteZip64Entry(Convert.FromHexString(hex));
+        await Assert.ThrowsAsync<InvalidDataException>(() => ZipDirectory.ReadAsync(ArchivePath, TestContext.Current.CancellationToken));
+        AssertReleased();
+    }
+
+    private void WriteZip64Entry(byte[] extra)
+    {
+        // Reserve space in the central directory without writing a multi-gigabyte file.
+        using (var zip = ZipFile.Open(ArchivePath, ZipArchiveMode.Create))
+        {
+            zip.CreateEntry("a").Comment = new string('x', extra.Length);
+        }
+
+        var bytes = File.ReadAllBytes(ArchivePath);
+        var header = bytes.AsSpan(bytes.AsSpan().IndexOf("PK\x01\x02"u8));
+        BinaryPrimitives.WriteUInt32LittleEndian(header[24..], uint.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[30..], (ushort)extra.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[32..], 0);
+        extra.CopyTo(header[47..]);
+        File.WriteAllBytes(ArchivePath, bytes);
     }
 
     [Fact]
@@ -146,11 +203,33 @@ public sealed class ZipPreviewTests : IDisposable
         using (File.Open(ArchivePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
             await service.ShowAsync(ArchivePath);
-            Assert.Equal(PreviewSize.Summary, service.Session?.PreferredSize);
+            Assert.Equal(PreviewSize.Warning, service.Session?.PreferredSize);
             await service.CloseAsync();
         }
 
         AssertReleased();
+    }
+
+    [Fact]
+    public async Task ZeroByteZipShowsAWarningBeforeTextFallback()
+    {
+        File.WriteAllBytes(ArchivePath, []);
+        var service = new PreviewService(new ZipPreviewHandler(), new TextPreviewHandler(fallback: true));
+        await service.ShowAsync(ArchivePath);
+        Assert.Equal(PreviewSize.Warning, service.Session?.PreferredSize);
+        await service.CloseAsync();
+        AssertReleased();
+    }
+
+    [Theory]
+    [InlineData("broken.ZIP", false, true)]
+    [InlineData("directory.zip", true, false)]
+    [InlineData("unknown.bin", false, false)]
+    public async Task FileSystemFallbackWarnsOnlyForZipFiles(string name, bool folder, bool warning)
+    {
+        var context = new PreviewContext(name, folder ? null : 10, default, default);
+        await using var session = await new FileSystemHandler().CreateAsync(context, TestContext.Current.CancellationToken);
+        Assert.Equal(warning ? PreviewSize.Warning : PreviewSize.Summary, session.PreferredSize);
     }
 
     [Fact]
@@ -183,10 +262,17 @@ public sealed class ZipPreviewTests : IDisposable
     }
 
     [Fact]
-    public void MergesAFileAndFolderWithTheSameArchivePath()
+    public void PreservesFilesThatShareAPathWithAFolderOrAnotherFile()
     {
-        Assert.Equal([new ListingItem("a", "a", true, null), new ListingItem("b", "a/b", false, 2, 1)],
-            ListingItem.FromArchive(((string, long?)[])[("a", 1), ("a/", 0), ("a/b", 2), ("a/b", 2)]));
+        (string, long?)[] entries = [("a", 1), ("a/", 0), ("a/b", 2), ("a/b", 3), ("a/b", 3)];
+        Assert.Equal(
+        [
+            new ListingItem("a", "a", true, null),
+            new ListingItem("b", "a/b", false, 2, 1),
+            new ListingItem("b", "a/b", false, 3, 1),
+            new ListingItem("b", "a/b", false, 3, 1),
+            new ListingItem("a", "a", false, 1)
+        ], ListingItem.FromArchive(entries));
     }
 
     [Fact]

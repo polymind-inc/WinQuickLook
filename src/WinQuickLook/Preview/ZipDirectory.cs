@@ -20,6 +20,7 @@ internal static class ZipDirectory
     private const int Zip64EndSize = 56;
     private const int LocatorSize = 20;
     private static readonly Encoding s_utf8 = new UTF8Encoding(false, true);
+    private static readonly Encoding s_cp437 = CodePagesEncodingProvider.Instance.GetEncoding(437)!;
 
     public static async Task<((string Path, long? Size)[] Entries, long Count)> ReadAsync(string path, CancellationToken token)
     {
@@ -110,7 +111,8 @@ internal static class ZipDirectory
             }
 
             var nameLength = ReadUInt16LittleEndian(data[28..]);
-            var entrySize = HeaderSize + nameLength + ReadUInt16LittleEndian(data[30..]) + ReadUInt16LittleEndian(data[32..]);
+            var extraLength = ReadUInt16LittleEndian(data[30..]);
+            var entrySize = HeaderSize + nameLength + extraLength + ReadUInt16LittleEndian(data[32..]);
             if (nameLength == 0 || entrySize > size)
             {
                 throw new InvalidDataException();
@@ -122,16 +124,17 @@ internal static class ZipDirectory
             }
 
             var bytes = data.Slice(HeaderSize, nameLength);
-            var utf8 = (ReadUInt16LittleEndian(data[8..]) & 0x800) != 0;
-            var name = DecodeName(bytes, utf8).Replace('\\', '/');
+            var encoding = (ReadUInt16LittleEndian(data[8..]) & 0x800) != 0 ? s_utf8 : s_cp437;
+            var name = encoding.GetString(bytes).Replace('\\', '/');
             if (name.AsSpan().TrimEnd('/').IsEmpty || name.AsSpan().ContainsAnyInRange('\0', '\x1f'))
             {
                 throw new InvalidDataException();
             }
 
-            // ZIP64 keeps a size that does not fit here in an extra field.
             var length = ReadUInt32LittleEndian(data[24..]);
-            entries.Add((name, length == uint.MaxValue ? null : length));
+            entries.Add((name, length == uint.MaxValue
+                ? ReadZip64Size(data.Slice(HeaderSize + nameLength, extraLength))
+                : length));
             data = data[entrySize..];
             size -= entrySize;
         }
@@ -145,16 +148,33 @@ internal static class ZipDirectory
         return entries.ToArray();
     }
 
-    private static string DecodeName(ReadOnlySpan<byte> bytes, bool utf8)
+    private static long ReadZip64Size(ReadOnlySpan<byte> extra)
     {
-        try
+        // APPNOTE 4.5.3 puts the uncompressed size first when its 32-bit field is saturated.
+        while (extra.Length >= 4)
         {
-            return s_utf8.GetString(bytes);
+            var id = ReadUInt16LittleEndian(extra);
+            var length = ReadUInt16LittleEndian(extra[2..]);
+            extra = extra[4..];
+            if (length > extra.Length)
+            {
+                throw new InvalidDataException();
+            }
+
+            if (id == 0x0001)
+            {
+                if (length < sizeof(long))
+                {
+                    throw new InvalidDataException();
+                }
+
+                var size = ReadInt64LittleEndian(extra);
+                return size >= 0 ? size : throw new InvalidDataException();
+            }
+
+            extra = extra[length..];
         }
-        catch (DecoderFallbackException) when (!utf8)
-        {
-            // Older Windows archivers often use the current ANSI code page without a UTF-8 flag.
-            return (CodePagesEncodingProvider.Instance.GetEncoding(0) ?? Encoding.UTF8).GetString(bytes);
-        }
+
+        throw new InvalidDataException();
     }
 }

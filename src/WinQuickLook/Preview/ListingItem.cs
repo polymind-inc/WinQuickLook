@@ -42,9 +42,14 @@ internal sealed record ListingItem(string Name, string Path, bool IsFolder, long
         foreach (var group in entries.GroupBy(entry => Segment(entry.Path, start)))
         {
             var end = start + group.Key.Length;
+            // A file can share its name with a directory or another file in the same archive.
+            foreach (var entry in group.Where(entry => entry.Path.Length == end))
+            {
+                level.Add(new ListingItem(group.Key, entry.Path, false, entry.Size, depth));
+            }
+
             if (!group.Any(entry => entry.Path.Length > end))
             {
-                level.Add(new ListingItem(group.Key, group.First().Path, false, group.Last().Size, depth));
                 continue;
             }
 

@@ -47,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Donker</value></data>
   <data name="Loading" xml:space="preserve"><value>Voorbeeld laden</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Volledig scherm in- of uitschakelen</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, map</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, bestand</value></data>
 </root>

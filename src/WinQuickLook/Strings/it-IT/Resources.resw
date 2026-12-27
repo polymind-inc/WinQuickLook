@@ -47,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Scuro</value></data>
   <data name="Loading" xml:space="preserve"><value>Caricamento anteprima</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Attiva o disattiva la modalità a schermo intero</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, cartella</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, file</value></data>
 </root>

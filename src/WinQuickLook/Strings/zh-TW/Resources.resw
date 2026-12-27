@@ -47,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>深色</value></data>
   <data name="Loading" xml:space="preserve"><value>正在載入預覽</value></data>
   <data name="FullScreen" xml:space="preserve"><value>切換全螢幕模式</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}，資料夾</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}，檔案</value></data>
 </root>

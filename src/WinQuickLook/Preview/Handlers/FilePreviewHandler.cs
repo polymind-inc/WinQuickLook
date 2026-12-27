@@ -19,8 +19,13 @@ internal sealed class FilePreviewHandler : IPreviewHandler
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
         var (type, image) = await ReadSummaryAsync(context, cancellationToken);
-        // ZipPreviewHandler and the content probes have already rejected this archive.
-        var unreadable = ZipPreviewHandler.Supports(context.Extension);
+        return CreateSummary(context, type, image);
+    }
+
+    // Keep the warning even when the Shell cannot supply a display type or thumbnail.
+    internal static PreviewSession CreateSummary(PreviewContext context, string? type = null, BitmapImage? image = null)
+    {
+        var unreadable = !context.IsDirectory && ZipPreviewHandler.Supports(context.Extension);
         return new PreviewSession(context, () => unreadable
             ? FileSummary.RenderWarning(context, type, image, Strings.Get("ArchiveUnavailable"))
             : FileSummary.Render(context, type, image))

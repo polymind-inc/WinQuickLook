@@ -47,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Oscuro</value></data>
   <data name="Loading" xml:space="preserve"><value>Cargando vista previa</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Alternar pantalla completa</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, carpeta</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, archivo</value></data>
 </root>
