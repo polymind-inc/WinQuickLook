@@ -28,6 +28,21 @@ the incoming one until its visual detaches. Failed or busy views cannot
 take a second update. No idle spare is retained. Markdown, HTML and
 font previews have independent controls.
 
+## WebView2 process recovery
+
+A browser exit, main renderer exit or unresponsive main renderer triggers
+one fresh attempt for the current preview. This also applies when the first
+navigation cannot finish. A second failure uses the next eligible handler.
+An old view cannot restart a preview after a selection change or close.
+
+In Windows Sandbox, a diagnostic build simulated a process failure during
+initial navigation and recovered the highlighted C# preview. A second
+failure selected plain text. We also stopped the test browser or renderer
+after publication. Fresh C#, reused C# and HTML previews recovered without
+another selection. Stopping the replacement renderer selected plain text
+without creating a third control. Both slots were available at shutdown
+in all seven cases.
+
 ## Tray exit and DOM regression tests
 
 Tray exit waits for both WebView2 slots after canceling the preview. This

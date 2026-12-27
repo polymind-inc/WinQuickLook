@@ -51,7 +51,7 @@ internal sealed class WebPreview
     }
 
     private readonly WebView2 _view = new();
-    private bool _failed;
+    private readonly WebNavigation _navigation = new();
 
     private static void Configure(CoreWebView2 core)
     {
@@ -71,40 +71,6 @@ internal sealed class WebPreview
         CoreWebView2ProcessFailedKind.BrowserProcessExited or
         CoreWebView2ProcessFailedKind.RenderProcessExited or
         CoreWebView2ProcessFailedKind.RenderProcessUnresponsive;
-
-    internal sealed class Navigation
-    {
-        private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private bool _started;
-        private ulong? _id;
-
-        public Task<bool> Ready => _ready.Task;
-
-        public bool Start(ulong id, string uri)
-        {
-            if (_started)
-            {
-                return false;
-            }
-
-            _started = true;
-            if (uri != "about:blank" && !uri.StartsWith("data:text/html", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            _id = id;
-            return true;
-        }
-
-        public void Complete(ulong id, bool success)
-        {
-            if (id == _id)
-            {
-                _ready.TrySetResult(success);
-            }
-        }
-    }
 
     // The 800 px column of a Markdown document with its padding, and the tallest text that gets a smaller window.
     private const double MarkdownWidth = 864;
@@ -341,7 +307,7 @@ internal sealed class WebPreview
                 EnableFont(core, fontUri, font);
             }
 
-            var navigation = new Navigation();
+            var navigation = _navigation;
             void OnNavigationStarting(CoreWebView2 sender, CoreWebView2NavigationStartingEventArgs args)
             {
                 args.Cancel = !navigation.Start(args.NavigationId, args.Uri);
@@ -365,8 +331,13 @@ internal sealed class WebPreview
                 }
             }
 
-            void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args) =>
-                _failed |= InvalidatesDocument(args.ProcessFailedKind);
+            void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args)
+            {
+                if (InvalidatesDocument(args.ProcessFailedKind))
+                {
+                    navigation.ProcessFailed();
+                }
+            }
 
             AutomationProperties.SetName(view, context.Name);
             unsubscribe = () =>
@@ -402,7 +373,7 @@ internal sealed class WebPreview
                 core.NavigationCompleted -= OnNavigationCompleted;
             }
 
-            if (_failed)
+            if (_navigation.Failed)
             {
                 throw new InvalidDataException("The preview process failed.");
             }
@@ -432,18 +403,23 @@ internal sealed class WebPreview
             if (code)
             {
                 var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync,
-                    () => view.Visibility = Visibility.Collapsed, () => _failed, RevealCodeAsync);
+                    () => view.Visibility = Visibility.Collapsed, navigation, RevealCodeAsync);
                 return source.CreateSession(context, detail, glyph, size);
             }
 
             return new PreviewSession(context, () => XamlHost(() => view), CloseAsync)
-            { Glyph = glyph, Detail = detail, PreferredSize = size };
+            { Glyph = glyph, Detail = detail, PreferredSize = size, Navigation = navigation };
         }
-        catch
+        catch (Exception ex)
         {
             // Canceling or timing out the wait does not stop controller creation.
             // Detach immediately, but let the UI thread close the eventual controller.
             _ = CloseAsync();
+            if (_navigation.Failed && !token.IsCancellationRequested)
+            {
+                throw new WebProcessFailedException(ex);
+            }
+
             throw;
         }
         finally
@@ -482,8 +458,8 @@ internal sealed class WebPreview
     private async Task UpdateCodeAsync(string name, string html, CancellationToken token)
     {
         var core = _view.CoreWebView2;
-        if (_failed || core.CanGoBack || core.CanGoForward ||
-            await RunAsync(core, StageCode(html), token) != "true" || _failed)
+        if (_navigation.Failed || core.CanGoBack || core.CanGoForward ||
+            await RunAsync(core, StageCode(html), token) != "true" || _navigation.Failed)
         {
             throw new InvalidDataException("Unable to stage the source preview.");
         }
@@ -515,7 +491,7 @@ internal sealed class WebPreview
         }
 
         token.ThrowIfCancellationRequested();
-        if (_failed || await RunAsync(_view.CoreWebView2, CommitCode, token) != "true" || _failed)
+        if (_navigation.Failed || await RunAsync(_view.CoreWebView2, CommitCode, token) != "true" || _navigation.Failed)
         {
             throw new InvalidDataException("Unable to commit the source preview.");
         }

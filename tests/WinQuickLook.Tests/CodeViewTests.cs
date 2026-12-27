@@ -232,16 +232,27 @@ public sealed class CodeViewTests
         Assert.DoesNotContain("</script>", script);
     }
 
+    [Fact]
+    public async Task ProcessFailureEndsNavigationWithoutWaitingForCompletion()
+    {
+        var navigation = new WebNavigation();
+        Assert.True(navigation.Start(1, "about:blank"));
+        navigation.ProcessFailed();
+        Assert.False(await navigation.Ready.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        navigation.Complete(1, true);
+        Assert.False(await navigation.Ready);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task OnlyTheCurrentNavigationCanCompleteTheRequest(bool success)
     {
-        var previous = new WebPreview.Navigation();
+        var previous = new WebNavigation();
         Assert.True(previous.Start(1, "about:blank"));
-        var current = new WebPreview.Navigation();
+        var current = new WebNavigation();
         current.Complete(1, true);
-        var blocked = new WebPreview.Navigation();
+        var blocked = new WebNavigation();
         Assert.False(blocked.Start(2, "https://example.invalid"));
         Assert.False(blocked.Start(3, "about:blank"));
         Assert.True(current.Start(3, "about:blank"));

@@ -265,6 +265,102 @@ public sealed class PreviewServiceTests
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task WebProcessFailureBeforePublicationRetriesOnceBeforeFallback(bool returnedSession, bool failAgain)
+    {
+        var closes = 0;
+        var attempts = 0;
+        var web = new Handler((context, _) =>
+        {
+            var navigation = new WebNavigation();
+            if (++attempts == 1 || failAgain)
+            {
+                if (!returnedSession)
+                {
+                    throw new WebProcessFailedException();
+                }
+
+                navigation.ProcessFailed();
+            }
+
+            var view = TestCodeView.Create(close: () => closes++, navigation: navigation);
+            return ValueTask.FromResult(view.CreateSession(context, "", "", null));
+        });
+        var fallback = new Handler((context, _) => ValueTask.FromResult(Session(context)));
+        var service = new PreviewService(web, fallback);
+
+        await service.ShowAsync(s_file);
+        Assert.Equal(2, web.Calls);
+        Assert.Equal(failAgain ? 1 : 0, fallback.Calls);
+        Assert.Equal(returnedSession ? 1 + fallback.Calls : 0, closes);
+        Assert.NotNull(service.Session);
+        Assert.Equal(failAgain, service.Session.CodeView is null);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task RepeatedIdleFailuresFallBackWithoutAThirdWebView()
+    {
+        var replacement = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fallback = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var web = new Handler((context, _) => ValueTask.FromResult(
+            TestCodeView.Create().CreateSession(context, "", "", null)));
+        var text = new Handler((context, _) => ValueTask.FromResult(Session(context)));
+        var service = new PreviewService(web, text);
+        await service.ShowAsync(s_file);
+        var first = service.Session!.Navigation!;
+        service.PropertyChanged += (_, _) =>
+        {
+            if (!service.IsLoading)
+            {
+                (service.Session?.Navigation is null ? fallback : replacement).TrySetResult();
+            }
+        };
+
+        first.ProcessFailed();
+        first.ProcessFailed();
+        await replacement.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var second = service.Session!.Navigation!;
+        Assert.NotSame(first, second);
+        second.ProcessFailed();
+        await fallback.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Equal(2, web.Calls);
+        Assert.Equal(1, text.Calls);
+        Assert.Equal(s_file, service.Session?.Context.Path);
+        await service.CloseAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LateProcessFailureCannotReplaceOrReopenAnotherSessionAtTheSamePath(bool close)
+    {
+        var web = new Handler((context, _) => ValueTask.FromResult(
+            TestCodeView.Create().CreateSession(context, "", "", null)));
+        var service = new PreviewService(web);
+        await service.ShowAsync(s_file);
+        var first = service.Session!.Navigation!;
+        if (close)
+        {
+            await service.CloseAsync();
+        }
+        else
+        {
+            await service.ShowAsync(s_file);
+        }
+
+        var current = service.Session;
+        Assert.Null(first.Recover);
+        first.ProcessFailed();
+        Assert.False(service.IsLoading);
+        Assert.Same(current, service.Session);
+        await service.CloseAsync();
+    }
+
+    [Theory]
     [InlineData(CoreWebView2ProcessFailedKind.BrowserProcessExited, false, true)]
     [InlineData(CoreWebView2ProcessFailedKind.RenderProcessExited, true, true)]
     [InlineData(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive, false, true)]
@@ -275,8 +371,8 @@ public sealed class PreviewServiceTests
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var processFailed = false;
-        var view = TestCodeView.Create((_, _, _) => throw new InvalidOperationException(), processFailed: () => processFailed);
+        var navigation = new WebNavigation();
+        var view = TestCodeView.Create((_, _, _) => throw new InvalidOperationException(), navigation: navigation);
         var handler = new Handler(async (context, _) =>
         {
             if (context.IsDirectory)
@@ -286,7 +382,7 @@ public sealed class PreviewServiceTests
                 return Session(context);
             }
 
-            return processFailed ? Session(context) : view.CreateSession(context, "", "", null);
+            return navigation.Failed ? Session(context) : view.CreateSession(context, "", "", null);
         });
         var service = new PreviewService(handler);
         await service.ShowAsync(s_file);
@@ -298,9 +394,32 @@ public sealed class PreviewServiceTests
 
         Assert.True(view.CanReuse);
         var calls = handler.Calls;
-        processFailed = WebPreview.InvalidatesDocument(kind);
+        var reloaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.PropertyChanged += (_, _) =>
+        {
+            if (!service.IsLoading && service.Session?.Context.Path == s_file)
+            {
+                reloaded.TrySetResult();
+            }
+        };
+        if (WebPreview.InvalidatesDocument(kind))
+        {
+            navigation.ProcessFailed();
+        }
+
         Assert.Equal(!reload, view.CanReuse);
-        await service.FollowSelectionAsync(s_file);
+        if (reverse)
+        {
+            Assert.Equal(AppContext.BaseDirectory, service.SelectedPath);
+            await service.FollowSelectionAsync(s_file);
+        }
+
+        if (reload)
+        {
+            // Idle failures must recover without a selection change.
+            await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+
         finish.SetResult();
         await other;
 

@@ -39,6 +39,10 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public CodeView? CodeView { get; init; }
 
+    public WebNavigation? Navigation { get; init; }
+
+    public bool Invalidated => CodeView?.Failed ?? Navigation?.Failed ?? false;
+
     public Func<RenderContext, Element>? Commands { get; init; }
 
     // The published session must not retain the generated markup.

@@ -21,7 +21,20 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public string? SelectedPath { get; private set; }
 
-    public PreviewSession? Session { get; private set; }
+    public PreviewSession? Session
+    {
+        get;
+        private set
+        {
+            // Old visuals may outlive their session until Reactor detaches them.
+            if (field?.Navigation is { } navigation)
+            {
+                navigation.Recover = null;
+            }
+
+            field = value;
+        }
+    }
 
     public PreviewSession? PendingTitle => _titleReady is null ? null : _updating;
 
@@ -73,7 +86,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public Task FollowSelectionAsync(string? path)
     {
-        if (path == SelectedPath && (IsLoading || Session?.CodeView?.Failed != true))
+        if (path == SelectedPath && (IsLoading || Session?.Invalidated != true))
         {
             // A quick A → B → A can settle on A after the first callback skipped playback.
             if (!IsLoading && _startPlayback is not null)
@@ -86,13 +99,13 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
         // Once a script has been dispatched the original document is no
         // longer safe to restore, even if the selection returns to its path.
-        if (path is null && (_updating is not null || Session?.CodeView?.Failed == true))
+        if (path is null && (_updating is not null || Session?.Invalidated == true))
         {
             return CloseAsync().AsTask();
         }
 
         if (path is null || (_pending is not null && _updating is null &&
-            Session?.Context.Path == path && Session.CodeView?.Failed != true))
+            Session?.Context.Path == path && !Session.Invalidated))
         {
             var pending = _pending;
             _pending = null;
@@ -125,7 +138,9 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         return ShowAsync(path);
     }
 
-    public async Task ShowAsync(string path)
+    public Task ShowAsync(string path) => ShowAsync(path, retry: false);
+
+    private async Task ShowAsync(string path, bool retry, IPreviewHandler? skip = null)
     {
         using var request = new CancellationTokenSource();
         var token = request.Token;
@@ -158,6 +173,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
 
         PreviewSession? next = null;
+        IPreviewHandler? selectedHandler = null;
         try
         {
             var context = await Task.Run(() => PreviewContext.Read(path), token);
@@ -168,11 +184,24 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
                 try
                 {
-                    if (handler.CanHandle(context))
+                    if (handler != skip && handler.CanHandle(context))
                     {
                         next = await handler.CreateAsync(context, token);
+                        if (next.Navigation?.Failed == true)
+                        {
+                            await ReleaseAsync(next);
+                            next = null;
+                            throw new WebProcessFailedException();
+                        }
+
+                        selectedHandler = handler;
                         break;
                     }
+                }
+                catch (WebProcessFailedException) when (!retry && !token.IsCancellationRequested)
+                {
+                    await ShowAsync(path, retry: true);
+                    return;
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
                 {
@@ -208,11 +237,11 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
                 return;
             }
 
-            if (!updated)
+            if (!updated || view.Failed)
             {
                 // Starting a new request retires the failed host and retries
                 // through normal routing, including the text fallback.
-                await ShowAsync(path);
+                await ShowAsync(path, retry: true);
                 return;
             }
 
@@ -224,6 +253,19 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         _resumePlayback = null;
         var previous = Session;
         Session = next;
+        if (next?.Navigation is { } navigation)
+        {
+            // A second failure of the same preview must fall through to another
+            // handler instead of starting an unbounded series of WebViews.
+            navigation.Recover = () =>
+            {
+                if (!IsLoading && Session == next)
+                {
+                    _ = ShowAsync(path, retry: true, skip: retry ? selectedHandler : null);
+                }
+            };
+        }
+
         _startPlayback = next?.StartPlayback;
         Failed = next is null;
         NotifyChanged();
