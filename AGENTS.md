@@ -4,6 +4,14 @@ Work from the repository root in PowerShell 7 on Windows 11 24H2 or newer.
 CI installs the .NET 11 SDK. Use the Windows 11 SDK (26100) and an explicit
 x64 platform for local checks. The app also ships for ARM64.
 
+## Stable releases
+
+Follow [RELEASING.md](RELEASING.md) for a stable version. Use the requested
+commit or freshly fetched `origin/master`. Prepare the verified Store package,
+listing files and a **draft** GitHub Release. The maintainer handles Partner
+Center manually. Wait for confirmation that the version is generally available
+in the Microsoft Store before publishing the draft as Latest.
+
 ## Verification
 
 - Run `./eng/Check.ps1` before handing off code changes. This is the x64 Release

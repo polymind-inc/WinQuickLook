@@ -11,6 +11,7 @@ changes. See the [Code of Conduct](CODE_OF_CONDUCT.md).
 - [Choose regression checks](#choose-regression-checks)
 - [Measure preview performance](#measure-preview-performance)
 - [Open a pull request](#open-a-pull-request)
+- [Release a stable version](RELEASING.md)
 
 ## Report a bug or suggest a feature
 
@@ -189,23 +190,11 @@ the app manually. Add `-ExpectedInstances 1` if startup was enabled.
 
 ### Submit a stable release manually
 
-Pushing a stable tag runs [Publish](.github/workflows/publish.yml)
-and saves the verified Store bundle as a GitHub Actions artifact. Store
-submission is manual. Pre-release tags still produce unsigned packages for
-a draft GitHub pre-release.
-
-1. Open the successful **Publish** run for the intended tag and commit.
-   Download the `WinQuickLook-<version>` artifact and extract the `.msixupload`.
-   Use the tag without its leading `v`. For example, tag `v4.1.0` produces
-   `WinQuickLook-4.1.0`.
-2. Compare the file's SHA-256 with the value printed by the Store build step.
-   Record the run URL and hash with the release checks.
-3. In Partner Center, confirm the package version is newer than the published
-   versions and check for a pending submission. Upload the `.msixupload` to
-   the existing WinQuickLook listing. Keep the older packages for devices
-   below the new Windows requirement.
-4. Review pricing, regional overrides, listing text, screenshots and release
-   timing before submitting for certification.
+Follow the [stable release checklist](RELEASING.md) from the tag through
+Store distribution. The maintainer submits the package in Partner Center.
+Keep the GitHub Release in draft until the version is generally available
+in the Microsoft Store. Pre-release tags still produce unsigned packages
+for a draft GitHub pre-release.
 
 ## Regenerate icon assets
 
