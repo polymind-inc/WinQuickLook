@@ -15,46 +15,59 @@ Use PowerShell 7, Git and an authenticated GitHub CLI from the repository
 root. Confirm `origin` and the CLI both target `polymind-inc/WinQuickLook`.
 Stop on any failed command. Replace the example version below.
 
-**Resuming a release?** Read the [release record](#release-record) first.
-Use the recorded SHA even if `master` has advanced. Verify it against the
-remote tag and resume at the first incomplete step. Stop on a mismatch.
-Never move a published tag or recreate an existing release.
+Enter `master` only for a new release from the latest branch tip. For a pinned
+release, enter the requested full commit SHA. When resuming, enter the full
+SHA from the [release record](#release-record) even if `master` has advanced.
 
 ```powershell
 $version = '4.0.2'
 $tag = "v$version"
 $dir = "artifacts/Release-$version"
 git fetch origin master --tags
-$sha = git rev-parse origin/master
+if ($LASTEXITCODE) { throw 'Fetch failed' }
+$target = (Read-Host 'Full commit SHA or master').Trim()
+$fromMaster = $target -ceq 'master'
+if ($fromMaster) { $target = 'origin/master' }
+elseif ($target -notmatch '^[0-9a-f]{40}$') { throw 'Expected a full commit SHA or master' }
+$sha = git rev-parse --verify "$target^{commit}"
+if ($LASTEXITCODE -or (!$fromMaster -and $sha -ne $target)) { throw 'Invalid release commit' }
 git log -1 --oneline $sha
 git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}"
 gh release list --limit 10
 gh run list --workflow build.yml --branch master --event push --commit $sha
 ```
 
-- Use the fetched commit unless a specific revision was requested. Record
-  its full SHA. Check the changes since the previous stable tag, including
+- Record the selected SHA. Check the changes since the previous stable tag, including
   language resources, Store copy and any [regression checks](CONTRIBUTING.md#choose-regression-checks).
 - Confirm a successful Build for that SHA. Run [local checks](CONTRIBUTING.md#build-and-test)
   and relevant desktop checks as needed. Record any skipped checks.
 - Work from a clean checkout of that SHA. If the current branch differs,
   use a separate worktree for the checks, package validation and listings.
   Keep the release files in that checkout until the handoff is complete.
-- Start the release record in the selected checkout. Check for existing
-  local and remote tags, drafts and published releases before proceeding.
+- Check for existing tags, drafts and published releases. If the remote tag
+  exists, compare its commit (the `^{}` line for an annotated tag) with
+  `$sha`. Stop on a mismatch. Otherwise resume at the first incomplete step.
+  Never move a published tag or recreate an existing release.
 
 ## 2. Tag and verify the Store upload
 
-For a new version from the latest `master`, recheck the branch tip just
-before tagging. Omit the branch comparison for an explicitly pinned revision.
+Run this block only for a new tag. It rechecks the branch tip only when
+you selected `master`.
 
 ```powershell
-$tip = git ls-remote origin refs/heads/master
-if (!$tip -or ($tip -split '\s+')[0] -ne $sha) { throw 'Recheck origin/master' }
+if ($fromMaster) {
+    $tip = git ls-remote origin refs/heads/master
+    if (!$tip -or ($tip -split '\s+')[0] -ne $sha) { throw 'Recheck origin/master' }
+}
 git tag -a $tag $sha -m "WinQuickLook $tag"
 if ($LASTEXITCODE) { throw 'Tag creation failed' }
 git push origin "refs/tags/$tag"
 if ($LASTEXITCODE) { throw 'Tag push failed' }
+```
+
+For both new and existing tags, verify the remote commit and find the run.
+
+```powershell
 git ls-remote origin "refs/tags/$tag^{}"
 gh run list --workflow publish.yml --event push --commit $sha
 ```
