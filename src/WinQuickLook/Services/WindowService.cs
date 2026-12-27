@@ -157,7 +157,9 @@ internal sealed class WindowService
         if (!_source.IsNull && ExplorerService.GetSelection(_source) is { } selection)
         {
             _ = Previews.FollowSelectionAsync(selection.Path);
-            if (Previews.SelectedPath is null)
+            // A visible preview can lose its last safe document during a code update.
+            // Keep watching Explorer while the window shows the selection prompt.
+            if (Previews.SelectedPath is null && !IsVisible)
             {
                 Hide();
             }

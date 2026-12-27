@@ -116,6 +116,8 @@ public sealed class PreviewServiceTests
     [InlineData("reverse")]
     [InlineData("close")]
     [InlineData("clear")]
+    [InlineData("clearAndReselect")]
+    [InlineData("clearAndRetry")]
     public async Task InPlaceUpdateRemainsPendingUntilTheBodyIsReady(string action)
     {
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -159,13 +161,23 @@ public sealed class PreviewServiceTests
         }
         else
         {
-            if (action == "reverse")
+            if (action is "reverse" or "clearAndReselect" or "clearAndRetry")
             {
-                var reversal = service.FollowSelectionAsync(s_file);
+                if (action != "reverse")
+                {
+                    await service.FollowSelectionAsync(null);
+                    Assert.Null(service.SelectedPath);
+                    Assert.Null(service.Session);
+                }
+
+                var path = action == "clearAndRetry" ? AppContext.BaseDirectory : s_file;
+                var reversal = service.FollowSelectionAsync(path);
                 Assert.True(hidden);
                 Assert.False(view.CanReuse);
                 await reversal;
+                Assert.Equal(path, service.Session?.Context.Path);
                 Assert.NotSame(first, service.Session);
+                Assert.Equal(3, calls);
             }
             else if (action == "clear")
             {
@@ -181,9 +193,11 @@ public sealed class PreviewServiceTests
 
             Assert.True(hidden);
             Assert.Equal(1, closed);
+            var current = service.Session;
+            Assert.Equal(action is "close" or "clear", current is null);
             finish.SetResult();
             await pending;
-            Assert.Equal(action == "reverse" ? s_file : null, service.Session?.Context.Path);
+            Assert.Same(current, service.Session);
             Assert.False(service.IsLoading);
             await service.CloseAsync();
         }

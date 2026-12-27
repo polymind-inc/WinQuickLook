@@ -59,7 +59,30 @@ public sealed class CodeViewDomTests
         }
         finally
         {
-            directory.Delete(recursive: true);
+            await DeleteProfileAsync(directory);
+        }
+    }
+
+    private static async Task DeleteProfileAsync(DirectoryInfo directory)
+    {
+        // Edge helpers can briefly hold files open after the browser exits.
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                directory.Delete(recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 10 || ex is DirectoryNotFoundException)
+                {
+                    // Cleanup must not mask the DOM test result.
+                    return;
+                }
+
+                await Task.Delay(100);
+            }
         }
     }
 

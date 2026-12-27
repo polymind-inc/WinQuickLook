@@ -105,10 +105,18 @@ internal static class ExplorerService
 
         using var viewScope = new UniqueComScope(view);
         // Multiple Explorer tabs can share a top-level HWND.
-        if (view is not IFolderView2 folder || view.GetWindow(out var hwnd).Failed ||
-            !PInvoke.IsWindowVisible(hwnd) || folder.GetSelection(false, out var selection).Failed)
+        if (view is not IFolderView2 folder || view.GetWindow(out var hwnd).Failed || !PInvoke.IsWindowVisible(hwnd))
         {
             return null;
+        }
+
+        if (folder.GetSelection(false, out var selection).Failed)
+        {
+            // Explorer can return ERROR_NOT_FOUND for an empty selection.
+            // Only cancel the pending preview if the view confirms it is empty.
+            return folder.ItemCount(_SVGIO.SVGIO_SELECTION, out var selected).Succeeded && selected == 0
+                ? new Selection(null)
+                : null;
         }
 
         using var selectionScope = new UniqueComScope(selection);
