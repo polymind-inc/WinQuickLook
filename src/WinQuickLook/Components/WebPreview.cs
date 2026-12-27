@@ -298,6 +298,12 @@ internal partial class WebPreview(WebPreviewHost host)
         core.NavigationCompleted += OnNavigationCompleted;
         try
         {
+            // Keep generated styles in the body so the next file can replace them.
+            if (document.Code)
+            {
+                html = "<body>" + html;
+            }
+
             core.NavigateToString(Header(assets, fontUri) + html);
             await WaitForNavigationAsync(token);
         }

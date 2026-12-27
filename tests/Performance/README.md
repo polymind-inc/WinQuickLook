@@ -34,7 +34,9 @@ foreach ($path in $before, $after) {
 ```
 
 For revisions supporting staged code updates, use the same build twice.
-The driver explicitly disables reuse unless `-ReuseCode` is set.
+The app reuses generated code previews by default. The measurement driver
+uses fresh controls as its baseline unless `-ReuseCode` is set. Only the
+instrumented build reads the benchmark switch.
 
 ```powershell
 $build = ./tests/Performance/Build.ps1 -Revision HEAD

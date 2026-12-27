@@ -18,7 +18,7 @@ internal sealed record WebDocument(PreviewContext Context, string Html, string D
 }
 
 // One host per window. Handlers finish reading and formatting before taking a slot.
-internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = null, bool reuseCode = false)
+internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = null)
 {
     private const int MaxCodeDisplays = 24;
 
@@ -76,7 +76,7 @@ internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = 
 
         // Only generated source markup is origin-independent. Never transfer
         // an asset handler or a font between files.
-        var code = reuseCode && document.Code && document.Font is null;
+        var code = document.Code && document.Font is null;
         if (code && current is { IsAttached: true, IsInvalidated: false } &&
             _code is { Displays: < MaxCodeDisplays } target && target.Owner == current)
         {
@@ -100,12 +100,6 @@ internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = 
             token.ThrowIfCancellationRequested();
             ObjectDisposedException.ThrowIf(_shutdown is not null, this);
             preview = create?.Invoke(this) ?? new WebPreview(this);
-            // Keep the generated styles inside the replaceable body.
-            if (code)
-            {
-                document = document with { Html = "<body>" + document.Html };
-            }
-
             var size = await preview.LoadAsync(document, token);
             token.ThrowIfCancellationRequested();
             var session = new PreviewSession(document.Context, preview.Render, () => ReleaseAsync(preview))

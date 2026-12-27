@@ -36,6 +36,9 @@ Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigati
 
 # Older revisions only navigate. Mark reuse only when the staged view is revealed.
 if (Test-Path -LiteralPath "$project/Components/WebPreview.Code.cs") {
+    # Only the benchmark can force fresh controls. Older opt-in revisions
+    # also read the switch at window creation.
+    Add-Measurement Components/WebPreviewHost.cs 'if (code && current is' 'if (!PreviewTiming.ReuseCode) current = null;'
     Add-Measurement Components/WebPreview.Code.cs 'if (IsInvalidated || core.CanGoBack || core.CanGoForward ||' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Stage");'
     Add-Measurement Components/WebPreview.Code.cs 'view.Opacity = 0;' 'PreviewTiming.Mark("Masked");'
     Add-Measurement Components/WebPreview.Code.cs '_view!.Opacity = 1;' '' 'PreviewTiming.Mark("Reused");'

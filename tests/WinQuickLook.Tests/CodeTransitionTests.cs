@@ -33,14 +33,14 @@ public sealed class CodeTransitionTests : IDisposable
         return path;
     }
 
-    private PreviewService CreateService(bool reuse = true)
+    private PreviewService CreateService()
     {
         _host = new WebPreviewHost(host =>
         {
             var view = new View(host, this);
             _views.Add(view);
             return view;
-        }, reuse);
+        });
         var service = new PreviewService(new DocumentPreviewHandler(_host));
         service.PropertyChanged += (_, _) =>
         {
@@ -91,14 +91,13 @@ public sealed class CodeTransitionTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "a.cs", "b.cs")]
-    [InlineData(true, "a.cs", "b.md")]
-    [InlineData(true, "a.cs", "b.html")]
-    [InlineData(true, "a.md", "b.cs")]
-    [InlineData(true, "a.html", "b.cs")]
-    public async Task FreshViewUnlessBothFilesAreGeneratedSourceAndReuseIsEnabled(bool enabled, string first, string second)
+    [InlineData("a.cs", "b.md")]
+    [InlineData("a.cs", "b.html")]
+    [InlineData("a.md", "b.cs")]
+    [InlineData("a.html", "b.cs")]
+    public async Task FreshViewUnlessBothFilesAreGeneratedSource(string first, string second)
     {
-        var service = CreateService(enabled);
+        var service = CreateService();
         await service.ShowAsync(Sample(first));
         var old = Assert.IsType<PreviewSession>(service.Session);
         var detach = old.Attach();

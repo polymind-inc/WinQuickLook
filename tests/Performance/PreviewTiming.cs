@@ -16,6 +16,8 @@ internal sealed class PreviewTiming(int id)
     private static readonly string? s_folder = Environment.GetEnvironmentVariable("WQL_PERF_FOLDER");
     private static StreamWriter? s_output;
 
+    public static bool ReuseCode { get; } = Environment.GetEnvironmentVariable("WINQUICKLOOK_REUSE_CODE_VIEWS") == "1";
+
     public static void Begin(string path)
     {
         if (s_folder is null || Path.GetDirectoryName(path) != s_folder ||
