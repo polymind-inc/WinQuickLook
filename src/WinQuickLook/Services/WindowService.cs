@@ -42,6 +42,7 @@ internal sealed class WindowService
 
     public PreviewService Previews => _previews ??= new(
         new DirectoryPreviewHandler(),
+        new ZipPreviewHandler(),
         new ImagePreviewHandler(),
         new SvgPreviewHandler(),
         new DocumentPreviewHandler(WebPreviews),

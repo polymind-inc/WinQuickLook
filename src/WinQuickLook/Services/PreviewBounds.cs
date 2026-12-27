@@ -56,7 +56,7 @@ internal static class PreviewBounds
         {
             // Fit the content, excluding the window frame and tall title bar.
             var frame = 16 * scale;
-            var title = 64 * scale;
+            var title = 56 * scale;
             var fit = Math.Min((normal.Width - frame) / size.Width, (normal.Height - title) / size.Height);
             var factor = size.Kind switch
             {

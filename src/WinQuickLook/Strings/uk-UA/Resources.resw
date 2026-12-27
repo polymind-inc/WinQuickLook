@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 елемент</value></data>
   <data name="Items" xml:space="preserve"><value>Елементів: {0:N0}</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Елементів: понад {0:N0}</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Показано перші {0:N0}</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Ще елементів: {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Інші елементи не показано</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Вміст папки недоступний</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Вміст ZIP недоступний</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Збільшити</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Зменшити</value></data>
   <data name="Fit" xml:space="preserve"><value>За розміром вікна</value></data>

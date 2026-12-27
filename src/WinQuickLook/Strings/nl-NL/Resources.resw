@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 item</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} items</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Meer dan {0:N0} items</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Eerste {0:N0} items weergegeven</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Nog {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Meer items worden niet weergegeven</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Mapinhoud niet beschikbaar</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>ZIP-inhoud niet beschikbaar</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Inzoomen</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Uitzoomen</value></data>
   <data name="Fit" xml:space="preserve"><value>Aan venster aanpassen</value></data>

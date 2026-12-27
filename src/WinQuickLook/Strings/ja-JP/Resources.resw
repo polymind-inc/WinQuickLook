@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 項目</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} 項目</value></data>
   <data name="MoreItems" xml:space="preserve"><value>{0:N0} 項目超</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>先頭 {0:N0} 項目を表示</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>ほか {0:N0} 項目</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>ほかの項目は表示していません</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>フォルダーの内容を取得できません</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>ZIP の内容を取得できません</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>拡大</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>縮小</value></data>
   <data name="Fit" xml:space="preserve"><value>ウィンドウに合わせる</value></data>

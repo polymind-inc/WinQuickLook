@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 item</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} item</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Lebih dari {0:N0} item</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Menampilkan {0:N0} item pertama</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>{0:N0} item lainnya</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Item lainnya tidak ditampilkan</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Isi folder tidak tersedia</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Isi ZIP tidak tersedia</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Perbesar</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Perkecil</value></data>
   <data name="Fit" xml:space="preserve"><value>Sesuaikan dengan jendela</value></data>

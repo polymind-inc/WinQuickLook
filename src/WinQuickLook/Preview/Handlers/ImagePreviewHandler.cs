@@ -23,10 +23,10 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
             .ToHashSet(StringComparer.OrdinalIgnoreCase));
 
     public bool CanHandle(PreviewContext context) => probe
-        ? context.CanProbe && context.Size > 0 && !IsKnownImage(context.Extension)
-        : !context.IsDirectory && IsKnownImage(context.Extension);
+        ? context.CanProbe && context.Size > 0 && !Supports(context.Extension)
+        : !context.IsDirectory && Supports(context.Extension);
 
-    private static bool IsKnownImage(string extension) => extension.ToLowerInvariant() is
+    internal static bool Supports(string extension) => extension.ToLowerInvariant() is
         ".jpg" or ".jpeg" or ".jpe" or ".jfif" or ".png" or ".bmp" or ".gif" or ".tif" or ".tiff" or ".ico" or
         ".webp" or ".heic" or ".heif" or ".avif" or ".jxr";
 

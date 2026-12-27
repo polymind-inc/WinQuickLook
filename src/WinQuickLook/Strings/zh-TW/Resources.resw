@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 個項目</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} 個項目</value></data>
   <data name="MoreItems" xml:space="preserve"><value>超過 {0:N0} 個項目</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>顯示前 {0:N0} 個項目</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>還有 {0:N0} 個項目</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>其他項目未顯示</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>無法讀取資料夾內容</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>無法讀取 ZIP 內容</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>放大</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>縮小</value></data>
   <data name="Fit" xml:space="preserve"><value>符合視窗大小</value></data>

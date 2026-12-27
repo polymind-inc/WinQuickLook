@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 mục</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} mục</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Hơn {0:N0} mục</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Hiển thị {0:N0} mục đầu tiên</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Còn {0:N0} mục khác</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Các mục khác không được hiển thị</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Không thể hiển thị nội dung thư mục</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Không thể hiển thị nội dung ZIP</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Phóng to</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Thu nhỏ</value></data>
   <data name="Fit" xml:space="preserve"><value>Vừa với cửa sổ</value></data>

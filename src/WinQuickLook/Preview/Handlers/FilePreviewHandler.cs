@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,18 +16,50 @@ internal sealed class FilePreviewHandler : IPreviewHandler
 {
     public bool CanHandle(PreviewContext context) => !context.IsDirectory;
 
-    public ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken) =>
-        CreateSummaryAsync(context, null, cancellationToken);
+    public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
+    {
+        var (type, image) = await ReadSummaryAsync(context, cancellationToken);
+        // ZipPreviewHandler and the content probes have already rejected this archive.
+        var unreadable = ZipPreviewHandler.Supports(context.Extension);
+        return new PreviewSession(context, () => unreadable
+            ? FileSummary.RenderWarning(context, type, image, Strings.Get("ArchiveUnavailable"))
+            : FileSummary.Render(context, type, image))
+        {
+            PreferredSize = unreadable ? PreviewSize.Warning : PreviewSize.Summary
+        };
+    }
 
-    internal static async ValueTask<PreviewSession> CreateSummaryAsync(PreviewContext context, string? detail, CancellationToken cancellationToken)
+    // Lists appear before their type and thumbnail, which come from the Shell.
+    internal static async Task LoadSummaryAsync(PreviewSession session, Action<string, BitmapImage?> apply, CancellationToken token)
+    {
+        try
+        {
+            var (type, image) = await ReadSummaryAsync(session.Context, token);
+            token.ThrowIfCancellationRequested();
+            apply(type, image);
+            session.Refresh();
+        }
+        catch (Exception ex)
+        {
+            // Keep the icon and file-system metadata if the Shell is unavailable.
+            Debug.WriteLine(ex);
+        }
+    }
+
+    internal static async Task<(string Type, BitmapImage? Image)> ReadSummaryAsync(PreviewContext context, CancellationToken cancellationToken)
     {
         IStorageItemProperties item = context.IsDirectory
             ? await StorageFolder.GetFolderFromPathAsync(context.Path).AsTask(cancellationToken)
             : await StorageFile.GetFileFromPathAsync(context.Path).AsTask(cancellationToken);
 
-        var type = detail is null ? item.DisplayType : $"{item.DisplayType} · {detail}";
+        // Generating a new folder thumbnail can trigger a second scan of its children.
+        var options = ThumbnailOptions.UseCurrentScale;
+        if (context.IsDirectory)
+        {
+            options |= ThumbnailOptions.ReturnOnlyIfCached;
+        }
 
-        using var thumbnail = await item.GetThumbnailAsync(ThumbnailMode.SingleItem, 192, ThumbnailOptions.UseCurrentScale)
+        using var thumbnail = await item.GetThumbnailAsync(ThumbnailMode.SingleItem, 192, options)
             .AsTask(cancellationToken);
 
         BitmapImage? image = null;
@@ -38,10 +71,6 @@ internal sealed class FilePreviewHandler : IPreviewHandler
             await image.SetSourceAsync(thumbnail).AsTask(cancellationToken);
         }
 
-        return new PreviewSession(context, () => FileSummary.Render(context, type, image))
-        {
-            PreferredSize = PreviewSize.Summary,
-            Detail = detail
-        };
+        return (item.DisplayType, image);
     }
 }

@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 element</value></data>
   <data name="Items" xml:space="preserve"><value>Număr de elemente: {0:N0}</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Peste {0:N0} de elemente</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Se afișează primele {0:N0} elemente</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Alte elemente: {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Mai sunt elemente care nu sunt afișate</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Conținutul folderului nu este disponibil</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Conținutul ZIP nu este disponibil</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Mărește</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Micșorează</value></data>
   <data name="Fit" xml:space="preserve"><value>Potrivire la fereastră</value></data>

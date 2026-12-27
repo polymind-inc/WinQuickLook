@@ -174,7 +174,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         return details;
     }
 
-    private static string FormatSize(long bytes)
+    internal static string FormatSize(long bytes)
     {
         if (bytes < 1024)
         {

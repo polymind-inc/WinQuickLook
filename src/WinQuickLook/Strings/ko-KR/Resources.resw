@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>항목 1개</value></data>
   <data name="Items" xml:space="preserve"><value>항목 {0:N0}개</value></data>
   <data name="MoreItems" xml:space="preserve"><value>항목 {0:N0}개 초과</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>처음 {0:N0}개 항목 표시</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>{0:N0}개 항목 더 있음</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>표시되지 않은 항목이 더 있습니다</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>폴더 내용을 가져올 수 없습니다</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>ZIP 내용을 가져올 수 없습니다</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>확대</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>축소</value></data>
   <data name="Fit" xml:space="preserve"><value>창에 맞춤</value></data>

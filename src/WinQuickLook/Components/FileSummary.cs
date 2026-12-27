@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -34,6 +35,32 @@ internal static class FileSummary
                 Details(context).Margin(top: 12)).Margin(left: 24).Grid(column: 1))
             .MaxWidth(416).Margin(24).VerticalAlignment(VerticalAlignment.Center);
     }
+
+    // The title bar shows the name and item count. Lead with the type and leave the space to the list.
+    public static Element RenderHeader(PreviewContext context, string? type, BitmapImage? image)
+    {
+        var modified = $"{Strings.Get("ModifiedLabel")} {context.Modified:g}";
+        var details = Path.GetDirectoryName(context.Path) is { Length: > 0 } folder ? $"{modified} · {folder}" : modified;
+        Element thumbnail = image is null
+            ? Icon(FontIcon(context.IsDirectory ? "\uE8B7" : FileList.Glyph(context.Name), fontSize: 32))
+            : XamlHost(() => new Image(), control => ((Image)control).Source = image);
+
+        return Grid([GridSize.Auto, GridSize.Star()], [GridSize.Auto],
+            thumbnail.Size(40, 40).VerticalAlignment(VerticalAlignment.Center),
+            VStack(0,
+                TextBlock(type ?? context.Name).FontSize(14).SemiBold()
+                    .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis),
+                TextBlock(details).FontSize(12).Foreground(Theme.SecondaryText)
+                    .MaxLines(1).TextTrimming(TextTrimming.CharacterEllipsis)
+                    .ToolTip($"{details}{Environment.NewLine}{Strings.Get("CreatedLabel")} {context.Created:g}"))
+                .VerticalAlignment(VerticalAlignment.Center).Margin(left: 12).Grid(column: 1))
+            .Margin(24, 16);
+    }
+
+    public static Element RenderWarning(PreviewContext context, string? type, BitmapImage? image, string message) =>
+        Grid([GridSize.Star()], [GridSize.Auto, GridSize.Star()],
+            InfoBar(message, string.Empty).Warning().IsClosable(false).Margin(12),
+            Render(context, type, image).Grid(row: 1));
 
     private static Element Details(PreviewContext context)
     {

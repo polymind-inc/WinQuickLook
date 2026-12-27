@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 elemento</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} elementos</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Más de {0:N0} elementos</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Se muestran los primeros {0:N0} elementos</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>{0:N0} más</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Hay más elementos que no se muestran</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Contenido de la carpeta no disponible</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Contenido del ZIP no disponible</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Acercar</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Alejar</value></data>
   <data name="Fit" xml:space="preserve"><value>Ajustar a la ventana</value></data>
