@@ -22,6 +22,7 @@ public sealed class CodeTransitionTests : IDisposable
     private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private string? _pause;
+    private bool _observeCancellation;
     private WebPreviewHost _host = null!;
 
     public void Dispose() => _directory.Delete(recursive: true);
@@ -59,7 +60,7 @@ public sealed class CodeTransitionTests : IDisposable
         return service;
     }
 
-    private Task PauseAsync(string step)
+    private Task PauseAsync(string step, CancellationToken token)
     {
         if (_pause != step)
         {
@@ -68,7 +69,7 @@ public sealed class CodeTransitionTests : IDisposable
 
         _paused.TrySetResult();
         // A dispatched script can finish after cancellation.
-        return _finish.Task;
+        return _observeCancellation ? _finish.Task.WaitAsync(token) : _finish.Task;
     }
 
     private sealed class View(WebPreviewHost host, CodeTransitionTests test) : WebPreview(host)
@@ -81,9 +82,9 @@ public sealed class CodeTransitionTests : IDisposable
         protected override Task<PreviewSize?> NavigateAsync(WebDocument document, CancellationToken token) =>
             Task.FromResult(document.Size);
 
-        internal override Task StageCodeAsync(string name, string html, CancellationToken token) => test.PauseAsync("stage");
+        internal override Task StageCodeAsync(string name, string html, CancellationToken token) => test.PauseAsync("stage", token);
 
-        internal override Task ApplyCodeAsync(CancellationToken token) => test.PauseAsync("apply");
+        internal override Task ApplyCodeAsync(CancellationToken token) => test.PauseAsync("apply", token);
 
         internal override void RevealCode() => Revealed++;
         internal override void HideCode() => Hidden++;
@@ -113,6 +114,24 @@ public sealed class CodeTransitionTests : IDisposable
         Assert.Equal(2, _views.Count);
         await service.CloseAsync();
         Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+
+    [Fact]
+    public async Task ReusesAnAttachedCodeViewAcrossLanguagesByDefault()
+    {
+        var service = CreateService();
+        await service.ShowAsync(Sample("a.cs"));
+        var old = Assert.IsType<PreviewSession>(service.Session);
+        var detach = old.Attach();
+        await service.ShowAsync(Sample("b.py")).WaitAsync(TimeSpan.FromSeconds(5), Token);
+        var next = Assert.IsType<PreviewSession>(service.Session);
+        Assert.Equal("b.py", next.Context.Name);
+        Assert.NotEqual(old.Detail, next.Detail);
+        Assert.Equal(old.VisualKey, next.VisualKey);
+        Assert.Equal(1, Assert.Single(_views).Revealed);
+        detach();
+        await service.CloseAsync();
+        Assert.Equal(1, _views[0].Closed);
     }
 
     [Fact]
@@ -293,22 +312,31 @@ public sealed class CodeTransitionTests : IDisposable
     }
 
     [Theory]
-    [InlineData("stage")]
-    [InlineData("title")]
-    [InlineData("apply")]
-    public async Task ProcessLossRetiresTheVisualAndConsumesOneRetry(string step)
+    [InlineData("stage", true)]
+    [InlineData("stage", false)]
+    [InlineData("title", true)]
+    [InlineData("apply", true)]
+    [InlineData("apply", false)]
+    public async Task ProcessLossRetiresTheVisualAndConsumesOneRetry(string step, bool observeCancellation)
     {
         _pause = step;
+        _observeCancellation = observeCancellation;
         var service = CreateService();
         await service.ShowAsync(Sample("a.cs"));
         var detach = service.Session!.Attach();
         var path = Sample("b.cs");
         var pending = service.ShowAsync(path);
         await _paused.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
-        _views[0].ProcessFailed(CoreWebView2ProcessFailedKind.RenderProcessExited);
+        _views[0].ProcessFailed(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive);
         detach();
-        _finish.SetResult();
+        if (!observeCancellation)
+        {
+            _finish.SetResult();
+        }
+
+        // A cancellable wait must recover without a response from the dead renderer.
         await pending.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        _finish.TrySetResult();
         Assert.Equal(path, service.Session?.Context.Path);
         Assert.Equal(2, _views.Count);
         Assert.Equal(0, _views[0].Revealed);

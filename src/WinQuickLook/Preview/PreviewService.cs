@@ -30,8 +30,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     }
 
     private CancellationTokenSource? _pending;
-    private IPreviewTransition? _transition;
-    private TaskCompletionSource? _titleCommitted;
+    private PreviewTransition? _transition;
     private bool _selectionCleared;
     private Action? _startPlayback;
     private Action? _resumePlayback;
@@ -43,7 +42,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public PreviewSession? Session { get; private set; }
 
-    public PreviewSession? PendingTitle { get; private set; }
+    public PreviewSession? PendingTitle => _transition?.PendingTitle;
 
     public bool Failed { get; private set; }
 
@@ -180,6 +179,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
                 context ??= await Task.Run(() => PreviewContext.Read(path), token);
                 token.ThrowIfCancellationRequested();
                 var handler = handlers[selection.HandlerIndex];
+                PreviewSession? candidate = null;
                 try
                 {
                     if (!handler.CanHandle(context))
@@ -188,31 +188,20 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
                         continue;
                     }
 
-                    var candidate = await handler.CreateAsync(context, selection.Retried ? null : Session, token);
+                    candidate = await handler.CreateAsync(context, selection.Retried ? null : Session, token);
                     if (candidate.Transition is { } transition)
                     {
-                        candidate.Transition = null;
-                        try
-                        {
-                            await PrepareAsync(transition, candidate, token);
-                            CheckCurrent(transition, token);
-                            transition.Commit(candidate);
-                            transition.Source.TransferVisualTo(candidate);
-                            _transition = null;
-                            _titleCommitted = null;
-                            PendingTitle = null;
-                        }
-                        catch (Exception ex)
-                        {
-                            if (_transition == transition && AbortTransition())
-                            {
-                                NotifyChanged();
-                            }
+                        token.ThrowIfCancellationRequested();
+                        _transition = transition;
+                        CheckCurrent(transition, token);
+                        await transition.PrepareAsync(candidate, NotifyChanged, token);
 
-                            await ReleaseAsync(candidate);
-                            token.ThrowIfCancellationRequested();
-                            throw new PreviewInvalidatedException(ex);
-                        }
+                        // No await between the final identity check and publication.
+                        CheckCurrent(transition, token);
+                        transition.Commit(candidate);
+                        transition.Source.TransferVisualTo(candidate);
+                        candidate.Transition = null;
+                        _transition = null;
                     }
 
                     if (!candidate.IsInvalidated)
@@ -222,6 +211,18 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
                     }
 
                     await ReleaseAsync(candidate);
+                }
+                catch (Exception ex) when (candidate?.Transition is { } failed)
+                {
+                    candidate.Transition = null;
+                    if (_transition == failed && AbortTransition())
+                    {
+                        NotifyChanged();
+                    }
+
+                    await ReleaseAsync(candidate);
+                    token.ThrowIfCancellationRequested();
+                    Debug.WriteLine(ex);
                 }
                 catch (PreviewInvalidatedException ex) when (!token.IsCancellationRequested)
                 {
@@ -276,31 +277,9 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
     }
 
-    public void TitleCommitted(PreviewSession title)
-    {
-        if (title == PendingTitle)
-        {
-            _titleCommitted?.TrySetResult();
-        }
-    }
+    public void TitleCommitted(PreviewSession title) => _transition?.TitleCommitted(title);
 
-    private async Task PrepareAsync(IPreviewTransition transition, PreviewSession candidate, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        _transition = transition;
-        CheckCurrent(transition, token);
-        await transition.StageAsync(token);
-        CheckCurrent(transition, token);
-        var title = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _titleCommitted = title;
-        PendingTitle = candidate;
-        NotifyChanged();
-        await title.Task.WaitAsync(TimeSpan.FromSeconds(1), token);
-        CheckCurrent(transition, token);
-        await transition.ApplyAsync(token);
-    }
-
-    private void CheckCurrent(IPreviewTransition transition, CancellationToken token)
+    private void CheckCurrent(PreviewTransition transition, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var source = transition.Source;
@@ -318,9 +297,6 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
 
         _transition = null;
-        PendingTitle = null;
-        _titleCommitted?.TrySetCanceled();
-        _titleCommitted = null;
         try
         {
             transition.Abort();

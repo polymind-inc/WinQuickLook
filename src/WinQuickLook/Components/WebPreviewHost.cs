@@ -29,16 +29,14 @@ internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = 
         public int Displays { get; set; } = 1;
     }
 
-    private sealed class CodeTransition(CodeTarget target, WebDocument document) : IPreviewTransition
+    private sealed class CodeTransition(CodeTarget target, WebDocument document) : PreviewTransition(target.Owner)
     {
-        public PreviewSession Source { get; } = target.Owner;
-
-        public Task StageAsync(CancellationToken token) =>
+        protected override Task StageAsync(CancellationToken token) =>
             target.Preview.StageCodeAsync(document.Context.Name, document.Html, token);
 
-        public Task ApplyAsync(CancellationToken token) => target.Preview.ApplyCodeAsync(token);
+        protected override Task ApplyAsync(CancellationToken token) => target.Preview.ApplyCodeAsync(token);
 
-        public void Commit(PreviewSession next)
+        public override void Commit(PreviewSession next)
         {
             var preview = target.Preview;
             preview.RevealCode();
@@ -48,7 +46,7 @@ internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = 
             target.Displays++;
         }
 
-        public void Abort() => target.Preview.HideCode();
+        public override void Abort() => target.Preview.HideCode();
     }
 
     private CodeTarget? _code;

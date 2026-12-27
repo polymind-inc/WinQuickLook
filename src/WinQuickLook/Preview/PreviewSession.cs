@@ -18,18 +18,6 @@ internal readonly record struct PreviewSize(double Width, double Height, Preview
 // A handler lost its backing resource before it could return a session.
 internal sealed class PreviewInvalidatedException(Exception cause) : Exception("Preview unavailable.", cause);
 
-// A prepared replacement may keep the current visual. Once staging starts,
-// cancellation retires that visual even if the underlying operation finishes late.
-internal interface IPreviewTransition
-{
-    PreviewSession Source { get; }
-
-    Task StageAsync(CancellationToken token);
-    Task ApplyAsync(CancellationToken token);
-    void Commit(PreviewSession next);
-    void Abort();
-}
-
 internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
 {
     private Func<ValueTask>? _cleanup = cleanup;
@@ -59,7 +47,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public bool IsAttached => _detached is { Task.IsCompleted: false };
 
-    public IPreviewTransition? Transition { get; set; }
+    public PreviewTransition? Transition { get; set; }
 
     // Reactor keeps the attachment alive across an in-place update. Only its
     // final owner waits for the original effect's cleanup and releases the view.
