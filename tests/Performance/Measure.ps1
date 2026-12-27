@@ -114,6 +114,7 @@ function Invoke-PreviewSequence([string]$Scenario, [int]$Run) {
         $start.WindowStyle = 'Hidden'
         $start.Environment['WQL_PERF_FOLDER'] = $folder.FullName
         $start.Environment['WQL_PERF_LOG'] = $log
+        $start.Environment['WINQUICKLOOK_REUSE_CODE_VIEWS'] = if ($metadata.ForceFreshCodeViews) { '0' } else { '1' }
         $app = [Diagnostics.Process]::Start($start)
         $resources = [PreviewResources]::new($app)
         $shell.Explore($folder.FullName)

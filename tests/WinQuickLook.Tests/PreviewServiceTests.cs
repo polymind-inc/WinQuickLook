@@ -53,7 +53,8 @@ public sealed class PreviewServiceTests
         var next = await title.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         Assert.Null(next.TakePendingCode());
         service.TitleCommitted(first);
-        Assert.False(revealing.Task.IsCompleted);
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            revealing.Task.WaitAsync(TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken));
         Assert.Same(first, service.Session);
         Assert.True(service.IsLoading);
         Assert.False(view.CanReuse);

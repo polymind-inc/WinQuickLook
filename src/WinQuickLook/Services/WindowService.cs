@@ -39,7 +39,8 @@ internal sealed class WindowService
     public ThemeSetting Theme { get; } = new();
 
     private DocumentPreviewHandler? _documents;
-    public DocumentPreviewHandler Documents => _documents ??= new(() => Previews.Session?.CodeView);
+    public DocumentPreviewHandler Documents => _documents ??= new(
+        Environment.GetEnvironmentVariable("WINQUICKLOOK_REUSE_CODE_VIEWS") == "1" ? () => Previews.Session?.CodeView : null);
 
     public PreviewService Previews => _previews ??= new(
         new DirectoryPreviewHandler(),
@@ -283,6 +284,16 @@ internal sealed class WindowService
     }
 
     public void Hide() => _ = CloseAsync();
+
+    public async ValueTask ShutdownAsync()
+    {
+        await CloseAsync();
+        if (_documents is not null)
+        {
+            // Only tray exit needs to keep the dispatcher alive for unpublished views.
+            await _documents.WebHost.WaitForCleanupAsync();
+        }
+    }
 
     public ValueTask CloseAsync()
     {

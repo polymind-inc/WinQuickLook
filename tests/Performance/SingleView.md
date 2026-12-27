@@ -2,8 +2,16 @@
 
 ## Decision
 
-The staged update reuses the mounted code view for up to 24 published
-files. Explorer code switching improved by 39.0% at the median and 25.0%
+Ship fresh controls by default. Reuse is opt-in through
+`WINQUICKLOOK_REUSE_CODE_VIEWS=1` until a direct comparison of the
+updated implementation with fresh controls passes the [release criteria](README.md#decide-before-trying-reuse),
+including held-key latency and private memory after close. The subsequent
+cleanup comparisons used reuse on both sides. In Windows Sandbox, 26
+consecutive C# previews created 26 controls with the variable unset or
+set to `0`. With `1` they created two, on files 1 and 25.
+
+With reuse enabled, the staged update reuses the mounted code view for up
+to 24 published files. Explorer code switching improved by 39.0% at the median and 25.0%
 at p95 against fresh controls. Mixed CPU time fell by 38.4%. The
 Open button change reduced app memory after close. Deferring Close
 until initialization finishes eliminated the residual children in the
@@ -19,6 +27,26 @@ the view on the next file after 24 displays. The old control can overlap
 the incoming one until its visual detaches. Failed or busy views cannot
 take a second update. No idle spare is retained. Markdown, HTML and
 font previews have independent controls.
+
+## Tray exit and DOM regression tests
+
+Tray exit waits for both WebView2 slots after canceling the preview. This
+includes a controller still initializing before the first session exists.
+The existing two-second shutdown deadline covers the entire operation.
+Selection changes and Escape do not wait for other slots to drain.
+
+In Windows Sandbox we invoked the tray exit path during the first HTML
+and C# loads, directly and after hiding. All four cases had no published
+session. In the first run, the first HTML initialization exceeded the
+two-second deadline. Exit proceeded and Close followed while the dispatcher
+was still running. The other three cases and all four in a repeat run
+closed the controller before exit. Cleanup beyond the deadline is best effort.
+
+`CodeViewDomTests` runs the production stage and commit scripts in
+headless Microsoft Edge with a temporary profile. It compares C#, JSON,
+XML and ASP updates with independently parsed documents and checks the
+selection and both scroll offsets after layout. It skips when Edge is
+unavailable.
 
 ## Mixed latency follow-up on 2026-12-27
 

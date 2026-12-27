@@ -40,6 +40,14 @@ internal sealed class WebPreview
         // One replacement alongside the mounted view. Canceled initializations
         // still occupy a slot until their controller can be closed.
         public SemaphoreSlim Slots { get; } = new(2, 2);
+
+        public async Task WaitForCleanupAsync()
+        {
+            // Each load owns its slot from before construction through Close,
+            // including deferred cleanup after cancellation or timeout.
+            await Task.WhenAll(Slots.WaitAsync(), Slots.WaitAsync());
+            Slots.Release(2);
+        }
     }
 
     private readonly WebView2 _view = new();

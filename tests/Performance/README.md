@@ -17,8 +17,11 @@ $release = ./tests/Performance/Build.ps1 -Revision v4.0.0
 $development = ./tests/Performance/Build.ps1 -Revision 108e896
 ```
 
-For the [#421 comparison](SingleView.md), export the same revision twice. The switch bypasses
-reuse only in the benchmark copy. Check `Metadata.ForceFreshCodeViews`
+For the [#421 comparison](SingleView.md), export the same revision twice.
+Normal builds use fresh controls by default. To try reuse, start the app
+with `WINQUICKLOOK_REUSE_CODE_VIEWS=1` in its environment. The benchmark
+driver sets this variable only for the child app and disables reuse for
+the `-FreshCodeViews` build. Check `Metadata.ForceFreshCodeViews`
 and each sample's `Reused` flag. On older revisions both builds create fresh
 controls.
 
