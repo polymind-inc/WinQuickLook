@@ -21,14 +21,23 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         var theme = UseObservable(preview.Theme).Value;
         var state = UseObservable(preview.Previews);
         var session = state.Session;
-        var current = session?.Context;
+        var pendingTitle = state.PendingTitle;
+        var titleSession = pendingTitle ?? session;
+        var current = titleSession?.Context;
         var path = current?.Path ?? state.SelectedPath;
         var switching = state.IsLoading && current is not null;
         var (failedLaunch, setFailedLaunch) = UseState<string?>(null);
         var error = state.Failed ? Strings.Get("ReadError") : null;
 
         // Reactor runs the previous effect's cleanup after committing the replacement.
-        UseEffect(() => session is null ? static () => { } : session.Attach(), session);
+        UseEffect(() => session is null ? static () => { } : session.Attach(), session?.VisualKey);
+        UseEffect(() =>
+        {
+            if (pendingTitle is not null)
+            {
+                state.TitleCommitted(pendingTitle);
+            }
+        }, pendingTitle);
 
         async void Open(bool chooseApp)
         {
@@ -67,12 +76,12 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
         var name = path is null ? "WinQuickLook" : PreviewContext.DisplayName(path);
         var compact = !UseBreakpoint(680);
-        var details = Details(session);
+        var details = Details(titleSession);
         var detailsTip = current is null ? details : details + Environment.NewLine + Strings.Format("Modified", current.Modified);
         // WinUI treats the entire LeftHeader as interactive. Content lets us reserve
         // pointer input for the button while keeping the file information draggable.
         var titleContent = Grid([GridSize.Auto, GridSize.Star(), GridSize.Auto], [GridSize.Star()],
-            Border(TextBlock(session?.Glyph ?? "\uE7C3").FontFamily("Segoe Fluent Icons").FontSize(18)
+            Border(TextBlock(titleSession?.Glyph ?? "\uE7C3").FontFamily("Segoe Fluent Icons").FontSize(18)
                 .Center().Foreground(Theme.AccentText))
                 .Size(32, 32).CornerRadius(8)
                 .Background(Theme.ControlFill)

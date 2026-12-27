@@ -744,6 +744,29 @@ public sealed class PreviewServiceTests
         await service.CloseAsync();
     }
 
+    [Fact]
+    public async Task OnlyLastOwnerReleasesTheAttachedVisual()
+    {
+        var releases = 0;
+        var context = PreviewContext.Read(s_file);
+        var first = Session(context, () => releases++);
+        var detach = first.Attach();
+        var second = new PreviewSession(context, first.Render);
+        first.TransferVisualTo(second);
+        await first.DisposeAsync();
+        Assert.NotEqual(first.RenderKey, second.RenderKey);
+        Assert.Equal(first.VisualKey, second.VisualKey);
+        Assert.False(first.IsAttached);
+        Assert.True(second.IsAttached);
+        var closing = second.DisposeAsync().AsTask();
+        Assert.False(closing.IsCompleted);
+        Assert.Equal(0, releases);
+        detach();
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        await second.DisposeAsync();
+        Assert.Equal(1, releases);
+    }
+
     private static PreviewSession Session(PreviewContext context, Action? release = null) =>
         new(context, () => throw new NotSupportedException(), () =>
         {

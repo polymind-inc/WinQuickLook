@@ -13,23 +13,25 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     // visible both consume the same single retry for this selection.
     private sealed class PreviewRequest(string path)
     {
-        private bool _retried;
+        public bool Retried { get; private set; }
 
         public string Path { get; } = path;
         public int HandlerIndex { get; set; }
 
         public void Recover()
         {
-            if (_retried)
+            if (Retried)
             {
                 HandlerIndex++;
             }
 
-            _retried = true;
+            Retried = true;
         }
     }
 
     private CancellationTokenSource? _pending;
+    private IPreviewTransition? _transition;
+    private TaskCompletionSource? _titleCommitted;
     private bool _selectionCleared;
     private Action? _startPlayback;
     private Action? _resumePlayback;
@@ -40,6 +42,8 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     public string? SelectedPath { get; private set; }
 
     public PreviewSession? Session { get; private set; }
+
+    public PreviewSession? PendingTitle { get; private set; }
 
     public bool Failed { get; private set; }
 
@@ -91,10 +95,11 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
 
         // A quick reversal can return to the still visible file before its replacement loads.
-        if (path is null || (_pending is not null && Session?.Context.Path == path))
+        if (path is null || (_pending is not null && _transition is null && Session?.Context.Path == path))
         {
             var pending = _pending;
             _pending = null;
+            AbortTransition();
             SelectedPath = Session?.Context.Path;
             Failed = false;
             var resume = _resumePlayback;
@@ -140,6 +145,11 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         _pending = request;
         SelectedPath = path;
         Failed = false;
+        if (AbortTransition())
+        {
+            NotifyChanged();
+        }
+
         Cancel(pending);
 
         // Keep the current visual tree intact for fast loads and rapid selections.
@@ -175,7 +185,33 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
                         continue;
                     }
 
-                    var candidate = await handler.CreateAsync(context, token);
+                    var candidate = await handler.CreateAsync(context, selection.Retried ? null : Session, token);
+                    if (candidate.Transition is { } transition)
+                    {
+                        candidate.Transition = null;
+                        try
+                        {
+                            await PrepareAsync(transition, candidate, token);
+                            CheckCurrent(transition, token);
+                            transition.Commit(candidate);
+                            transition.Source.TransferVisualTo(candidate);
+                            _transition = null;
+                            _titleCommitted = null;
+                            PendingTitle = null;
+                        }
+                        catch (Exception ex)
+                        {
+                            if (_transition == transition && AbortTransition())
+                            {
+                                NotifyChanged();
+                            }
+
+                            await ReleaseAsync(candidate);
+                            token.ThrowIfCancellationRequested();
+                            throw new PreviewInvalidatedException(ex);
+                        }
+                    }
+
                     if (!candidate.IsInvalidated)
                     {
                         next = candidate;
@@ -237,6 +273,69 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
     }
 
+    public void TitleCommitted(PreviewSession title)
+    {
+        if (title == PendingTitle)
+        {
+            _titleCommitted?.TrySetResult();
+        }
+    }
+
+    private async Task PrepareAsync(IPreviewTransition transition, PreviewSession candidate, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        _transition = transition;
+        CheckCurrent(transition, token);
+        await transition.StageAsync(token);
+        CheckCurrent(transition, token);
+        var title = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _titleCommitted = title;
+        PendingTitle = candidate;
+        NotifyChanged();
+        await title.Task.WaitAsync(TimeSpan.FromSeconds(1), token);
+        CheckCurrent(transition, token);
+        await transition.ApplyAsync(token);
+    }
+
+    private void CheckCurrent(IPreviewTransition transition, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var source = transition.Source;
+        if (_transition != transition || Session != source || source.IsInvalidated || !source.IsAttached)
+        {
+            throw new InvalidOperationException();
+        }
+    }
+
+    private bool AbortTransition()
+    {
+        if (_transition is not { } transition)
+        {
+            return false;
+        }
+
+        _transition = null;
+        PendingTitle = null;
+        _titleCommitted?.TrySetCanceled();
+        _titleCommitted = null;
+        try
+        {
+            transition.Abort();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+
+        if (Session == transition.Source)
+        {
+            Session = null;
+            _ = ReleaseAsync(transition.Source);
+        }
+
+        return true;
+    }
+
     private void OnInvalidated(PreviewSession session, PreviewRequest selection)
     {
         if (Session != session)
@@ -247,6 +346,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         // Drop the broken visual immediately, even if another selection is
         // loading. A reversal or deselection must never restore it.
         Session = null;
+        AbortTransition();
         _startPlayback = null;
         _resumePlayback = null;
         if (!IsLoading)
@@ -283,6 +383,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         _resumePlayback = null;
         SelectedPath = null;
         Session = null;
+        AbortTransition();
         _startPlayback = null;
         Failed = false;
         Cancel(pending);
