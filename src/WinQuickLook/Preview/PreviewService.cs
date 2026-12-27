@@ -49,6 +49,9 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public bool IsLoading => _pending is not null;
 
+    // A command from the old title may still be queued after an in-place update.
+    public bool CanOpen(PreviewSession session) => !IsLoading && session == Session && !session.IsInvalidated;
+
     // A queued reveal (including a slow-load indicator) belongs to one notification,
     // even when the same path is closed and reopened before the dispatcher runs.
     public Action CreateDisplayCallback(Func<bool> ensureVisible, Func<string?> getSourceSelection)

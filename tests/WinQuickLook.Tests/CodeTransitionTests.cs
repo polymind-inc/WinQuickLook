@@ -178,6 +178,7 @@ public sealed class CodeTransitionTests : IDisposable
         var pending = service.FollowSelectionAsync(b);
         await _paused.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
         Assert.True(service.IsLoading);
+        Assert.False(service.CanOpen(old));
         Assert.Same(old, service.Session);
         var title = service.PendingTitle;
         Assert.Equal(step == "stage" ? null : b, title?.Context.Path);
@@ -222,6 +223,71 @@ public sealed class CodeTransitionTests : IDisposable
         await pending.WaitAsync(TimeSpan.FromSeconds(5), Token);
         Assert.Same(current, service.Session);
         Assert.Equal(0, _views[0].Revealed);
+        await service.CloseAsync();
+        await _host.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+
+    [Fact]
+    public async Task SuccessfulUpdateMovesCommandsAndRecoveryToTheNewFile()
+    {
+        var service = CreateService();
+        await service.ShowAsync(Sample("a.cs"));
+        var old = Assert.IsType<PreviewSession>(service.Session);
+        var detach = old.Attach();
+        Assert.True(service.CanOpen(old));
+        var path = Sample("b.cs");
+        await service.ShowAsync(path);
+        var current = Assert.IsType<PreviewSession>(service.Session);
+        Assert.Equal(old.VisualKey, current.VisualKey);
+        Assert.False(service.CanOpen(old));
+        Assert.True(service.CanOpen(current));
+        old.Invalidate();
+        Assert.Same(current, service.Session);
+
+        var recovered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        service.PropertyChanged += (_, _) =>
+        {
+            if (!service.IsLoading)
+            {
+                recovered.TrySetResult();
+            }
+        };
+        _views[0].ProcessFailed(CoreWebView2ProcessFailedKind.RenderProcessExited);
+        Assert.True(current.IsInvalidated);
+        Assert.False(service.CanOpen(current));
+        detach();
+        await recovered.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        var next = Assert.IsType<PreviewSession>(service.Session);
+        Assert.Equal(path, next.Context.Path);
+        Assert.NotEqual(current.VisualKey, next.VisualKey);
+        Assert.True(service.CanOpen(next));
+        await service.CloseAsync();
+        await _host.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Equal(2, _views.Count);
+        Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+
+    [Theory]
+    [InlineData("stage")]
+    [InlineData("apply")]
+    public async Task FailedScriptNeverRevealsOrRetriesTheSameView(string step)
+    {
+        _pause = step;
+        var service = CreateService();
+        await service.ShowAsync(Sample("a.cs"));
+        var detach = service.Session!.Attach();
+        var path = Sample("b.cs");
+        var pending = service.FollowSelectionAsync(path);
+        await _paused.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        _finish.SetException(new InvalidDataException());
+        await pending.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Equal(path, service.Session?.Context.Path);
+        Assert.Null(service.PendingTitle);
+        Assert.Equal(2, _views.Count);
+        Assert.Equal(1, _views[0].Hidden);
+        Assert.Equal(0, _views[0].Revealed);
+        detach();
         await service.CloseAsync();
         await _host.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(5), Token);
         Assert.All(_views, view => Assert.Equal(1, view.Closed));

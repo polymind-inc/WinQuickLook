@@ -41,7 +41,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
         async void Open(bool chooseApp)
         {
-            if (session is null || session.IsInvalidated || session != state.Session || state.IsLoading)
+            if (session is null || !state.CanOpen(session))
             {
                 return;
             }
@@ -51,7 +51,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 setFailedLaunch(null);
                 var opened = await AssociationService.OpenAsync(session.Context, chooseApp, preview.Handle);
 
-                if (state.Session != session || state.IsLoading)
+                if (!state.CanOpen(session))
                 {
                     return;
                 }
@@ -67,7 +67,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
             }
             catch (Exception)
             {
-                if (state.Session == session && !state.IsLoading)
+                if (state.CanOpen(session))
                 {
                     setFailedLaunch(session.RenderKey);
                 }
