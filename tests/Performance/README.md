@@ -33,6 +33,20 @@ foreach ($path in $before, $after) {
 }
 ```
 
+For revisions supporting staged code updates, use the same build twice.
+The driver explicitly disables reuse unless `-ReuseCode` is set.
+
+```powershell
+$build = ./tests/Performance/Build.ps1 -Revision HEAD
+$fresh = ./tests/Performance/Measure.ps1 -Build $build -Runs 3
+$reuse = ./tests/Performance/Measure.ps1 -Build $build -Runs 3 -ReuseCode
+```
+
+The mixed run checks all 49 expected updates at their individual positions
+(three for smoke). A missing update, a fallback during staging or reuse in the
+fresh run invalidates the comparison. The longest source group is six files,
+so this sequence cannot test the 24-display limit.
+
 The eight-item smoke run checks the desktop setup. Exclude it from comparisons.
 Use identical warm-up, power, display scale, refresh rate, theme, WebView2
 Runtime and background activity for comparisons. A new process starts each
@@ -60,7 +74,10 @@ WebView2 disk caches can stay warm. Repeat in reverse order if the result is clo
 - `InputToRequestMs` includes Explorer selection and debounce. `ReadDecodeMs`
   covers opening and decoding the file. `FormatMs`, `InitializeMs` and
   `NavigateMs` cover HTML generation, control construction through core
-  initialization and navigation through completion. `PresentationMs` measures
+  initialization and navigation through completion. Reused samples have
+  `StageMs` from script preparation to masking and `MaskedMs` until WinUI
+  restores opacity. These measure app operations, excluding any additional
+  delay in screen composition. `PresentationMs` measures
   session publication to visible content. Uninstrumented gaps include file
   metadata and layout preparation. Stage times need not sum to total latency.
 - `Idle` covers two seconds before Space. `Active` spans the 100 previews,

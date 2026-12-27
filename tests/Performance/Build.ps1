@@ -34,6 +34,14 @@ Add-Measurement Components/WebPreview.cs 'var core = view.CoreWebView2;' '' 'Pre
 Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
 Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
 
+# Older revisions only navigate. Mark reuse only when the staged view is revealed.
+if (Test-Path -LiteralPath "$project/Components/WebPreview.Code.cs") {
+    Add-Measurement Components/WebPreview.Code.cs 'if (IsInvalidated || core.CanGoBack || core.CanGoForward ||' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Stage");'
+    Add-Measurement Components/WebPreview.Code.cs 'view.Opacity = 0;' 'PreviewTiming.Mark("Masked");'
+    Add-Measurement Components/WebPreview.Code.cs '_view!.Opacity = 1;' '' 'PreviewTiming.Mark("Reused");'
+    Set-Content -LiteralPath "$build/reuse.txt" -Value 'WINQUICKLOOK_REUSE_CODE_VIEWS'
+}
+
 dotnet publish $project -c Release -p:Platform=x64 -p:WindowsPackageType=None -p:PublishAot=true `
     -p:WindowsAppSDKSelfContained=true -p:RestoreLockedMode=true -o "$build/app" | Out-Host
 if ($LASTEXITCODE) { throw 'Native AOT publish failed.' }
