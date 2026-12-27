@@ -1,8 +1,9 @@
 # Preview performance baseline for #420
 
-Both builds create fresh WebView2 controls. This comparison establishes the
-starting point for [#421](https://github.com/polymind-inc/WinQuickLook/issues/421).
-It cannot establish a benefit from reuse or isolate the effect of #418.
+Both original builds create fresh WebView2 controls. Their comparison
+establishes the starting point for [#421](https://github.com/polymind-inc/WinQuickLook/issues/421).
+It cannot isolate the effect of #418.
+See the [reuse decision](#reuse-decision) for the later same-build comparison.
 
 ## Conditions
 
@@ -63,13 +64,40 @@ at that point was 90.2 / 89.1 MiB after native sequences and 106.9 / 105.8 MiB
 after mixed sequences (release / development). These measurements do not
 establish long-term stability across multiple cycles in one process.
 
-## Reuse decision
+## Applying the thresholds to the fresh baseline
 
-Use the [predefined comparison rule](README.md#decide-before-trying-reuse)
-on paired fresh and reused builds from the same code base. For example, on
-`108e896` the three run medians for eligible switches ranged from 202.57 to
-216.50 ms. Their median was 216.188 ms, and the 13.929 ms spread exceeded
-5% of that value. This baseline would require a candidate below 202.259 ms,
+The [comparison rule](README.md#decide-before-trying-reuse) uses the spread
+of the fresh runs. On `108e896` the three run medians for eligible switches
+ranged from 202.57 to 216.50 ms. Their median was 216.188 ms, and the
+13.929 ms spread exceeded 5% of that value. This baseline would require
+a candidate below 202.259 ms,
 along with the resource and regression checks. Run p95 values ranged from
 249.47 to 249.75 ms. The first two previews in each sequence are too few
 to characterize tail latency. Recheck marginal results with additional runs.
+
+## Reuse decision
+
+[PR #436](https://github.com/polymind-inc/WinQuickLook/pull/436) enables
+reuse by default for up to 24 consecutive code previews. We accepted higher
+post-close memory use because the median code switch improved by 60.94 ms,
+exceeding the 28.50 ms noise allowance, and mixed CPU time fell by 38%.
+
+The comparison used one instrumented x64 Native AOT build at `7cb003e`
+with four Explorer runs per mode. These are medians of the per-run values
+for the 100-item mixed sequence.
+
+| Metric | Fresh | Reuse |
+| --- | ---: | ---: |
+| Median of 38 third-or-later consecutive code previews | 216.49 ms | 155.55 ms |
+| Combined CPU time | 17.50 s | 10.78 s |
+| Combined private bytes four seconds after close | 103.965 MiB | 112.271 MiB |
+
+The post-close increase of 8.31 MiB exceeded the 5.20 MiB allowance.
+In a separate test with one process per mode, post-close private bytes
+grew by 7.24 MiB with reuse and 3.19 MiB with fresh controls from the
+first to the tenth close. **A memory plateau remains unconfirmed.**
+
+No child processes remained four seconds after any of the 20 closes.
+Handles to exited processes accumulated in both modes. A minimal WinUI 3
+app that initialized and closed WebView2 reproduced the handle growth on
+Runtime 159.0.4402.78. The cause of the private byte increase remains open.

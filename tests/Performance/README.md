@@ -98,7 +98,7 @@ WebView2 disk caches can stay warm. Repeat in reverse order if the result is clo
 
 ## Decide before trying reuse
 
-Use the same post-#418 source baseline with fresh controls and with reuse,
+Compare fresh controls and reuse on the same instrumented build,
 changing only the feature under test. Repeat the baseline on the target
 machine before making the decision. Record at least three valid runs per
 variant. Keep these criteria fixed during the comparison. See the
@@ -115,6 +115,14 @@ variant. Keep these criteria fixed during the comparison. See the
 3. Investigate increases beyond the larger of the baseline range and 5%
    for code p95, first and second display, native switches, held-key delay,
    combined active CPU and peak and post-close private bytes. Check idle
-   CPU, handle counts and residual children. Reject stale content, extra
-   idle WebViews, accumulating resources or reproducible regressions before
-   adopting reuse. These are engineering thresholds, not confidence intervals.
+   CPU, handle counts and residual children. Reject stale content or extra
+   idle WebViews.
+4. If resources grow after close, repeat open and close cycles in one
+   process per mode. Document the cost, measured benefit and remaining
+   uncertainty before accepting a regression. Keep the original thresholds
+   for future comparisons.
+
+For [#421](Baseline.md#reuse-decision), we accepted higher post-close
+private bytes for faster code switching and lower CPU use. Ten cycles did
+not establish a memory plateau. Recheck that trend when evaluating changes
+to reuse or the WebView2 Runtime.
