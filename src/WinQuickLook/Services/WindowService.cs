@@ -38,7 +38,8 @@ internal sealed class WindowService
 
     public ThemeSetting Theme { get; } = new();
 
-    public WebPreviewHost WebPreviews { get; } = new();
+    public WebPreviewHost WebPreviews { get; } = new(
+        reuseCode: Environment.GetEnvironmentVariable("WINQUICKLOOK_REUSE_CODE_VIEWS") == "1");
 
     public PreviewService Previews => _previews ??= new(
         new DirectoryPreviewHandler(),

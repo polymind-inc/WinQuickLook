@@ -20,7 +20,7 @@ using static Microsoft.UI.Reactor.Factories;
 namespace WinQuickLook.Components;
 
 // Owns a single control. All transitions, including final Close, run on the UI thread.
-internal class WebPreview(WebPreviewHost host)
+internal partial class WebPreview(WebPreviewHost host)
 {
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task _initialization = Task.CompletedTask;

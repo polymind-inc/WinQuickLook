@@ -39,8 +39,12 @@ internal sealed class DocumentPreviewHandler(WebPreviewHost host) : IPreviewHand
     private static bool IsServerSource(string extension) => extension.ToLowerInvariant() is
         ".asp" or ".aspx" or ".asax" or ".asmx" or ".ascx" or ".master";
 
-    public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
+    public ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken) =>
+        CreateAsync(context, null, cancellationToken);
+
+    public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, PreviewSession? current, CancellationToken cancellationToken)
     {
+        var code = IsCode(context.Extension);
         var (html, detail, size) = await Task.Run(async () =>
         {
             var (text, encoding, truncated) = await TextPreviewHandler.ReadAsync(context.Path, cancellationToken);
@@ -53,11 +57,12 @@ internal sealed class DocumentPreviewHandler(WebPreviewHost host) : IPreviewHand
 
             var document = Format(context.Extension, text);
             return (document.Html, $"{document.Kind} · {encoding}",
-                IsCode(context.Extension) ? TextPreviewHandler.FitText(text, wrap: false) : null);
+                code ? TextPreviewHandler.FitText(text, wrap: false) : null);
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await host.LoadAsync(new WebDocument(context, html, detail, Glyph(context.Extension), size), cancellationToken);
+        var document = new WebDocument(context, html, detail, Glyph(context.Extension), size) { Code = code };
+        return await host.LoadAsync(document, cancellationToken, current);
     }
 
     internal static (string Kind, string Html) Format(string extension, string text)

@@ -1,0 +1,257 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Microsoft.Web.WebView2.Core;
+
+using WinQuickLook.Components;
+using WinQuickLook.Preview;
+using WinQuickLook.Preview.Handlers;
+
+using Xunit;
+
+namespace WinQuickLook.Tests;
+
+public sealed class CodeTransitionTests : IDisposable
+{
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-Code-");
+    private readonly List<View> _views = [];
+    private readonly TaskCompletionSource _paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private string? _pause;
+    private WebPreviewHost _host = null!;
+
+    public void Dispose() => _directory.Delete(recursive: true);
+
+    private string Sample(string name)
+    {
+        var path = Path.Combine(_directory.FullName, name);
+        File.WriteAllText(path, $"// {name}");
+        return path;
+    }
+
+    private PreviewService CreateService(bool reuse = true)
+    {
+        _host = new WebPreviewHost(host =>
+        {
+            var view = new View(host, this);
+            _views.Add(view);
+            return view;
+        }, reuse);
+        var service = new PreviewService(new DocumentPreviewHandler(_host));
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.PendingTitle is { } title)
+            {
+                if (_pause == "title")
+                {
+                    _paused.TrySetResult();
+                }
+                else
+                {
+                    service.TitleCommitted(title);
+                }
+            }
+        };
+        return service;
+    }
+
+    private Task PauseAsync(string step)
+    {
+        if (_pause != step)
+        {
+            return Task.CompletedTask;
+        }
+
+        _paused.TrySetResult();
+        // A dispatched script can finish after cancellation.
+        return _finish.Task;
+    }
+
+    private sealed class View(WebPreviewHost host, CodeTransitionTests test) : WebPreview(host)
+    {
+        public int Closed;
+        public int Hidden;
+        public int Revealed;
+
+        protected override Task InitializeAsync(PreviewContext context) => Task.CompletedTask;
+        protected override Task<PreviewSize?> NavigateAsync(WebDocument document, CancellationToken token) =>
+            Task.FromResult(document.Size);
+
+        internal override Task StageCodeAsync(string name, string html, CancellationToken token) => test.PauseAsync("stage");
+
+        internal override Task ApplyCodeAsync(CancellationToken token) => test.PauseAsync("apply");
+
+        internal override void RevealCode() => Revealed++;
+        internal override void HideCode() => Hidden++;
+        protected override void Close() => Interlocked.Increment(ref Closed);
+    }
+
+    [Theory]
+    [InlineData(false, "a.cs", "b.cs")]
+    [InlineData(true, "a.cs", "b.md")]
+    [InlineData(true, "a.cs", "b.html")]
+    [InlineData(true, "a.md", "b.cs")]
+    [InlineData(true, "a.html", "b.cs")]
+    public async Task FreshViewUnlessBothFilesAreGeneratedSourceAndReuseIsEnabled(bool enabled, string first, string second)
+    {
+        var service = CreateService(enabled);
+        await service.ShowAsync(Sample(first));
+        var old = Assert.IsType<PreviewSession>(service.Session);
+        var detach = old.Attach();
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.Session != old)
+            {
+                detach();
+            }
+        };
+        await service.ShowAsync(Sample(second)).WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.NotEqual(old.VisualKey, service.Session?.VisualKey);
+        Assert.Equal(2, _views.Count);
+        await service.CloseAsync();
+        Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+
+    [Fact]
+    public async Task RecreatesOnlyAfterTwentyFourSuccessfulDisplays()
+    {
+        var service = CreateService();
+        Action? detach = null;
+        string? key = null;
+        service.PropertyChanged += (_, _) =>
+        {
+            if (service.Session is { } session && key != session.VisualKey)
+            {
+                detach?.Invoke();
+                key = session.VisualKey;
+                detach = session.Attach();
+            }
+        };
+
+        for (var i = 0; i < 49; i++)
+        {
+            var path = Sample($"{i}.cs");
+            await service.ShowAsync(path).WaitAsync(TimeSpan.FromSeconds(5), Token);
+            var session = Assert.IsType<PreviewSession>(service.Session);
+            Assert.Equal(path, session.Context.Path);
+            Assert.Null(session.Transition);
+            Assert.Null(service.PendingTitle);
+            Assert.Equal(i / 24 + 1, _views.Count);
+            Assert.Equal(i % 24, _views[^1].Revealed);
+            Assert.True(session.IsAttached);
+        }
+
+        var closing = service.CloseAsync();
+        Assert.False(closing.IsCompleted);
+        detach!();
+        await closing;
+        await _host.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+
+    [Theory]
+    [InlineData("stage", "reverse")]
+    [InlineData("stage", "deselect")]
+    [InlineData("stage", "close")]
+    [InlineData("stage", "shutdown")]
+    [InlineData("title", "reverse")]
+    [InlineData("title", "deselect")]
+    [InlineData("title", "close")]
+    [InlineData("title", "shutdown")]
+    [InlineData("apply", "reverse")]
+    [InlineData("apply", "deselect")]
+    [InlineData("apply", "close")]
+    [InlineData("apply", "shutdown")]
+    public async Task RetiredViewCannotPublishLate(string step, string action)
+    {
+        _pause = step;
+        var service = CreateService();
+        var a = Sample("a.cs");
+        var b = Sample("b.cs");
+        await service.ShowAsync(a);
+        var old = Assert.IsType<PreviewSession>(service.Session);
+        var detach = old.Attach();
+        var pending = service.FollowSelectionAsync(b);
+        await _paused.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.True(service.IsLoading);
+        Assert.Same(old, service.Session);
+        var title = service.PendingTitle;
+        Assert.Equal(step == "stage" ? null : b, title?.Context.Path);
+        var closing = Task.CompletedTask;
+        if (action is "close" or "shutdown")
+        {
+            closing = service.CloseAsync().AsTask();
+            if (action == "shutdown")
+            {
+                closing = Task.WhenAll(closing, _host.ShutdownAsync());
+            }
+
+            Assert.False(closing.IsCompleted);
+        }
+        else if (action == "reverse")
+        {
+            await service.FollowSelectionAsync(a);
+        }
+        else
+        {
+            await service.FollowSelectionAsync(null);
+            Assert.Null(service.Session);
+            Assert.Null(service.SelectedPath);
+            await service.FollowSelectionAsync(b);
+        }
+
+        var current = service.Session;
+        Assert.Null(service.PendingTitle);
+        Assert.False(service.IsLoading);
+        Assert.Equal(action switch { "reverse" => a, "deselect" => b, _ => null }, current?.Context.Path);
+        Assert.NotEqual(old.VisualKey, current?.VisualKey);
+        Assert.Equal(1, _views[0].Hidden);
+        Assert.Equal(0, _views[0].Closed);
+        detach();
+        await closing.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        if (title is not null)
+        {
+            service.TitleCommitted(title);
+        }
+
+        _finish.SetResult();
+        await pending.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Same(current, service.Session);
+        Assert.Equal(0, _views[0].Revealed);
+        await service.CloseAsync();
+        await _host.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+
+    [Theory]
+    [InlineData("stage")]
+    [InlineData("title")]
+    [InlineData("apply")]
+    public async Task ProcessLossRetiresTheVisualAndConsumesOneRetry(string step)
+    {
+        _pause = step;
+        var service = CreateService();
+        await service.ShowAsync(Sample("a.cs"));
+        var detach = service.Session!.Attach();
+        var path = Sample("b.cs");
+        var pending = service.ShowAsync(path);
+        await _paused.Task.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        _views[0].ProcessFailed(CoreWebView2ProcessFailedKind.RenderProcessExited);
+        detach();
+        _finish.SetResult();
+        await pending.WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Equal(path, service.Session?.Context.Path);
+        Assert.Equal(2, _views.Count);
+        Assert.Equal(0, _views[0].Revealed);
+        _views[1].ProcessFailed(CoreWebView2ProcessFailedKind.BrowserProcessExited);
+        Assert.True(service.Failed);
+        Assert.Null(service.Session);
+        await _host.ShutdownAsync().WaitAsync(TimeSpan.FromSeconds(5), Token);
+        Assert.Equal(2, _views.Count);
+        Assert.All(_views, view => Assert.Equal(1, view.Closed));
+    }
+}
