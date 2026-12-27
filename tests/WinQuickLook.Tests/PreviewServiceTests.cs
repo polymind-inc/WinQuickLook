@@ -578,6 +578,172 @@ public sealed class PreviewServiceTests
         await service.CloseAsync();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InvalidatedCandidateAndVisibleSessionShareOneReplacement(bool beforePublication)
+    {
+        var attempts = 0;
+        var releases = 0;
+        var handler = new Handler((context, _) =>
+        {
+            var candidate = Session(context, () => Interlocked.Increment(ref releases));
+            if (++attempts == 1 && beforePublication)
+            {
+                candidate.Invalidate();
+            }
+
+            return ValueTask.FromResult(candidate);
+        });
+        var fallback = new Handler((context, _) => ValueTask.FromResult(Session(context)));
+        var service = new PreviewService(handler, fallback);
+        await service.ShowAsync(s_file);
+        if (!beforePublication)
+        {
+            await InvalidateAndWaitAsync(service);
+        }
+
+        await service.FollowSelectionAsync(s_file);
+        await InvalidateAndWaitAsync(service);
+        Assert.Equal(2, handler.Calls);
+        Assert.Equal(1, fallback.Calls);
+        Assert.Equal(2, releases);
+        Assert.False(service.Failed);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task RecoveryReadsTheCurrentFileAndReleasesItWhenDeleted()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            var released = 0;
+            var service = new PreviewService(new Handler((context, _) =>
+                ValueTask.FromResult(Session(context, () => Interlocked.Increment(ref released)))));
+            await service.ShowAsync(file);
+            File.WriteAllBytes(file, [1, 2, 3]);
+            await InvalidateAndWaitAsync(service);
+            Assert.Equal(3, service.Session?.Context.Size);
+
+            File.Delete(file);
+            await InvalidateAndWaitAsync(service);
+            Assert.True(service.Failed);
+            Assert.Null(service.Session);
+            Assert.Equal(2, released);
+            await service.CloseAsync();
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    private static async Task InvalidateAndWaitAsync(PreviewService service)
+    {
+        var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Changed(object? sender, EventArgs args)
+        {
+            if (!service.IsLoading)
+            {
+                finished.TrySetResult();
+            }
+        }
+
+        var session = Assert.IsType<PreviewSession>(service.Session);
+        service.PropertyChanged += Changed;
+        session.Invalidate();
+        session.Invalidate();
+        await finished.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        service.PropertyChanged -= Changed;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeselectingDuringReplacementCannotRestoreInvalidSession(bool otherSelection)
+    {
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var discarded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releases = 0;
+        var calls = 0;
+        var service = new PreviewService(new Handler(async (context, token) =>
+        {
+            if (++calls == 2)
+            {
+                started.SetResult(token);
+                await finish.Task;
+                return Session(context, discarded.SetResult);
+            }
+
+            return Session(context, () => releases++);
+        }));
+
+        await service.ShowAsync(s_file);
+        var old = Assert.IsType<PreviewSession>(service.Session);
+        if (otherSelection)
+        {
+            _ = service.FollowSelectionAsync(AppContext.BaseDirectory);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        }
+
+        old.Invalidate();
+        var pending = await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Null(service.Session);
+        Assert.Equal(1, releases);
+        await service.FollowSelectionAsync(null);
+        Assert.True(pending.IsCancellationRequested);
+        Assert.Null(service.SelectedPath);
+        Assert.Null(service.Session);
+        Assert.False(service.IsLoading);
+        Assert.False(service.Failed);
+
+        await service.FollowSelectionAsync(s_file);
+        var current = Assert.IsType<PreviewSession>(service.Session);
+        finish.SetResult();
+        await discarded.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        Assert.Same(current, service.Session);
+        Assert.NotSame(old, current);
+        Assert.Equal(3, calls);
+        await service.CloseAsync();
+        Assert.Equal(2, releases);
+    }
+
+    [Fact]
+    public async Task InvalidationAfterDeselectionDoesNotRestartTheLoad()
+    {
+        var handler = new Handler((context, _) => ValueTask.FromResult(Session(context)));
+        var service = new PreviewService(handler);
+        await service.ShowAsync(s_file);
+        await service.FollowSelectionAsync(null);
+        var old = Assert.IsType<PreviewSession>(service.Session);
+        old.Invalidate();
+        Assert.Null(service.Session);
+        Assert.Null(service.SelectedPath);
+        Assert.False(service.IsLoading);
+        Assert.Equal(1, handler.Calls);
+        await service.FollowSelectionAsync(s_file);
+        Assert.NotNull(service.Session);
+        await service.CloseAsync();
+    }
+
+    [Fact]
+    public async Task LateInvalidationCannotReplaceReopenedPath()
+    {
+        var handler = new Handler((context, _) => ValueTask.FromResult(Session(context)));
+        var service = new PreviewService(handler);
+        await service.ShowAsync(s_file);
+        var stale = Assert.IsType<PreviewSession>(service.Session);
+        await service.CloseAsync();
+        await service.ShowAsync(s_file);
+        var current = service.Session;
+        stale.Invalidate();
+        Assert.False(service.IsLoading);
+        Assert.Same(current, service.Session);
+        await service.CloseAsync();
+    }
+
     private static PreviewSession Session(PreviewContext context, Action? release = null) =>
         new(context, () => throw new NotSupportedException(), () =>
         {

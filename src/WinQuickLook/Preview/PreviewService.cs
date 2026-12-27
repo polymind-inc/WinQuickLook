@@ -9,7 +9,28 @@ namespace WinQuickLook.Preview;
 // All transitions run on the UI thread. Only the latest request may publish a session.
 internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotifyPropertyChanged
 {
+    // The cursor survives publication. Loss during loading and loss while
+    // visible both consume the same single retry for this selection.
+    private sealed class PreviewRequest(string path)
+    {
+        private bool _retried;
+
+        public string Path { get; } = path;
+        public int HandlerIndex { get; set; }
+
+        public void Recover()
+        {
+            if (_retried)
+            {
+                HandlerIndex++;
+            }
+
+            _retried = true;
+        }
+    }
+
     private CancellationTokenSource? _pending;
+    private bool _selectionCleared;
     private Action? _startPlayback;
     private Action? _resumePlayback;
     private long _displayVersion;
@@ -57,6 +78,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     public Task FollowSelectionAsync(string? path)
     {
+        _selectionCleared = path is null;
         if (path == SelectedPath)
         {
             // A quick A → B → A can settle on A after the first callback skipped playback.
@@ -102,8 +124,15 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         return ShowAsync(path);
     }
 
-    public async Task ShowAsync(string path)
+    public Task ShowAsync(string path)
     {
+        _selectionCleared = false;
+        return LoadAsync(new PreviewRequest(path));
+    }
+
+    private async Task LoadAsync(PreviewRequest selection)
+    {
+        var path = selection.Path;
         using var request = new CancellationTokenSource();
         var token = request.Token;
         var pending = _pending;
@@ -132,24 +161,42 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         PreviewSession? next = null;
         try
         {
-            var context = await Task.Run(() => PreviewContext.Read(path), token);
-
-            foreach (var handler in handlers)
+            PreviewContext? context = null;
+            while (selection.HandlerIndex < handlers.Length)
             {
+                context ??= await Task.Run(() => PreviewContext.Read(path), token);
                 token.ThrowIfCancellationRequested();
-
+                var handler = handlers[selection.HandlerIndex];
                 try
                 {
-                    if (handler.CanHandle(context))
+                    if (!handler.CanHandle(context))
                     {
-                        next = await handler.CreateAsync(context, token);
+                        selection.HandlerIndex++;
+                        continue;
+                    }
+
+                    var candidate = await handler.CreateAsync(context, token);
+                    if (!candidate.IsInvalidated)
+                    {
+                        next = candidate;
                         break;
                     }
+
+                    await ReleaseAsync(candidate);
+                }
+                catch (PreviewInvalidatedException ex) when (!token.IsCancellationRequested)
+                {
+                    Debug.WriteLine(ex);
                 }
                 catch (Exception ex) when (!token.IsCancellationRequested)
                 {
                     Debug.WriteLine(ex);
+                    selection.HandlerIndex++;
+                    continue;
                 }
+
+                selection.Recover();
+                context = null;
             }
         }
         catch (Exception ex)
@@ -175,6 +222,11 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         _resumePlayback = null;
         var previous = Session;
         Session = next;
+        if (next is not null)
+        {
+            next.Invalidated += () => OnInvalidated(next, selection);
+        }
+
         _startPlayback = next?.StartPlayback;
         Failed = next is null;
         NotifyChanged();
@@ -183,6 +235,35 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         {
             await ReleaseAsync(previous);
         }
+    }
+
+    private void OnInvalidated(PreviewSession session, PreviewRequest selection)
+    {
+        if (Session != session)
+        {
+            return;
+        }
+
+        // Drop the broken visual immediately, even if another selection is
+        // loading. A reversal or deselection must never restore it.
+        Session = null;
+        _startPlayback = null;
+        _resumePlayback = null;
+        if (!IsLoading)
+        {
+            if (_selectionCleared)
+            {
+                SelectedPath = null;
+            }
+            else
+            {
+                selection.Recover();
+                _ = LoadAsync(selection);
+            }
+        }
+
+        NotifyChanged();
+        _ = ReleaseAsync(session);
     }
 
     private async Task NotifyIfSlowAsync(CancellationTokenSource request)

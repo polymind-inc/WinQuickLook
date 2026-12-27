@@ -15,12 +15,29 @@ internal readonly record struct PreviewSize(double Width, double Height, Preview
     public static PreviewSize Audio => new(520, 540);
 }
 
+// A handler lost its backing resource before it could return a session.
+internal sealed class PreviewInvalidatedException(Exception cause) : Exception("Preview unavailable.", cause);
+
 internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
 {
     private Func<ValueTask>? _cleanup = cleanup;
     private TaskCompletionSource? _detached;
 
     public PreviewContext Context { get; } = context;
+
+    public bool IsInvalidated { get; private set; }
+
+    public event Action? Invalidated;
+
+    public void Invalidate()
+    {
+        if (!IsInvalidated)
+        {
+            IsInvalidated = true;
+            Invalidated?.Invoke();
+            Invalidated = null;
+        }
+    }
 
     // Selecting A again before B loads must not reuse A's disposed XamlHost.
     public string RenderKey { get; } = Guid.NewGuid().ToString("N");
@@ -50,6 +67,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public async ValueTask DisposeAsync()
     {
+        Invalidated = null;
         if (Interlocked.Exchange(ref _cleanup, null) is not { } release)
         {
             return;
