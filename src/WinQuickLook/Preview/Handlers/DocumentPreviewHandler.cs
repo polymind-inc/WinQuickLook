@@ -10,26 +10,15 @@ using ColorCode.Styling;
 
 using Markdig;
 
-using Microsoft.UI.Xaml.Controls;
-
 using WinQuickLook.Components;
 
 namespace WinQuickLook.Preview.Handlers;
 
-internal sealed class DocumentPreviewHandler : IPreviewHandler
+internal sealed class DocumentPreviewHandler(WebPreviewHost host) : IPreviewHandler
 {
     // Raw HTML has the same limits as an HTML file. WebPreview blocks its scripts and network access.
     private static readonly Lazy<MarkdownPipeline> s_markdown = new(() => new MarkdownPipelineBuilder()
         .UsePipeTables().UseTaskLists().UseEmphasisExtras().Build());
-
-    private Grid? _staging;
-
-    public Grid Staging => _staging ??= new Grid
-    {
-        IsHitTestVisible = false,
-        Opacity = 0,
-        AllowFocusOnInteraction = false
-    };
 
     public bool CanHandle(PreviewContext context) => context.Size is > 0 and <= TextPreviewHandler.MaxBytes &&
         Supports(context.Extension);
@@ -68,7 +57,7 @@ internal sealed class DocumentPreviewHandler : IPreviewHandler
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(Staging, context, html, detail, Glyph(context.Extension), size, cancellationToken);
+        return await host.LoadAsync(new WebDocument(context, html, detail, Glyph(context.Extension), size), cancellationToken);
     }
 
     internal static (string Kind, string Html) Format(string extension, string text)

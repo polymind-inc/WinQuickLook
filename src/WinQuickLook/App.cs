@@ -35,7 +35,7 @@ internal sealed class App : IDisposable
     private async Task ExitAsync(WindowService preview)
     {
         Dispose();
-        await ExitAsync(preview.CloseAsync, () => ReactorApp.Exit(), TimeSpan.FromSeconds(2));
+        await ExitAsync(preview.ShutdownAsync, () => ReactorApp.Exit(), TimeSpan.FromSeconds(2));
     }
 
     internal static async Task ExitAsync(Func<ValueTask> close, Action exit, TimeSpan timeout)

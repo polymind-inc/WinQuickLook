@@ -12,7 +12,7 @@ using WinQuickLook.Components;
 namespace WinQuickLook.Preview.Handlers;
 
 // The font previewer in Windows can paint black bars instead of text.
-internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPreviewHandler
+internal sealed class FontPreviewHandler(WebPreviewHost host) : IPreviewHandler
 {
     // Large CJK font collections are about 20 MB.
     private const int MaxBytes = 32 * 1024 * 1024;
@@ -28,8 +28,8 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
             return (bytes, Format(FontCharacters.FindSample(bytes, LineLength * 3)));
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(documents.Staging, context, html,
-            context.Extension.TrimStart('.').ToUpperInvariant(), "\uE8D2", null, cancellationToken, font);
+        return await host.LoadAsync(new WebDocument(context, html,
+            context.Extension.TrimStart('.').ToUpperInvariant(), "\uE8D2", null, font), cancellationToken);
     }
 
     private static async Task<byte[]> ReadAsync(string path, CancellationToken token)

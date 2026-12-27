@@ -32,7 +32,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
 
         async void Open(bool chooseApp)
         {
-            if (session is null || session != state.Session || state.IsLoading)
+            if (session is null || session.IsInvalidated || session != state.Session || state.IsLoading)
             {
                 return;
             }
@@ -113,7 +113,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 () => InfoBar(Strings.Get("Error"), Strings.Get("LaunchError"))
                     .Error().Closed(() => setFailedLaunch(null)).Flex(shrink: 0)));
         return Grid([GridSize.Star()], [GridSize.Star()],
-            XamlHost(() => preview.Documents.Staging).Size(1, 1), layout)
+            XamlHost(() => preview.WebPreviews.Staging).Size(1, 1), layout)
             .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
     }
 

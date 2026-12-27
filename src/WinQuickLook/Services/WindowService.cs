@@ -38,14 +38,14 @@ internal sealed class WindowService
 
     public ThemeSetting Theme { get; } = new();
 
-    public DocumentPreviewHandler Documents { get; } = new();
+    public WebPreviewHost WebPreviews { get; } = new();
 
     public PreviewService Previews => _previews ??= new(
         new DirectoryPreviewHandler(),
         new ImagePreviewHandler(),
         new SvgPreviewHandler(),
-        Documents,
-        new FontPreviewHandler(Documents),
+        new DocumentPreviewHandler(WebPreviews),
+        new FontPreviewHandler(WebPreviews),
         new PdfPreviewHandler(),
         new MediaPreviewHandler(),
         new TextPreviewHandler(),
@@ -155,7 +155,9 @@ internal sealed class WindowService
         if (!_source.IsNull && ExplorerService.GetSelection(_source) is { } selection)
         {
             _ = Previews.FollowSelectionAsync(selection.Path);
-            if (Previews.SelectedPath is null)
+            // A visible window can be waiting for another selection after
+            // losing its visual. Keep watching until the user closes it.
+            if (selection.Path is null && !IsVisible)
             {
                 Hide();
             }
@@ -282,6 +284,14 @@ internal sealed class WindowService
     }
 
     public void Hide() => _ = CloseAsync();
+
+    public async ValueTask ShutdownAsync()
+    {
+        var closing = CloseAsync();
+        var cleanup = WebPreviews.ShutdownAsync();
+        await closing;
+        await cleanup;
+    }
 
     public ValueTask CloseAsync()
     {
