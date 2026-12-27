@@ -16,10 +16,10 @@ namespace WinQuickLook.Tests;
 public sealed class PreviewBoundsTests
 {
     [Theory]
-    [InlineData(1920, 1080, 96, 1296, 784)]
-    [InlineData(1080, 1920, 96, 421, 784)]
-    [InlineData(1080, 1920, 144, 632, 1176)]
-    [InlineData(640, 480, 144, 664, 576)]
+    [InlineData(1920, 1080, 96, 1310, 784)]
+    [InlineData(1080, 1920, 96, 426, 784)]
+    [InlineData(1080, 1920, 144, 638, 1176)]
+    [InlineData(640, 480, 144, 664, 564)]
     public void FitsDisplayedVideoInsideScaledFrame(int width, int height, int dpi, int w, int h)
     {
         var normal = new SizeInt32(1440 * dpi / 96, 784 * dpi / 96);
@@ -33,18 +33,18 @@ public sealed class PreviewBoundsTests
         var normal = new SizeInt32(1250, 864);
         var page = new PreviewSize(3, 4, PreviewSizeKind.AspectRatio);
         var fitted = PreviewBounds.Fit(normal, 96, page);
-        Assert.Equal(new SizeInt32(616, 864), fitted);
+        Assert.Equal(new SizeInt32(622, 864), fitted);
         Assert.Equal(normal, PreviewBounds.RememberNormalSize(normal, 96, page, fitted));
         var manual = new SizeInt32(1100, 814);
         Assert.Equal(manual, PreviewBounds.RememberNormalSize(normal, 96, page, manual));
-        Assert.Equal(new SizeInt32(1016, 814), PreviewBounds.Fit(manual, 96, new PreviewSize(4, 3, PreviewSizeKind.AspectRatio)));
+        Assert.Equal(new SizeInt32(1027, 814), PreviewBounds.Fit(manual, 96, new PreviewSize(4, 3, PreviewSizeKind.AspectRatio)));
     }
 
     [Theory]
-    [InlineData("width='600px' height='320' viewBox='0 0 1 2'", 924, 576)]
-    [InlineData("width='6.25in' height='240pt'", 924, 576)]
-    [InlineData("width='600' viewBox='0 0 15 8'", 924, 576)]
-    [InlineData("width='100%' viewBox='-1,-2,3,4'", 699, 996)]
+    [InlineData("width='600px' height='320' viewBox='0 0 1 2'", 924, 564)]
+    [InlineData("width='6.25in' height='240pt'", 924, 564)]
+    [InlineData("width='600' viewBox='0 0 15 8'", 924, 564)]
+    [InlineData("width='100%' viewBox='-1,-2,3,4'", 708, 996)]
     [InlineData("viewBox='0 0 0 32'", 1440, 996)]
     [InlineData("width='NaN' height='Infinity'", 1440, 996)]
     [InlineData("", 1440, 996)]

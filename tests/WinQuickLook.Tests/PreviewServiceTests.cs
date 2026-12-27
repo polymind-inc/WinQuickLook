@@ -745,6 +745,49 @@ public sealed class PreviewServiceTests
     }
 
     [Fact]
+    public async Task LateFolderUpdatesCannotRefreshAReplacementOrReopenedSession()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = new PreviewService(new Handler(async (context, _) =>
+        {
+            if (!context.IsDirectory)
+            {
+                started.SetResult();
+                await finish.Task;
+            }
+
+            return Session(context);
+        }));
+        await service.ShowAsync(AppContext.BaseDirectory);
+        var first = Assert.IsType<PreviewSession>(service.Session);
+        var notifications = 0;
+        service.PropertyChanged += (_, _) => notifications++;
+        first.Refresh();
+        Assert.Equal(1, notifications);
+
+        var pending = service.ShowAsync(s_file);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        var before = notifications;
+        first.Refresh();
+        Assert.Equal(before, notifications);
+        finish.SetResult();
+        await pending;
+        await service.ShowAsync(AppContext.BaseDirectory);
+        var reopened = Assert.IsType<PreviewSession>(service.Session);
+        Assert.NotSame(first, reopened);
+        before = notifications;
+        first.Refresh();
+        Assert.Equal(before, notifications);
+        reopened.Refresh();
+        Assert.Equal(before + 1, notifications);
+        await service.CloseAsync();
+        before = notifications;
+        reopened.Refresh();
+        Assert.Equal(before, notifications);
+    }
+
+    [Fact]
     public async Task OnlyLastOwnerReleasesTheAttachedVisual()
     {
         var releases = 0;

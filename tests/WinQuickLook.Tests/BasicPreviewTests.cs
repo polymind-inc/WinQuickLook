@@ -132,7 +132,7 @@ public sealed class BasicPreviewTests : IDisposable
     }
 
     [Fact]
-    public void CountsOnlyTheImmediateChildren()
+    public async Task ListsAndCountsOnlyTheImmediateChildren()
     {
         var child = _directory.CreateSubdirectory("images.png");
         File.WriteAllText(Path.Combine(child.FullName, "nested.txt"), "nested");
@@ -141,8 +141,13 @@ public sealed class BasicPreviewTests : IDisposable
         var context = PreviewContext.Read(child.FullName);
         Assert.True(new DirectoryPreviewHandler().CanHandle(context));
         Assert.False(new ImagePreviewHandler().CanHandle(context));
-        Assert.Equal(2, DirectoryPreviewHandler.CountItems(_directory.FullName, TestContext.Current.CancellationToken));
-        Assert.Throws<OperationCanceledException>(() => DirectoryPreviewHandler.CountItems(_directory.FullName, new CancellationToken(true)));
+        var listing = await DirectoryListing.ReadAsync(_directory.FullName, TestContext.Current.CancellationToken);
+        Assert.Equal(2, await listing.Count);
+        Assert.Equal(
+            [new ListingItem("images.png", "images.png", true, null), new ListingItem("sample.txt", "sample.txt", false, new FileInfo(Path.Combine(_directory.FullName, "sample.txt")).Length)],
+            listing.Items);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            DirectoryListing.ReadAsync(_directory.FullName, new CancellationToken(true)));
     }
 
     [Theory]

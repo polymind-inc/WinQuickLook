@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 个项目</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} 个项目</value></data>
   <data name="MoreItems" xml:space="preserve"><value>超过 {0:N0} 个项目</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>显示前 {0:N0} 项</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>还有 {0:N0} 项</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>其他项目未显示</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>无法读取文件夹内容</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>无法读取 ZIP 内容</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>放大</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>缩小</value></data>
   <data name="Fit" xml:space="preserve"><value>适应窗口</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>深色</value></data>
   <data name="Loading" xml:space="preserve"><value>正在加载预览</value></data>
   <data name="FullScreen" xml:space="preserve"><value>切换全屏</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}，文件夹</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}，文件</value></data>
 </root>

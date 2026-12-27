@@ -12,6 +12,8 @@ internal enum PreviewSizeKind { Window, Text, Image, Video, Document, AspectRati
 internal readonly record struct PreviewSize(double Width, double Height, PreviewSizeKind Kind = PreviewSizeKind.Window)
 {
     public static PreviewSize Summary => new(520, 340);
+    // A summary below a warning.
+    public static PreviewSize Warning => new(520, 400);
     public static PreviewSize Audio => new(520, 540);
 }
 
@@ -67,7 +69,11 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public string Glyph { get; init; } = context.IsDirectory ? "\uE8B7" : "\uE7C3";
 
-    public string? Detail { get; init; }
+    public string? Detail { get; set; }
+
+    public event Action? Updated;
+
+    public void Refresh() => Updated?.Invoke();
 
     public PreviewSize? PreferredSize { get; init; }
 
@@ -85,6 +91,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public async ValueTask DisposeAsync()
     {
+        Updated = null;
         Invalidated = null;
         if (Interlocked.Exchange(ref _cleanup, null) is not { } release)
         {

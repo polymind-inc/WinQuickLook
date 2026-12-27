@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 elemento</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} elementi</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Più di {0:N0} elementi</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Visualizzati i primi {0:N0} elementi</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Altri elementi: {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Altri elementi non visualizzati</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Contenuto della cartella non disponibile</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Contenuto dello ZIP non disponibile</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Zoom avanti</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Zoom indietro</value></data>
   <data name="Fit" xml:space="preserve"><value>Adatta alla finestra</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Scuro</value></data>
   <data name="Loading" xml:space="preserve"><value>Caricamento anteprima</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Attiva o disattiva la modalità a schermo intero</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, cartella</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, file</value></data>
 </root>

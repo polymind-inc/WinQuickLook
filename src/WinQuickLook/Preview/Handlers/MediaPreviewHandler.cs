@@ -24,12 +24,14 @@ namespace WinQuickLook.Preview.Handlers;
 
 internal sealed class MediaPreviewHandler : IPreviewHandler
 {
-    private static bool IsAudio(string extension) => extension.ToLowerInvariant() is
+    internal static bool IsAudio(string extension) => extension.ToLowerInvariant() is
         ".mp3" or ".m4a" or ".aac" or ".wav" or ".wma" or ".flac" or ".ogg" or ".opus";
 
+    internal static bool IsVideo(string extension) => extension.ToLowerInvariant() is
+        ".mp4" or ".mov" or ".avi" or ".wmv" or ".m4v" or ".mkv" or ".webm" or ".mpg" or ".mpeg";
+
     public bool CanHandle(PreviewContext context) => !context.IsDirectory &&
-        (IsAudio(context.Extension) || context.Extension.ToLowerInvariant() is
-            ".mp4" or ".mov" or ".avi" or ".wmv" or ".m4v" or ".mkv" or ".webm" or ".mpg" or ".mpeg");
+        (IsAudio(context.Extension) || IsVideo(context.Extension));
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
@@ -100,7 +102,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
 
                 Element art = cover is null
                     ? Border(Icon(FontIcon("\uE8D6", fontSize: 80)).Center())
-                        .Background(Theme.ControlFill).CornerRadius(8)
+                        .Background(Theme.ControlFill).WithBorder(Theme.Ref("CardStrokeColorDefaultBrush")).CornerRadius(8)
                     : Border(XamlHost(() => new Image { Source = cover })).CornerRadius(8);
                 return FlexColumn(
                     PreviewHost.Center([

@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 item</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} itens</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Mais de {0:N0} itens</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>A mostrar os primeiros {0:N0} itens</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Mais {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Há mais itens não apresentados</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Conteúdo da pasta indisponível</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Conteúdo do ZIP indisponível</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Ampliar</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Reduzir</value></data>
   <data name="Fit" xml:space="preserve"><value>Ajustar à janela</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Escuro</value></data>
   <data name="Loading" xml:space="preserve"><value>A carregar a pré-visualização</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Alternar ecrã inteiro</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, pasta</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, ficheiro</value></data>
 </root>

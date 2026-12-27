@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 öğe</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} öğe</value></data>
   <data name="MoreItems" xml:space="preserve"><value>{0:N0} öğeden fazla</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>İlk {0:N0} öğe gösteriliyor</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>{0:N0} öğe daha</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Diğer öğeler gösterilmiyor</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Klasör içeriği kullanılamıyor</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>ZIP içeriği kullanılamıyor</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Yakınlaştır</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Uzaklaştır</value></data>
   <data name="Fit" xml:space="preserve"><value>Pencereye sığdır</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Koyu</value></data>
   <data name="Loading" xml:space="preserve"><value>Önizleme yükleniyor</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Tam ekran modunu aç veya kapat</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, klasör</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, dosya</value></data>
 </root>

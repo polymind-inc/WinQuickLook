@@ -265,6 +265,13 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         if (next is not null)
         {
             next.Invalidated += () => OnInvalidated(next, selection);
+            next.Updated += () =>
+            {
+                if (Session == next && !IsLoading)
+                {
+                    NotifyChanged();
+                }
+            };
         }
 
         _startPlayback = next?.StartPlayback;

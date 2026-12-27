@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 élément</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} éléments</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Plus de {0:N0} éléments</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Affichage des {0:N0} premiers éléments</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Autres éléments : {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>D’autres éléments ne sont pas affichés</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Contenu du dossier indisponible</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Contenu du ZIP indisponible</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Zoom avant</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Zoom arrière</value></data>
   <data name="Fit" xml:space="preserve"><value>Ajuster à la fenêtre</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Sombre</value></data>
   <data name="Loading" xml:space="preserve"><value>Chargement de l’aperçu</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Activer ou désactiver le plein écran</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, dossier</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, fichier</value></data>
 </root>

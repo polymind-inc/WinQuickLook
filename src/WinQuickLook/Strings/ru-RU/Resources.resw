@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 элемент</value></data>
   <data name="Items" xml:space="preserve"><value>Элементов: {0:N0}</value></data>
   <data name="MoreItems" xml:space="preserve"><value>Более {0:N0} элементов</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>Показаны первые {0:N0}</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>Ещё элементов: {0:N0}</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>Остальные элементы не показаны</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>Содержимое папки недоступно</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>Содержимое ZIP недоступно</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>Увеличить</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>Уменьшить</value></data>
   <data name="Fit" xml:space="preserve"><value>По размеру окна</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>Тёмная</value></data>
   <data name="Loading" xml:space="preserve"><value>Загрузка предварительного просмотра</value></data>
   <data name="FullScreen" xml:space="preserve"><value>Переключить полноэкранный режим</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}, папка</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}, файл</value></data>
 </root>

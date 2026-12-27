@@ -28,6 +28,11 @@
   <data name="OneItem" xml:space="preserve"><value>1 項目</value></data>
   <data name="Items" xml:space="preserve"><value>{0:N0} 項目</value></data>
   <data name="MoreItems" xml:space="preserve"><value>{0:N0} 項目超</value></data>
+  <data name="FirstItems" xml:space="preserve"><value>先頭 {0:N0} 項目を表示</value></data>
+  <data name="MoreEntries" xml:space="preserve"><value>ほか {0:N0} 項目</value></data>
+  <data name="OtherEntries" xml:space="preserve"><value>ほかの項目は表示していません</value></data>
+  <data name="FolderUnavailable" xml:space="preserve"><value>フォルダーの内容を取得できません</value></data>
+  <data name="ArchiveUnavailable" xml:space="preserve"><value>ZIP の内容を取得できません</value></data>
   <data name="ZoomIn" xml:space="preserve"><value>拡大</value></data>
   <data name="ZoomOut" xml:space="preserve"><value>縮小</value></data>
   <data name="Fit" xml:space="preserve"><value>ウィンドウに合わせる</value></data>
@@ -42,4 +47,6 @@
   <data name="Dark" xml:space="preserve"><value>ダーク</value></data>
   <data name="Loading" xml:space="preserve"><value>プレビューを読み込み中</value></data>
   <data name="FullScreen" xml:space="preserve"><value>全画面表示の切り替え</value></data>
+  <data name="FolderItem" xml:space="preserve"><value>{0}、フォルダー</value></data>
+  <data name="FileItem" xml:space="preserve"><value>{0}、ファイル</value></data>
 </root>

@@ -66,7 +66,9 @@ right-click the tray icon and open **Settings**.
 - **Text and code** — Read plain text, Markdown and HTML. Supported source files
   show syntax highlighting and line numbers. Text previews read up to 256 KiB.
 - **Audio and video** — Playback starts when the preview appears. Use the controls to pause or seek.
-- **Fonts and folders** — See sample text in a font or check a folder's item count.
+- **ZIP archives** — Browse up to 64 files and folders as a tree with file sizes, without extracting anything.
+- **Fonts and folders** — See sample text in a font or check a folder's item count
+  and the names and sizes of up to 64 files and folders directly inside it.
 
 Some media and image formats require a Windows codec. Office documents rely
 on installed Windows preview handlers. If a preview is unavailable, you may
