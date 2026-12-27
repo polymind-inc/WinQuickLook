@@ -28,8 +28,8 @@ internal sealed class FontPreviewHandler(DocumentPreviewHandler documents) : IPr
             return (bytes, Format(FontCharacters.FindSample(bytes, LineLength * 3)));
         }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(documents.Staging, context, html,
-            context.Extension.TrimStart('.').ToUpperInvariant(), "\uE8D2", null, cancellationToken, font);
+        var preview = new WebPreview.Document(context, html, context.Extension.TrimStart('.').ToUpperInvariant(), "\uE8D2", Font: font);
+        return await WebPreview.CreateAsync(documents.WebHost, preview, cancellationToken);
     }
 
     private static async Task<byte[]> ReadAsync(string path, CancellationToken token)

@@ -15,7 +15,8 @@ internal readonly record struct PreviewSize(double Width, double Height, Preview
     public static PreviewSize Audio => new(520, 540);
 }
 
-internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null) : IAsyncDisposable
+internal sealed class PreviewSession(PreviewContext context, Func<Element> render, Func<ValueTask>? cleanup = null,
+    string? pendingCode = null) : IAsyncDisposable
 {
     private Func<ValueTask>? _cleanup = cleanup;
     private TaskCompletionSource? _detached;
@@ -38,11 +39,10 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public CodeView? CodeView { get; init; }
 
-    public Func<CancellationToken, Task>? UpdateContentAsync { get; init; }
-
-    public Func<CancellationToken, Task>? RevealContentAsync { get; init; }
-
     public Func<RenderContext, Element>? Commands { get; init; }
+
+    // The published session must not retain the generated markup.
+    public string? TakePendingCode() => Interlocked.Exchange(ref pendingCode, null);
 
     public Element Render() => render();
 
@@ -61,6 +61,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
             return;
         }
 
+        pendingCode = null;
         if (_detached is { } detached)
         {
             await detached.Task;

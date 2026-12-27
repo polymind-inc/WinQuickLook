@@ -22,10 +22,30 @@ namespace WinQuickLook.Components;
 
 internal sealed class WebPreview
 {
+    internal readonly record struct Document(PreviewContext Context, string Html, string Detail, string Glyph,
+        PreviewSize? Size = null, bool Code = false, byte[]? Font = null);
+
+    // Shared by document and font previews in one window.
+    internal sealed class Host
+    {
+        private Grid? _staging;
+
+        public Grid Staging => _staging ??= new Grid
+        {
+            IsHitTestVisible = false,
+            Opacity = 0,
+            AllowFocusOnInteraction = false
+        };
+
+        // One replacement alongside the mounted view. Canceled initializations
+        // still occupy a slot until their controller can be closed.
+        public SemaphoreSlim Slots { get; } = new(2, 2);
+    }
+
     private readonly WebView2 _view = new();
     private bool _failed;
 
-    private void Configure(CoreWebView2 core)
+    private static void Configure(CoreWebView2 core)
     {
         core.Settings.IsScriptEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
@@ -36,7 +56,6 @@ internal sealed class WebPreview
         core.NewWindowRequested += (_, args) => args.Handled = true;
         core.PermissionRequested += (_, args) => args.State = CoreWebView2PermissionState.Deny;
         core.DownloadStarting += (_, args) => args.Cancel = true;
-        core.ProcessFailed += (_, args) => _failed |= InvalidatesDocument(args.ProcessFailedKind);
     }
 
     // WebView2 automatically restarts GPU and utility processes.
@@ -234,40 +253,47 @@ internal sealed class WebPreview
         throw new TimeoutException();
     }
 
-    public static async Task<PreviewSession> CreateAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
-        PreviewSize? size, CancellationToken token, byte[]? font = null, SemaphoreSlim? codeSlots = null, CodeView? current = null)
+    public static async Task<PreviewSession> CreateAsync(Host host, Document document, CancellationToken token, CodeView? current = null)
     {
+        var (context, html, detail, glyph, size, code, _) = document;
         if (Encoding.UTF8.GetByteCount(html) >= 2_000_000)
         {
             throw new InvalidDataException("Document exceeds the WebView2 string limit.");
         }
 
-        if (codeSlots is not null && current is { CanReuse: true })
+        if (code && current is { CanReuse: true })
         {
             return current.CreateSession(context, detail, glyph, size, html);
         }
 
-        if (codeSlots is not null)
+        if (!await host.Slots.WaitAsync(TimeSpan.FromSeconds(10), token))
         {
-            await codeSlots.WaitAsync(token);
+            throw new TimeoutException();
         }
 
+        WebPreview preview;
         try
         {
             token.ThrowIfCancellationRequested();
-            return await new WebPreview().LoadAsync(staging, context, html, detail, glyph, size, token, font, codeSlots);
+            preview = new WebPreview();
         }
         catch
         {
-            codeSlots?.Release();
+            host.Slots.Release();
             throw;
         }
+
+        return await preview.LoadAsync(host, document, token);
     }
 
-    private async Task<PreviewSession> LoadAsync(Grid staging, PreviewContext context, string html, string detail, string glyph,
-        PreviewSize? size, CancellationToken token, byte[]? font, SemaphoreSlim? codeSlots)
+    private async Task<PreviewSession> LoadAsync(Host host, Document document, CancellationToken token)
     {
+        var (context, html, detail, glyph, size, code, font) = document;
         var view = _view;
+        Task initialization = Task.CompletedTask;
+        Action? unsubscribe = null;
+        ValueTask CloseAsync() => new(CloseAfterInitializationAsync(initialization, view.Close, host.Slots, unsubscribe));
+
         var page = context.Extension.ToLowerInvariant() is ".html" or ".htm" or ".xhtml";
         var markdown = context.Extension.ToLowerInvariant() is ".md" or ".markdown";
         try
@@ -285,8 +311,10 @@ internal sealed class WebPreview
                 (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
             }
 
+            var staging = host.Staging;
             staging.Children.Add(view);
-            await view.EnsureCoreWebView2Async().AsTask().WaitAsync(TimeSpan.FromSeconds(10), token);
+            initialization = view.EnsureCoreWebView2Async().AsTask();
+            await initialization.WaitAsync(TimeSpan.FromSeconds(10), token);
             token.ThrowIfCancellationRequested();
             var core = view.CoreWebView2;
             Configure(core);
@@ -329,11 +357,21 @@ internal sealed class WebPreview
                 }
             }
 
-            AutomationProperties.SetName(view, context.Name);
-            view.Loaded += OnLoaded;
+            void OnProcessFailed(CoreWebView2 sender, CoreWebView2ProcessFailedEventArgs args) =>
+                _failed |= InvalidatesDocument(args.ProcessFailedKind);
 
+            AutomationProperties.SetName(view, context.Name);
+            unsubscribe = () =>
+            {
+                view.Loaded -= OnLoaded;
+                staging.ActualThemeChanged -= ApplyTheme;
+                core.NavigationStarting -= OnNavigationStarting;
+                core.ProcessFailed -= OnProcessFailed;
+            };
+            view.Loaded += OnLoaded;
             core.NavigationStarting += OnNavigationStarting;
-            if (codeSlots is not null)
+            core.ProcessFailed += OnProcessFailed;
+            if (code)
             {
                 // Keep even the first document's generated styles inside the replaceable body.
                 html = "<body>" + html;
@@ -382,30 +420,8 @@ internal sealed class WebPreview
             view.IsTabStop = true;
             // Elements that have moved to another parent do not raise this event. The staging area stays in place.
             staging.ActualThemeChanged += ApplyTheme;
-            ValueTask CloseAsync()
-            {
-                try
-                {
-                    staging.ActualThemeChanged -= ApplyTheme;
-                    view.Loaded -= OnLoaded;
-                    core.NavigationStarting -= OnNavigationStarting;
-                }
-                finally
-                {
-                    try
-                    {
-                        view.Close();
-                    }
-                    finally
-                    {
-                        codeSlots?.Release();
-                    }
-                }
 
-                return ValueTask.CompletedTask;
-            }
-
-            if (codeSlots is not null)
+            if (code)
             {
                 var source = new CodeView(() => XamlHost(() => view), UpdateCodeAsync, CloseAsync,
                     () => view.Visibility = Visibility.Collapsed, () => _failed, RevealCodeAsync);
@@ -417,12 +433,41 @@ internal sealed class WebPreview
         }
         catch
         {
-            view.Close();
+            // Canceling or timing out the wait does not stop controller creation.
+            // Detach immediately, but let the UI thread close the eventual controller.
+            _ = CloseAsync();
             throw;
         }
         finally
         {
-            staging.Children.Remove(view);
+            host.Staging.Children.Remove(view);
+        }
+    }
+
+    internal static async Task CloseAfterInitializationAsync(Task initialization, Action close, SemaphoreSlim slots,
+        Action? unsubscribe = null)
+    {
+        await initialization.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+        try
+        {
+            unsubscribe?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+
+        try
+        {
+            close();
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+        }
+        finally
+        {
+            slots.Release();
         }
     }
 

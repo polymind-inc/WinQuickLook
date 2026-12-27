@@ -28,8 +28,10 @@ Add-Measurement Preview/PreviewService.cs 'using var request = new CancellationT
 $single = [IO.File]::Exists("$project/Preview/CodeView.cs")
 if ($single) {
     # Include both staging and the visible update in presentation time.
-    $ready = 'if (next?.UpdateContentAsync is { } update)'
-    if (![IO.File]::ReadAllText("$project/Preview/PreviewService.cs").Contains($ready)) { $ready = 'Session = next;' }
+    $service = [IO.File]::ReadAllText("$project/Preview/PreviewService.cs")
+    $ready = 'if (next?.CodeView is { } view && next.TakePendingCode() is { } html)'
+    if (!$service.Contains($ready)) { $ready = 'if (next?.UpdateContentAsync is { } update)' }
+    if (!$service.Contains($ready)) { $ready = 'Session = next;' }
     Add-Measurement Preview/PreviewService.cs $ready 'PreviewTiming.Mark("Ready");'
     Add-Measurement Preview/PreviewService.cs 'if (previous is not null)' 'PreviewTiming.Publish();'
 } else {
@@ -40,17 +42,19 @@ Add-Measurement Preview/Handlers/TextPreviewHandler.cs 'ArrayPool<byte>.Shared.R
 Add-Measurement Preview/Handlers/DocumentPreviewHandler.cs 'var document = Format(context.Extension, text);' 'PreviewTiming.Mark("Format");' 'PreviewTiming.Mark("Formatted");'
 if ($single) {
     $disable = if ($FreshCodeViews) { 'current = null;' }
-    Add-Measurement Components/WebPreview.cs 'if (codeSlots is not null && current is { CanReuse: true })' "$disable PreviewTiming.Mark(`"Initialize`");"
+    $reuse = 'if (code && current is { CanReuse: true })'
+    if (![IO.File]::ReadAllText("$project/Components/WebPreview.cs").Contains($reuse)) {
+        $reuse = 'if (codeSlots is not null && current is { CanReuse: true })'
+    }
+    Add-Measurement Components/WebPreview.cs $reuse "$disable PreviewTiming.Mark(`"Initialize`");"
     Add-Measurement Components/WebPreview.cs 'return current.CreateSession(context, detail, glyph, size, html);' 'PreviewTiming.Mark("Reused"); PreviewTiming.Mark("Initialized"); html += PreviewTiming.Stripe();'
     Add-Measurement Components/WebPreview.cs 'var core = _view.CoreWebView2;' 'PreviewTiming.Mark("Navigate");'
     Add-Measurement Components/WebPreview.cs 'AutomationProperties.SetName(_view, name);' 'PreviewTiming.Mark("Navigated");'
-    Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
-    Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
 } else {
     Add-Measurement Components/WebPreview.cs 'var view = new WebView2 { IsTabStop = false };' 'PreviewTiming.Mark("Initialize");'
-    Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
-    Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
 }
+Add-Measurement Components/WebPreview.cs 'core.NavigateToString(Header(assets, fontUri) + html);' 'html += PreviewTiming.Stripe(); PreviewTiming.Mark("Navigate");'
+Add-Measurement Components/WebPreview.cs 'core.NavigationCompleted -= OnNavigationCompleted;' '' 'PreviewTiming.Mark("Navigated");'
 Add-Measurement Components/WebPreview.cs 'var core = view.CoreWebView2;' '' 'PreviewTiming.Mark("Initialized");'
 
 dotnet publish $project -c Release -p:Platform=x64 -p:WindowsPackageType=None -p:PublishAot=true `

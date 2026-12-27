@@ -10,6 +10,7 @@ namespace WinQuickLook.Preview;
 internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotifyPropertyChanged
 {
     private CancellationTokenSource? _pending;
+    private bool _slow;
     private PreviewSession? _updating;
     private TaskCompletionSource? _titleReady;
     private Action? _startPlayback;
@@ -35,6 +36,9 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     public bool Failed { get; private set; }
 
     public bool IsLoading => _pending is not null;
+
+    // Keep a slow-load indication through consecutive requests until one settles.
+    public bool IsSlowLoading => IsLoading && _slow;
 
     // A queued reveal (including a slow-load indicator) belongs to one notification,
     // even when the same path is closed and reopened before the dispatcher runs.
@@ -127,6 +131,11 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         var token = request.Token;
         var pending = _pending;
         _displayVersion++;
+        if (pending is null)
+        {
+            _slow = false;
+        }
+
         _pending = request;
         SelectedPath = path;
         Failed = false;
@@ -190,53 +199,24 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             return;
         }
 
-        if (next?.UpdateContentAsync is { } update)
+        if (next?.CodeView is { } view && next.TakePendingCode() is { } html)
         {
-            // Keep the previous title and disable Open until the DOM is ready.
-            _updating = next;
-            NotifyChanged();
-
-            try
-            {
-                token.ThrowIfCancellationRequested();
-                await update(token);
-                token.ThrowIfCancellationRequested();
-                if (next.RevealContentAsync is { } reveal)
-                {
-                    // The old body is masked. Commit the new title before
-                    // changing the live DOM, keeping Open disabled throughout.
-                    var ready = _titleReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    NotifyChanged();
-                    await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
-                    token.ThrowIfCancellationRequested();
-                    await reveal(token);
-                    token.ThrowIfCancellationRequested();
-                    _titleReady = null;
-                }
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-                if (ReferenceEquals(_pending, request))
-                {
-                    // Starting a new request retires the failed host and retries
-                    // through normal routing, including the text fallback.
-                    await ShowAsync(path);
-                }
-
-                return;
-            }
-
+            var updated = await TryUpdateCodeAsync(next, view, html, token);
             if (!ReferenceEquals(_pending, request))
             {
                 // The superseding request already discarded this session.
                 return;
             }
 
+            if (!updated)
+            {
+                // Starting a new request retires the failed host and retries
+                // through normal routing, including the text fallback.
+                await ShowAsync(path);
+                return;
+            }
+
+            _titleReady = null;
             _updating = null;
         }
 
@@ -254,11 +234,43 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         }
     }
 
+    private async Task<bool> TryUpdateCodeAsync(PreviewSession next, CodeView view, string html, CancellationToken token)
+    {
+        // Keep the previous title and block Open until the DOM is ready.
+        _updating = next;
+        NotifyChanged();
+
+        try
+        {
+            token.ThrowIfCancellationRequested();
+            await view.StageAsync(next.Context.Name, html, token);
+            token.ThrowIfCancellationRequested();
+
+            // While the old body is masked, commit the new title before revealing its content.
+            var ready = _titleReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            NotifyChanged();
+            await ready.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            token.ThrowIfCancellationRequested();
+            await view.RevealAsync(token);
+            return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine(ex);
+            return false;
+        }
+    }
+
     private async Task NotifyIfSlowAsync(CancellationTokenSource request)
     {
         await Task.Delay(180);
         if (ReferenceEquals(_pending, request))
         {
+            _slow = true;
             NotifyChanged();
         }
     }

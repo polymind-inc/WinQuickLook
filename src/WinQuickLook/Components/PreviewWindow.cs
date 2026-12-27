@@ -25,7 +25,6 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         var titleSession = pendingTitle ?? session;
         var current = titleSession?.Context;
         var path = current?.Path ?? state.SelectedPath;
-        var switching = state.IsLoading && current is not null;
         var (failedLaunch, setFailedLaunch) = UseState<string?>(null);
         var error = state.Failed ? Strings.Get("ReadError") : null;
 
@@ -95,8 +94,10 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 UseTitleText(details, detailsTip).FontSize(12)
                     .Foreground(Theme.SecondaryText))
                 .Margin(10, 0, 12, 0).VerticalAlignment(VerticalAlignment.Center).Grid(column: 1),
-            current is null ? Empty() : OpenWithButton(current, Open, compact)
-                .IsEnabled(!switching).IsDragRegion(false).VerticalAlignment(VerticalAlignment.Center).Grid(column: 2))
+            // Open checks IsLoading even before the next render. Suppress the
+            // menu while updating, but avoid toggling IsEnabled for fast loads.
+            current is null ? Empty() : OpenWithButton(current, Open, compact, state.IsLoading)
+                .IsEnabled(!state.IsSlowLoading).IsDragRegion(false).VerticalAlignment(VerticalAlignment.Center).Grid(column: 2))
             .IsDragRegion(true).Margin(right: 8);
 
         var fullScreen = Button(Icon(FontIcon("\uE740", fontSize: 16)), preview.ToggleFullScreen)
@@ -124,7 +125,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
                 () => InfoBar(Strings.Get("Error"), Strings.Get("LaunchError"))
                     .Error().Closed(() => setFailedLaunch(null)).Flex(shrink: 0)));
         return Grid([GridSize.Star()], [GridSize.Star()],
-            XamlHost(() => preview.Documents.Staging).Size(1, 1), layout)
+            XamlHost(() => preview.Documents.WebHost.Staging).Size(1, 1), layout)
             .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
     }
 
@@ -138,7 +139,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
             .OnPointerExited((_, _) => tooltip.IsOpen = false);
     }
 
-    private static Element OpenWithButton(PreviewContext item, Action<bool> open, bool compact)
+    private static Element OpenWithButton(PreviewContext item, Action<bool> open, bool compact, bool loading)
     {
         if (item.IsDirectory)
         {
@@ -150,7 +151,7 @@ internal sealed class PreviewWindow(WindowService preview) : Component
         return SplitButton(
             TextBlock(compact ? Strings.Get("Open") : label).MaxWidth(152).TextTrimming(TextTrimming.CharacterEllipsis),
             () => open(false),
-            MenuItems(
+            loading ? null : MenuItems(
                 MenuItem(label, () => open(false)),
                 MenuItem(Strings.Get("Choose"), () => open(true))
             )

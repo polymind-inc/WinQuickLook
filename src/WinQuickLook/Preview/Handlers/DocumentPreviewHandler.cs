@@ -10,8 +10,6 @@ using ColorCode.Styling;
 
 using Markdig;
 
-using Microsoft.UI.Xaml.Controls;
-
 using WinQuickLook.Components;
 
 namespace WinQuickLook.Preview.Handlers;
@@ -22,17 +20,7 @@ internal sealed class DocumentPreviewHandler(Func<CodeView?>? currentCodeView = 
     private static readonly Lazy<MarkdownPipeline> s_markdown = new(() => new MarkdownPipelineBuilder()
         .UsePipeTables().UseTaskLists().UseEmphasisExtras().Build());
 
-    private Grid? _staging;
-    // At replacement the old visual can still be attached while the new one
-    // initializes. Bound this overlap even if selections arrive faster than detach.
-    private readonly SemaphoreSlim _codeSlots = new(2, 2);
-
-    public Grid Staging => _staging ??= new Grid
-    {
-        IsHitTestVisible = false,
-        Opacity = 0,
-        AllowFocusOnInteraction = false
-    };
+    public WebPreview.Host WebHost { get; } = new();
 
     public bool CanHandle(PreviewContext context) => context.Size is > 0 and <= TextPreviewHandler.MaxBytes &&
         Supports(context.Extension);
@@ -72,8 +60,8 @@ internal sealed class DocumentPreviewHandler(Func<CodeView?>? currentCodeView = 
         }, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        return await WebPreview.CreateAsync(Staging, context, html, detail, Glyph(context.Extension), size, cancellationToken,
-            codeSlots: code ? _codeSlots : null, current: code ? currentCodeView?.Invoke() : null);
+        var preview = new WebPreview.Document(context, html, detail, Glyph(context.Extension), size, code);
+        return await WebPreview.CreateAsync(WebHost, preview, cancellationToken, code ? currentCodeView?.Invoke() : null);
     }
 
     internal static (string Kind, string Html) Format(string extension, string text)
