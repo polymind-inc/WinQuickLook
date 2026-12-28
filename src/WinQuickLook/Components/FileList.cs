@@ -82,6 +82,7 @@ internal static class FileList
             ".svg" => "\uEB9F",
             ".pdf" => "\uEA90",
             ".zip" => "\uF012",
+            ".csv" or ".tsv" => "\uE8A9",
             ".ttf" or ".otf" or ".ttc" or ".otc" or ".woff" or ".woff2" => "\uE8D2",
             _ when ImagePreviewHandler.Supports(extension) => "\uEB9F",
             _ when MediaPreviewHandler.IsAudio(extension) => "\uE8D6",

@@ -46,7 +46,9 @@ internal sealed class WindowService
 
     public WebPreviewHost WebPreviews { get; } = new();
 
-    public PreviewService Previews => _previews ??= new(
+    public PreviewService Previews => _previews ??= CreatePreviews(new ShellPreviewHandler());
+
+    internal PreviewService CreatePreviews(IPreviewHandler shell) => new(
         new DirectoryPreviewHandler(),
         new ZipPreviewHandler(),
         new ImagePreviewHandler(),
@@ -57,7 +59,7 @@ internal sealed class WindowService
         new MediaPreviewHandler(),
         new TextPreviewHandler(),
         new ImagePreviewHandler(probe: true),
-        new ShellPreviewHandler(),
+        shell,
         new TextPreviewHandler(fallback: true),
         new FilePreviewHandler(),
         new FileSystemHandler());

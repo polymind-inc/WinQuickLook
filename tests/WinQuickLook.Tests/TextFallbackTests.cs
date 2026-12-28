@@ -16,12 +16,12 @@ public sealed class TextFallbackTests : IDisposable
     private readonly TextPreviewHandler _fallback = new(fallback: true);
 
     [Theory]
-    [InlineData("file.Unfamiliar", true)]
-    [InlineData("data.CSV", true)]
-    [InlineData("data.tsv", false)]
-    [InlineData("LICENSE", false)]
-    [InlineData("README.md", false)]
-    public async Task ReadsTextOnlyOnceAndReleasesTheFile(string name, bool fallback)
+    [InlineData("file.Unfamiliar", true, "UTF-8")]
+    [InlineData("data.CSV", false, "CSV · UTF-8")]
+    [InlineData("data.tsv", false, "TSV · UTF-8")]
+    [InlineData("LICENSE", false, "UTF-8")]
+    [InlineData("README.md", false, "UTF-8")]
+    public async Task ReadsTextOnlyOnceAndReleasesTheFile(string name, bool fallback, string detail)
     {
         var path = Path.Combine(_folder.FullName, name);
         File.WriteAllText(path, "日本語");
@@ -32,7 +32,7 @@ public sealed class TextFallbackTests : IDisposable
 
         var service = new PreviewService(new TextPreviewHandler(), _fallback);
         await service.ShowAsync(path);
-        Assert.Equal("UTF-8", service.Session?.Detail);
+        Assert.Equal(detail, service.Session?.Detail);
         await service.CloseAsync();
         using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
     }

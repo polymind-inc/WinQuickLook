@@ -86,6 +86,20 @@ public sealed class PreviewBoundsTests
     }
 
     [Fact]
+    public void FitsTablesToTheirMeasuredSizeAndCapsEachAxisIndependently()
+    {
+        var normal = new SizeInt32(1440, 1024);
+        SizeInt32 Fit(double width, double height, uint dpi = 96) =>
+            PreviewBounds.Fit(normal, dpi, TablePreview.Fit(width, height));
+
+        Assert.Equal(new SizeInt32(740, 491), Fit(689.5, 399.5));
+        Assert.Equal(new SizeInt32(1110, 736), Fit(690, 400, 144));
+        Assert.Equal(new SizeInt32(740, 1024), Fit(690, 1384));
+        Assert.Equal(new SizeInt32(1440, 491), Fit(2400, 400));
+        Assert.Equal(new SizeInt32(420, 320), Fit(72, 40));
+    }
+
+    [Fact]
     public void ShrinksForShortTextOnly()
     {
         var normal = new SizeInt32(1440, 1024);

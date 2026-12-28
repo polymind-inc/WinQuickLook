@@ -65,6 +65,8 @@ right-click the tray icon and open **Settings**.
 - **Images and PDFs** — Browse photos, animated GIFs, SVGs and PDF pages.
 - **Text and code** — Read plain text, Markdown and HTML. Supported source files
   show syntax highlighting and line numbers. Text previews read up to 256 KiB.
+- **CSV and TSV** — Read up to 40 rows and 12 columns as a table. Only complete
+  rows within the first 256 KiB are shown. If parsing fails, you can read the original text.
 - **Audio and video** — Playback starts when the preview appears. Use the controls to pause or seek.
 - **ZIP archives** — Browse up to 64 files and folders as a tree with file sizes, without extracting anything.
 - **Fonts and folders** — See sample text in a font or check a folder's item count
