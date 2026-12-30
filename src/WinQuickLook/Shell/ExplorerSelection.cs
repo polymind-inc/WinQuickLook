@@ -21,6 +21,7 @@ internal sealed class ExplorerSelection(Func<HWND, Selection?> read) : IAsyncDis
     private ShellDispatcher? _dispatcher;
     private Request? _selection;
     private Request? _playback;
+    private bool _refreshPending;
     private bool _running;
     private bool _disposed;
 
@@ -28,9 +29,33 @@ internal sealed class ExplorerSelection(Func<HWND, Selection?> read) : IAsyncDis
     {
         if (!_disposed)
         {
+            _refreshPending = false;
             _selection = new Request(source, apply);
             _ = RunAsync();
         }
+    }
+
+    // Invalidate captured results immediately, including during the debounce
+    // interval. Keep the playback callback for a fresh read once it settles.
+    public void DeferRefresh()
+    {
+        if (_refreshPending)
+        {
+            return;
+        }
+
+        _refreshPending = true;
+        _selection = null;
+        if (_running && _playback is { } pending)
+        {
+            _playback = new Request(pending.Source, pending.Apply);
+        }
+    }
+
+    public void ResumePlaybackCheck()
+    {
+        _refreshPending = false;
+        _ = RunAsync();
     }
 
     // A playback check can run after focus moves to the preview. It must
@@ -46,6 +71,7 @@ internal sealed class ExplorerSelection(Func<HWND, Selection?> read) : IAsyncDis
 
     public void Cancel()
     {
+        _refreshPending = false;
         _selection = null;
         _playback = null;
     }
@@ -60,7 +86,7 @@ internal sealed class ExplorerSelection(Func<HWND, Selection?> read) : IAsyncDis
         _running = true;
         try
         {
-            while ((_selection ?? _playback) is { } request)
+            while (!_refreshPending && (_selection ?? _playback) is { } request)
             {
                 Selection? result = null;
                 try
@@ -89,7 +115,14 @@ internal sealed class ExplorerSelection(Func<HWND, Selection?> read) : IAsyncDis
                     continue;
                 }
 
-                request.Apply(result);
+                try
+                {
+                    request.Apply(result);
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                }
             }
         }
         finally

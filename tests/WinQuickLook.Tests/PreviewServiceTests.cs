@@ -231,6 +231,23 @@ public sealed class PreviewServiceTests
     }
 
     [Fact]
+    public async Task ManualPlaybackChangeCancelsTheOutstandingAutoStart()
+    {
+        var plays = 0;
+        var service = new PreviewService(new Handler((context, _) => ValueTask.FromResult(
+            new PreviewSession(context, () => throw new NotSupportedException()) { StartPlayback = () => plays++ })));
+        await service.ShowAsync(s_file);
+        Action<string?>? complete = null;
+        service.CreateDisplayCallback(() => true, play => complete = play)();
+        service.Session!.CancelAutoPlay();
+        complete!(s_file);
+        await service.FollowSelectionAsync(s_file);
+        service.CreateDisplayCallback(() => true, play => play(s_file))();
+        Assert.Equal(0, plays);
+        await service.CloseAsync();
+    }
+
+    [Fact]
     public async Task LatePlaybackCheckCannotStartAReopenedPath()
     {
         var plays = 0;

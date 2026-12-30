@@ -62,6 +62,50 @@ public sealed class BasicPreviewTests : IDisposable
     }
 
     [Fact]
+    public async Task QueuedOpenCanBeCancelledWhileBothWorkersAreBlocked()
+    {
+        var path = Path.Combine(_directory.FullName, "blocked.svg");
+        File.WriteAllText(path, "<svg/>");
+        var context = PreviewContext.Read(path);
+        using var release = new ManualResetEventSlim();
+        using var workers = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var count = 0;
+        void Block(Stream stream)
+        {
+            if (Interlocked.Increment(ref count) == 2)
+            {
+                started.SetResult();
+            }
+
+            release.Wait(TimeSpan.FromSeconds(10));
+        }
+
+        var first = context.OpenRandomAccessAsync(workers.Token, Block);
+        var second = context.OpenRandomAccessAsync(workers.Token, Block);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            workers.Cancel();
+            using var waiting = new CancellationTokenSource();
+            var queued = context.OpenRandomAccessAsync(waiting.Token, Block);
+            waiting.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                queued.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.Equal(2, count);
+        }
+        finally
+        {
+            workers.Cancel();
+            release.Set();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        }
+
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
     public async Task CancellationDuringHeaderReadReleasesTheFile()
     {
         var path = Path.Combine(_directory.FullName, "sample.svg");

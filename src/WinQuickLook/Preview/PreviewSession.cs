@@ -62,7 +62,13 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
         _cleanup = null;
     }
 
-    public Action? StartPlayback { get; init; }
+    // PlaybackStateChanged can cancel the pending start from a media worker.
+    private Action? _startPlayback;
+    public Action? StartPlayback { get => Volatile.Read(ref _startPlayback); init => _startPlayback = value; }
+
+    public void CancelAutoPlay() => Interlocked.Exchange(ref _startPlayback, null);
+
+    public void TryAutoPlay() => Interlocked.Exchange(ref _startPlayback, null)?.Invoke();
 
     // Return a continuation only if playback was interrupted by a selection change.
     public Func<Action?>? SuspendPlayback { get; init; }

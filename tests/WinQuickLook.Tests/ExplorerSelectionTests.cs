@@ -13,6 +13,52 @@ namespace WinQuickLook.Tests;
 
 public sealed class ExplorerSelectionTests
 {
+    [Fact]
+    public async Task PlaybackCapturedBeforeTheDebounceIsRecheckedEvenIfFocusMovesAway()
+    {
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finished = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        await using var explorer = new ExplorerSelection(_ =>
+        {
+            if (started.TrySetResult())
+            {
+                release.Wait(TimeSpan.FromSeconds(10));
+                return new ExplorerService.Selection("old.mp4");
+            }
+
+            return new ExplorerService.Selection("new.mp4");
+        });
+        try
+        {
+            explorer.CheckPlayback(new HWND(1), finished.SetResult);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            explorer.DeferRefresh();
+            explorer.ResumePlaybackCheck();
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.Equal("new.mp4", await finished.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ThrowingSelectionCallbackDoesNotStrandPlayback()
+    {
+        var finished = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var explorer = new ExplorerSelection(_ => new ExplorerService.Selection("file.mp4"));
+        var source = new HWND(1);
+        explorer.Query(source, _ =>
+        {
+            explorer.CheckPlayback(source, finished.SetResult);
+            throw new InvalidOperationException();
+        });
+
+        Assert.Equal("file.mp4", await finished.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

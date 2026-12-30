@@ -11,6 +11,9 @@ namespace WinQuickLook.Preview;
 
 internal sealed record PreviewContext(string Path, long? Size, DateTime Created, DateTime Modified)
 {
+    // Allow a replacement to open while one cancelled read is still blocked in the OS.
+    private static readonly SemaphoreSlim s_openSlots = new(2, 2);
+
     public bool IsDirectory => Size is null;
 
     public string Name => DisplayName(Path);
@@ -27,8 +30,19 @@ internal sealed record PreviewContext(string Path, long? Size, DateTime Created,
 
     // Opening a file can block on a network share or cloud provider even with
     // FileOptions.Asynchronous. Inspect the same handle the decoder will use.
-    public Task<IRandomAccessStream> OpenRandomAccessAsync(CancellationToken token, Action<Stream>? readHeader = null) =>
-        Task.Run(() =>
+    public async Task<IRandomAccessStream> OpenRandomAccessAsync(CancellationToken token, Action<Stream>? readHeader = null)
+    {
+        await s_openSlots.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(Open, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            s_openSlots.Release();
+        }
+
+        IRandomAccessStream Open()
         {
             var file = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
                 4096, FileOptions.Asynchronous);
@@ -49,7 +63,8 @@ internal sealed record PreviewContext(string Path, long? Size, DateTime Created,
                 file.Dispose();
                 throw;
             }
-        }, token);
+        }
+    }
 
     public static PreviewContext Read(string path)
     {
