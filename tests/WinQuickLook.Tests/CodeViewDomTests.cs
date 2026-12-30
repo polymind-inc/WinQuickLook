@@ -40,6 +40,8 @@ public sealed class CodeViewDomTests
                     $"--user-data-dir={Path.Combine(directory.FullName, "profile")}", new Uri(page).AbsoluteUri
                 }
             };
+            // An inherited compatibility layer makes Edge relaunch without the redirected stdout pipe.
+            start.Environment.Remove("__COMPAT_LAYER");
             using var process = Process.Start(start)!;
             try
             {
@@ -47,6 +49,7 @@ public sealed class CodeViewDomTests
                 await process.WaitForExitAsync(token).WaitAsync(TimeSpan.FromSeconds(30), token);
                 Assert.Equal(0, process.ExitCode);
                 var result = await output;
+                Assert.False(string.IsNullOrWhiteSpace(result), "Edge exited without writing the DOM to stdout.");
                 Assert.Contains("<title>passed</title>", result[..Math.Min(result.Length, 256)]);
             }
             finally
