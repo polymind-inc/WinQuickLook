@@ -32,7 +32,6 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
     private CancellationTokenSource? _pending;
     private PreviewTransition? _transition;
     private bool _selectionCleared;
-    private Action? _startPlayback;
     private Action? _resumePlayback;
     private long _displayVersion;
 
@@ -53,32 +52,34 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
 
     // A queued reveal (including a slow-load indicator) belongs to one notification,
     // even when the same path is closed and reopened before the dispatcher runs.
-    public Action CreateDisplayCallback(Func<bool> ensureVisible, Func<string?> getSourceSelection)
+    public Action CreateDisplayCallback(Func<bool> ensureVisible, Action<Action<string?>> checkSelection)
     {
         var version = _displayVersion;
         return () =>
         {
             if (version != _displayVersion || SelectedPath is null || !ensureVisible() ||
-                version != _displayVersion || IsLoading || _startPlayback is not { } start)
+                version != _displayVersion || IsLoading || Session is not { StartPlayback: not null } session)
             {
                 return;
             }
 
             // Explorer may have moved on before the selection debounce timer fires.
-            if (getSourceSelection() != SelectedPath || version != _displayVersion)
+            checkSelection(path =>
             {
-                return;
-            }
+                if (version != _displayVersion || path != SelectedPath || Session != session)
+                {
+                    return;
+                }
 
-            _startPlayback = null;
-            try
-            {
-                start();
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine(ex);
-            }
+                try
+                {
+                    session.TryAutoPlay();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine(ex);
+                }
+            });
         };
     }
 
@@ -88,7 +89,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         if (path == SelectedPath)
         {
             // A quick A → B → A can settle on A after the first callback skipped playback.
-            if (!IsLoading && _startPlayback is not null)
+            if (!IsLoading && Session?.StartPlayback is not null)
             {
                 NotifyChanged();
             }
@@ -108,7 +109,7 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             _resumePlayback = null;
             if (path is null)
             {
-                _startPlayback = null;
+                Session?.CancelAutoPlay();
             }
 
             Cancel(pending);
@@ -274,7 +275,6 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
             };
         }
 
-        _startPlayback = next?.StartPlayback;
         Failed = next is null;
         NotifyChanged();
 
@@ -333,7 +333,6 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         // loading. A reversal or deselection must never restore it.
         Session = null;
         AbortTransition();
-        _startPlayback = null;
         _resumePlayback = null;
         if (!IsLoading)
         {
@@ -370,7 +369,6 @@ internal sealed class PreviewService(params IPreviewHandler[] handlers) : INotif
         SelectedPath = null;
         Session = null;
         AbortTransition();
-        _startPlayback = null;
         Failed = false;
         Cancel(pending);
         NotifyChanged();

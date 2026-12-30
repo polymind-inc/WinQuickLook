@@ -32,18 +32,15 @@ internal sealed class App : IDisposable
         };
     }
 
-    private async Task ExitAsync(WindowService preview)
-    {
-        Dispose();
-        await ExitAsync(preview.ShutdownAsync, () => ReactorApp.Exit(), TimeSpan.FromSeconds(2));
-    }
+    private Task ExitAsync(WindowService preview) =>
+        ExitAsync(_keyboard?.StopAsync() ?? Task.CompletedTask, preview.ShutdownAsync, () => ReactorApp.Exit(), TimeSpan.FromSeconds(2));
 
-    internal static async Task ExitAsync(Func<ValueTask> close, Action exit, TimeSpan timeout)
+    internal static async Task ExitAsync(Task keyboardStopped, Func<ValueTask> close, Action exit, TimeSpan timeout)
     {
         try
         {
-            // A third-party Shell handler may never return from Unload.
-            await close().AsTask().WaitAsync(timeout);
+            // A stalled hook or Shell handler must not delay the other cleanup or extend the deadline.
+            await Task.WhenAll(keyboardStopped, close().AsTask()).WaitAsync(timeout);
         }
         catch (Exception ex)
         {
@@ -57,7 +54,7 @@ internal sealed class App : IDisposable
 
     public void Dispose()
     {
-        _keyboard?.Dispose();
+        _ = _keyboard?.StopAsync();
         _keyboard = null;
     }
 }

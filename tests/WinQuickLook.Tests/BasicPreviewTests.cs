@@ -4,8 +4,11 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Windows.Storage.Streams;
+
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
+using WinQuickLook.Shell;
 
 using Xunit;
 
@@ -14,6 +17,113 @@ namespace WinQuickLook.Tests;
 public sealed class BasicPreviewTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("WinQuickLook-");
+
+    [Fact]
+    public async Task OpensAndInspectsSvgOffTheCallingStaAndRewindsTheSharedFile()
+    {
+        var path = Path.Combine(_directory.FullName, "image.svg");
+        var renamed = Path.Combine(_directory.FullName, "renamed.svg");
+        File.WriteAllText(path, "<svg width='16' height='24'/>");
+        var context = PreviewContext.Read(path);
+        var token = TestContext.Current.CancellationToken;
+        await using var dispatcher = new ShellDispatcher();
+        Task<IRandomAccessStream>? opening = null;
+        PreviewSize? size = null;
+        await dispatcher.InvokeAsync(() =>
+        {
+            var caller = Environment.CurrentManagedThreadId;
+            opening = context.OpenRandomAccessAsync(token, stream =>
+            {
+                Assert.NotEqual(caller, Environment.CurrentManagedThreadId);
+                size = SvgPreviewHandler.ReadSize(stream);
+            });
+        });
+
+        using (var input = await opening!)
+        {
+            Assert.Equal(new PreviewSize(16, 24, PreviewSizeKind.Document), size);
+            Assert.Equal(0UL, input.Position);
+            File.Move(path, renamed);
+            using var writer = File.Open(renamed, FileMode.Open, FileAccess.Write, FileShare.Read);
+        }
+
+        using var exclusive = File.Open(renamed, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task RejectedImageHeaderReleasesTheFile()
+    {
+        var path = Path.Combine(_directory.FullName, "sample.unknown");
+        File.WriteAllText(path, "ordinary text");
+        var context = PreviewContext.Read(path);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            new ImagePreviewHandler(probe: true).CreateAsync(context, TestContext.Current.CancellationToken).AsTask());
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task QueuedOpenCanBeCancelledWhileBothWorkersAreBlocked()
+    {
+        var path = Path.Combine(_directory.FullName, "blocked.svg");
+        File.WriteAllText(path, "<svg/>");
+        var context = PreviewContext.Read(path);
+        using var release = new ManualResetEventSlim();
+        using var workers = new CancellationTokenSource();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var count = 0;
+        void Block(Stream stream)
+        {
+            if (Interlocked.Increment(ref count) == 2)
+            {
+                started.SetResult();
+            }
+
+            release.Wait(TimeSpan.FromSeconds(10));
+        }
+
+        var first = context.OpenRandomAccessAsync(workers.Token, Block);
+        var second = context.OpenRandomAccessAsync(workers.Token, Block);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            workers.Cancel();
+            using var waiting = new CancellationTokenSource();
+            var queued = context.OpenRandomAccessAsync(waiting.Token, Block);
+            waiting.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                queued.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            Assert.Equal(2, count);
+        }
+        finally
+        {
+            workers.Cancel();
+            release.Set();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => second);
+        }
+
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task CancellationDuringHeaderReadReleasesTheFile()
+    {
+        var path = Path.Combine(_directory.FullName, "sample.svg");
+        File.WriteAllText(path, "<svg/>");
+        var context = PreviewContext.Read(path);
+        using var source = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            context.OpenRandomAccessAsync(source.Token, _ => source.Cancel()));
+        using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task CancelledPdfDoesNotOpenTheFile()
+    {
+        var context = new PreviewContext(Path.Combine(_directory.FullName, "missing.pdf"), 1, default, default);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new PdfPreviewHandler().CreateAsync(context, new CancellationToken(true)).AsTask());
+    }
 
     [Fact]
     public void IncludesOnlyAvailableAudioTagsAndPreservesLongAlbumNames()

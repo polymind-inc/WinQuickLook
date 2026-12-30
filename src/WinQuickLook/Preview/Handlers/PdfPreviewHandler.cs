@@ -1,5 +1,4 @@
 ﻿using System;
-using System.IO;
 using System.Numerics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,11 +28,11 @@ internal sealed class PdfPreviewHandler : IPreviewHandler
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
-        var stream = File.Open(context.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
-            .AsRandomAccessStream();
+        var stream = await context.OpenRandomAccessAsync(cancellationToken);
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var document = await PdfDocument.LoadFromStreamAsync(stream).AsTask(cancellationToken);
             var viewer = new PdfViewer(document);
             var firstPage = await viewer.RenderAsync(0, cancellationToken);

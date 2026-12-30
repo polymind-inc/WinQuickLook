@@ -20,20 +20,28 @@ internal sealed class SelectionWatcher : IDisposable
     private static SelectionWatcher? t_current;
 
     private readonly HWND _source;
+    private readonly Action _deferRefresh;
     private readonly Action _updateZOrder;
     private readonly UnhookWinEventSafeHandle? _hook;
     private readonly UnhookWinEventSafeHandle _foreground;
     private readonly DispatcherQueueTimer _timer;
 
-    public unsafe SelectionWatcher(HWND source, Action refresh, Action updateZOrder)
+    public unsafe SelectionWatcher(HWND source, Action deferRefresh, Action refresh, Action updateZOrder)
     {
         _source = source;
+        _deferRefresh = deferRefresh;
         _updateZOrder = updateZOrder;
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         // Group closely spaced key repeats while keeping individual steps responsive.
         _timer.Interval = TimeSpan.FromMilliseconds(40);
         _timer.IsRepeating = false;
-        _timer.Tick += (_, _) => refresh();
+        _timer.Tick += (_, _) =>
+        {
+            if (t_current == this)
+            {
+                refresh();
+            }
+        };
 
         _foreground = PInvoke.SetWinEventHook(PInvoke.EVENT_SYSTEM_FOREGROUND, PInvoke.EVENT_SYSTEM_FOREGROUND,
             null!, &OnEvent, 0, 0, PInvoke.WINEVENT_OUTOFCONTEXT);
@@ -52,6 +60,7 @@ internal sealed class SelectionWatcher : IDisposable
     {
         if (foreground == _source)
         {
+            _deferRefresh();
             _timer.Start();
         }
     }

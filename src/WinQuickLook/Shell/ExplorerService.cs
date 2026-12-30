@@ -35,11 +35,7 @@ internal static class ExplorerService
     // successful query without a single previewable filesystem item.
     internal readonly record struct Selection(string? Path);
 
-    public static Selection? GetSelection(HWND foreground) =>
-        CanHandleShortcut(foreground) ? GetSourceSelection(foreground) : null;
-
-    // Playback can finish loading after the preview takes focus. Read the original
-    // Explorer window's active view without using keyboard eligibility as a filter.
+    // Called only on the Explorer STA. No COM object crosses the apartment boundary.
     public static Selection? GetSourceSelection(HWND source)
     {
         if (source.IsNull)

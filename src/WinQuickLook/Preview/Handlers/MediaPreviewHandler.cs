@@ -127,9 +127,19 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 return player.Play;
             }
 
-            return new PreviewSession(context, Render, () =>
+            PreviewSession? session = null;
+            void PlaybackChanged(MediaPlaybackSession sender, object args) => session?.CancelAutoPlay();
+
+            session = new PreviewSession(context, Render, () =>
             {
-                Release();
+                try
+                {
+                    playback.PlaybackStateChanged -= PlaybackChanged;
+                }
+                finally
+                {
+                    Release();
+                }
                 return ValueTask.CompletedTask;
             })
             {
@@ -139,6 +149,8 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 PreferredSize = audio ? PreviewSize.Audio : video,
                 SuspendPlayback = SuspendPlayback
             };
+            playback.PlaybackStateChanged += PlaybackChanged;
+            return session;
         }
         catch
         {
