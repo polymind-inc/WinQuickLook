@@ -31,6 +31,8 @@ internal sealed class WindowService
     private SizeInt32 _normalSize;
     private PreviewSize? _preferredSize;
     private AppWindowPresenter? _previousPresenter;
+    private readonly ExplorerSelection _explorer = new(ExplorerService.GetSourceSelection);
+    private HWND _pendingSpace;
     private HWND _source;
     private volatile SelectionWatcher? _watcher;
 
@@ -68,7 +70,8 @@ internal sealed class WindowService
 
         if (key == VIRTUAL_KEY.VK_ESCAPE)
         {
-            if (!IsVisible && foreground == _source)
+            var fromExplorer = foreground == _source || foreground == _pendingSpace;
+            if (!IsVisible && fromExplorer)
             {
                 Hide();
                 return;
@@ -77,7 +80,7 @@ internal sealed class WindowService
             // A non-activating preview can gain foreground without a focused XAML control.
             // Leave Escape to WinUI while a menu is open.
             if (_window is { AppWindow.IsVisible: true } window &&
-                (foreground == _source || foreground == Win32Interop.GetWindowFromWindowId(window.AppWindow.Id)) &&
+                (fromExplorer || foreground == Win32Interop.GetWindowFromWindowId(window.AppWindow.Id)) &&
                 !VisualTreeHelper.GetOpenPopupsForXamlRoot(window.NativeWindow.Content.XamlRoot)
                     .Any(popup => popup.IsLightDismissEnabled))
             {
@@ -102,25 +105,66 @@ internal sealed class WindowService
             return;
         }
 
-        if (ExplorerService.GetSelection(foreground) is { Path: { } path })
+        if (!ExplorerService.CanHandleShortcut(foreground))
         {
-            if (Previews.SelectedPath == path)
+            return;
+        }
+
+        if (_pendingSpace == foreground)
+        {
+            Hide();
+            return;
+        }
+
+        // Start watching before the first read so a change during a slow
+        // Explorer call can replace the pending selection.
+        if (!IsVisible && _previews?.SelectedPath is null)
+        {
+            Watch(foreground);
+        }
+
+        _pendingSpace = foreground;
+        _explorer.Query(foreground, CompleteSpace);
+    }
+
+    private void Watch(HWND source)
+    {
+        _watcher?.Dispose();
+        _source = source;
+        _watcher = new SelectionWatcher(source, RefreshSelection, UpdateZOrder);
+    }
+
+    private void CompleteSpace(ExplorerService.Selection? selection)
+    {
+        var foreground = _pendingSpace;
+        _pendingSpace = default;
+        if (selection is not { Path: { } path } || !ExplorerService.CanHandleShortcut(foreground))
+        {
+            if (!IsVisible && _previews?.SelectedPath is null)
             {
                 Hide();
-                return;
             }
 
-            _watcher?.Dispose();
-            _source = foreground;
-            _watcher = new SelectionWatcher(foreground, RefreshSelection, UpdateZOrder);
+            return;
+        }
 
-            // Shell preview handlers need a parent HWND even before the first paint.
-            _window ??= CreateWindow();
-            _ = Previews.ShowAsync(path);
-            if (IsVisible)
-            {
-                UpdateZOrder();
-            }
+        if (Previews.SelectedPath == path)
+        {
+            Hide();
+            return;
+        }
+
+        if (_source != foreground)
+        {
+            Watch(foreground);
+        }
+
+        // Shell preview handlers need a parent HWND even before the first paint.
+        _window ??= CreateWindow();
+        _ = Previews.ShowAsync(path);
+        if (IsVisible)
+        {
+            UpdateZOrder();
         }
     }
 
@@ -153,8 +197,29 @@ internal sealed class WindowService
 
     private void RefreshSelection()
     {
-        if (!_source.IsNull && ExplorerService.GetSelection(_source) is { } selection)
+        var source = _source;
+        if (source.IsNull || !ExplorerService.CanHandleShortcut(source))
         {
+            return;
+        }
+
+        if (!_pendingSpace.IsNull)
+        {
+            if (source == _pendingSpace)
+            {
+                _explorer.Query(source, CompleteSpace);
+            }
+
+            return;
+        }
+
+        _explorer.Query(source, result =>
+        {
+            if (result is not { } selection || !ExplorerService.CanHandleShortcut(source))
+            {
+                return;
+            }
+
             _ = Previews.FollowSelectionAsync(selection.Path);
             // A visible window can be waiting for another selection after
             // losing its visual. Keep watching until the user closes it.
@@ -162,7 +227,7 @@ internal sealed class WindowService
             {
                 Hide();
             }
-        }
+        });
     }
 
     public void Toggle()
@@ -289,13 +354,17 @@ internal sealed class WindowService
     public async ValueTask ShutdownAsync()
     {
         var closing = CloseAsync();
+        var explorer = _explorer.DisposeAsync();
         var cleanup = WebPreviews.ShutdownAsync();
         await closing;
         await cleanup;
+        await explorer;
     }
 
     public ValueTask CloseAsync()
     {
+        _pendingSpace = default;
+        _explorer.Cancel();
         _watcher?.Dispose();
         _watcher = null;
         _window?.Hide();
@@ -347,7 +416,7 @@ internal sealed class WindowService
             if (Previews.SelectedPath is not null)
             {
                 var source = _source;
-                var display = Previews.CreateDisplayCallback(EnsureVisible, () => ExplorerService.GetSourceSelection(source)?.Path);
+                var display = Previews.CreateDisplayCallback(EnsureVisible, play => _explorer.CheckPlayback(source, play));
                 root.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => display());
             }
         };

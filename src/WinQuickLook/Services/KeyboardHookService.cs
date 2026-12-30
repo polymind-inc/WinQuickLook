@@ -17,16 +17,17 @@ using WinQuickLook.Shell;
 
 namespace WinQuickLook.Services;
 
-internal sealed class KeyboardHookService : IDisposable
+internal sealed class KeyboardHookService
 {
     // WH_KEYBOARD_LL runs on the installing thread while it pumps messages.
     [ThreadStatic]
     private static KeyboardHookService? t_current;
 
-    private readonly TaskCompletionSource<uint> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Thread _thread;
+    private readonly uint _threadId;
+    private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly DispatcherQueue _dispatcher;
     private readonly WindowService _preview;
+    private volatile bool _stopping;
     private bool _spaceDown;
     private bool _escapeDown;
 
@@ -34,12 +35,13 @@ internal sealed class KeyboardHookService : IDisposable
     {
         _preview = preview;
         _dispatcher = DispatcherQueue.GetForCurrentThread();
-        _thread = new Thread(Run) { IsBackground = true, Name = "WinQuickLook keyboard" };
-        _thread.Start();
-        _started.Task.GetAwaiter().GetResult();
+        var started = new TaskCompletionSource<uint>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() => Run(started)) { IsBackground = true, Name = "WinQuickLook keyboard" };
+        thread.Start();
+        _threadId = started.Task.GetAwaiter().GetResult();
     }
 
-    private unsafe void Run()
+    private unsafe void Run(TaskCompletionSource<uint> started)
     {
         t_current = this;
 
@@ -55,7 +57,7 @@ internal sealed class KeyboardHookService : IDisposable
                 throw new Win32Exception(Marshal.GetLastPInvokeError());
             }
 
-            _started.SetResult(PInvoke.GetCurrentThreadId());
+            started.SetResult(PInvoke.GetCurrentThreadId());
 
             // Low-level hook callbacks are delivered while GetMessage pumps sent messages.
             while (PInvoke.GetMessage(out _, default, 0, 0).Value > 0)
@@ -64,12 +66,13 @@ internal sealed class KeyboardHookService : IDisposable
         }
         catch (Exception ex)
         {
-            _started.TrySetException(ex);
+            started.TrySetException(ex);
             Debug.WriteLine(ex);
         }
         finally
         {
             t_current = null;
+            _stopped.SetResult();
         }
     }
 
@@ -78,7 +81,7 @@ internal sealed class KeyboardHookService : IDisposable
     {
         try
         {
-            if (code == PInvoke.HC_ACTION && t_current is { } current)
+            if (code == PInvoke.HC_ACTION && t_current is { _stopping: false } current)
             {
                 var key = (VIRTUAL_KEY)Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(data.Value).vkCode;
 
@@ -96,7 +99,14 @@ internal sealed class KeyboardHookService : IDisposable
 
                     if (!HasModifier() && ShouldDispatch(key, foreground))
                     {
-                        current._dispatcher.TryEnqueue(() => current._preview.HandleKey(key, foreground));
+                        current._dispatcher.TryEnqueue(() =>
+                        {
+                            // A key queued before WM_QUIT must not reopen the preview during cleanup.
+                            if (!current._stopping)
+                            {
+                                current._preview.HandleKey(key, foreground);
+                            }
+                        });
                     }
                 }
             }
@@ -135,11 +145,17 @@ internal sealed class KeyboardHookService : IDisposable
         PInvoke.GetAsyncKeyState((int)VIRTUAL_KEY.VK_LWIN) < 0 ||
         PInvoke.GetAsyncKeyState((int)VIRTUAL_KEY.VK_RWIN) < 0;
 
-    public void Dispose()
+    public Task StopAsync()
     {
-        if (_thread.IsAlive && PInvoke.PostThreadMessage(_started.Task.Result, PInvoke.WM_QUIT, default, default))
+        if (!_stopping)
         {
-            _thread.Join();
+            _stopping = true;
+            if (!_stopped.Task.IsCompleted && !PInvoke.PostThreadMessage(_threadId, PInvoke.WM_QUIT, default, default))
+            {
+                Debug.WriteLine("Could not post WM_QUIT to the keyboard thread.");
+            }
         }
+
+        return _stopped.Task;
     }
 }

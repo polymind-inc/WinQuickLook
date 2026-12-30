@@ -1,5 +1,9 @@
 ﻿using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Windows.Storage.Streams;
 
 using WinQuickLook.Shell;
 
@@ -20,6 +24,32 @@ internal sealed record PreviewContext(string Path, long? Size, DateTime Created,
         Extension.ToLowerInvariant() is not (".exe" or ".dll" or ".lnk" or ".url" or ".html" or ".htm" or ".xhtml");
 
     public string? DefaultApp { get; private init; }
+
+    // Opening a file can block on a network share or cloud provider even with
+    // FileOptions.Asynchronous. Inspect the same handle the decoder will use.
+    public Task<IRandomAccessStream> OpenRandomAccessAsync(CancellationToken token, Action<Stream>? readHeader = null) =>
+        Task.Run(() =>
+        {
+            var file = new FileStream(Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
+                4096, FileOptions.Asynchronous);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                if (readHeader is not null)
+                {
+                    readHeader(file);
+                    token.ThrowIfCancellationRequested();
+                    file.Position = 0;
+                }
+
+                return file.AsRandomAccessStream();
+            }
+            catch
+            {
+                file.Dispose();
+                throw;
+            }
+        }, token);
 
     public static PreviewContext Read(string path)
     {

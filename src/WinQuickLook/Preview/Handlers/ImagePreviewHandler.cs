@@ -32,15 +32,16 @@ internal sealed class ImagePreviewHandler(bool probe = false) : IPreviewHandler
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        using var stream = File.Open(context.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        if (probe && !await Task.Run(() => IsCandidate(stream, context.Extension), cancellationToken))
+        void CheckHeader(Stream stream)
         {
-            throw new InvalidDataException("No matching image codec or signature.");
+            if (!IsCandidate(stream, context.Extension))
+            {
+                throw new InvalidDataException("No matching image codec or signature.");
+            }
         }
 
+        using var input = await context.OpenRandomAccessAsync(cancellationToken, probe ? CheckHeader : null);
         cancellationToken.ThrowIfCancellationRequested();
-        using var input = stream.AsRandomAccessStream();
         var decoder = await BitmapDecoder.CreateAsync(input).AsTask(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (decoder.FrameCount > 1 && context.Extension.Equals(".ico", StringComparison.OrdinalIgnoreCase))

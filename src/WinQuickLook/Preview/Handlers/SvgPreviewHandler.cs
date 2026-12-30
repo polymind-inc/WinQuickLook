@@ -18,11 +18,9 @@ internal sealed class SvgPreviewHandler : IPreviewHandler
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
-        using var stream = File.Open(context.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        var size = await Task.Run(() => ReadSize(stream), cancellationToken);
+        PreviewSize? size = null;
+        using var input = await context.OpenRandomAccessAsync(cancellationToken, stream => size = ReadSize(stream));
         cancellationToken.ThrowIfCancellationRequested();
-        stream.Position = 0;
-        using var input = stream.AsRandomAccessStream();
         var source = new SvgImageSource();
         var status = await source.SetSourceAsync(input).AsTask(cancellationToken);
 
