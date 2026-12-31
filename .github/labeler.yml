@@ -1,0 +1,94 @@
+bug:
+  - head-branch: '^fix/'
+
+enhancement:
+  - head-branch: '^feat/'
+
+dependencies:
+  - any:
+      - head-branch: '^deps/'
+      - changed-files:
+          - any-glob-to-any-file:
+              - global.json
+              - nuget.config
+              - '**/packages.lock.json'
+              - .github/dependabot.yml
+
+.NET:
+  - changed-files:
+      - any-glob-to-any-file:
+          - '**/*.cs'
+          - '**/*.csproj'
+          - Directory.Build.props
+          - global.json
+
+github_actions:
+  - changed-files:
+      - any-glob-to-any-file:
+          - .github/workflows/**
+          - .github/labeler.yml
+
+testing:
+  - changed-files:
+      - any-glob-to-any-file:
+          - tests/**
+          - store/tests/**
+          - eng/Check.ps1
+
+release:
+  - changed-files:
+      - any-glob-to-any-file:
+          - RELEASING.md
+          - .github/workflows/publish.yml
+          - eng/*Store*.ps1
+          - eng/*Package*.ps1
+          - eng/*Preview*.ps1
+          - src/WinQuickLook/Package.appxmanifest
+          - store/listing-template.csv
+          - store/{artwork,listings,screenshots,scripts}/**
+
+'area: images':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/WinQuickLook/Components/{Checkerboard,ImagePreview}.cs
+          - src/WinQuickLook/Preview/Handlers/{Image,Svg}PreviewHandler.cs
+
+'area: localization':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/WinQuickLook/Strings/**
+          - src/WinQuickLook/Strings.cs
+          - store/listings/**
+          - tests/Localization.ps1
+
+'area: media':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/WinQuickLook/Components/AudioTransportControls.cs
+          - src/WinQuickLook/Preview/AlbumArtwork.cs
+          - src/WinQuickLook/Preview/Handlers/MediaPreviewHandler.cs
+
+'area: PDF':
+  - changed-files:
+      - any-glob-to-any-file: src/WinQuickLook/Preview/Handlers/PdfPreviewHandler.cs
+
+'area: text':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/WinQuickLook/Components/WebPreview*.cs
+          - src/WinQuickLook/Preview/Handlers/{Document,Text}PreviewHandler.cs
+          - src/WinQuickLook/Preview/HtmlAssets.cs
+
+'area: UI':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/WinQuickLook/Components/**
+          - src/WinQuickLook/Services/{PreviewBounds,ThemeSetting,WindowService}.cs
+
+'area: Windows integration':
+  - changed-files:
+      - any-glob-to-any-file:
+          - src/WinQuickLook/Components/TrayMenu.cs
+          - src/WinQuickLook/Preview/Handlers/ShellPreviewHandler.cs
+          - src/WinQuickLook/Services/{ExplorerNavigation,KeyboardHookService,SelectionWatcher,StartupService}.cs
+          - src/WinQuickLook/Shell/**
