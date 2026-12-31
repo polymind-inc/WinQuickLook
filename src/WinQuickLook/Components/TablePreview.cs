@@ -29,7 +29,7 @@ internal static class TablePreview
     public static PreviewSession Create(PreviewContext context, DelimitedTable table, string detail)
     {
         PreviewSession? session = null;
-        session = new PreviewSession(context, () => Render(table, OnMeasured))
+        session = new PreviewSession(context, () => Render(context.Name, table, OnMeasured))
         {
             Glyph = "\uE8A9",
             Detail = detail
@@ -51,7 +51,7 @@ internal static class TablePreview
         }
     }
 
-    private static Element Render(DelimitedTable table, SizeChangedEventHandler onMeasured)
+    private static Element Render(string name, DelimitedTable table, SizeChangedEventHandler onMeasured)
     {
         var rows = table.Rows;
         var columns = rows.Max(row => row.Length);
@@ -81,20 +81,22 @@ internal static class TablePreview
                     .Background(stroke).Grid(row: row, columnSpan: columns));
             }
 
-            for (var column = 0; column < rows[row].Length; column++)
+            // Pad short rows so every coordinate exposed to UI Automation has a focus target.
+            for (var column = 0; column < columns; column++)
             {
-                var value = rows[row][column];
+                var value = column < rows[row].Length ? rows[row][column] : string.Empty;
                 var cell = TextBlock(value).MinWidth(48).MaxWidth(280).MinHeight(20)
                     .TextWrapping(TextWrapping.Wrap).MaxLines(3).TextTrimming(TextTrimming.CharacterEllipsis)
-                    .ToolTip(value).VerticalAlignment(VerticalAlignment.Center);
-                children.Add((row == 0 ? cell.SemiBold().Margin(12, 10) : cell.Margin(12, 7))
-                    .Grid(row: row, column: column));
+                    .AccessibilityHidden().VerticalAlignment(VerticalAlignment.Center);
+                children.Add(TableCellElement.TableCell(row == 0 ? cell.SemiBold().Margin(12, 10) : cell.Margin(12, 7))
+                    .AutomationName(value).ToolTip(value).Grid(row: row, column: column));
             }
         }
 
         var grid = Grid([.. Enumerable.Repeat(GridSize.Auto, columns)], [.. rows.Select(_ => GridSize.Auto)], [.. children])
             .OnMountAdd(element => element.SizeChanged += onMeasured);
-        return ScrollViewer(Border(grid).WithBorder(stroke, BorderWidth).Margin(TableMargin)
+        var surface = TableGridElement.TableGrid(grid).AutomationName(name);
+        return ScrollViewer(Border(surface).WithBorder(stroke, BorderWidth).Margin(TableMargin)
             .HorizontalAlignment(HorizontalAlignment.Left).VerticalAlignment(VerticalAlignment.Top))
             .HorizontalScrollMode(ScrollMode.Enabled)
             .Set(viewer => viewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto);

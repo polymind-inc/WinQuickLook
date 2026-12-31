@@ -53,6 +53,8 @@ To try it with a sample, save [sunrise.svg](docs/sunrise.svg) to your PC and sel
 | Image or PDF preview | <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>Ctrl</kbd> + <kbd>−</kbd> | Zoom in or out. |
 | Image or PDF preview | <kbd>Ctrl</kbd> + <kbd>0</kbd> | Fit to the window. |
 | PDF preview | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Go to the previous or next page. |
+| CSV or TSV preview | <kbd>Tab</kbd>, then arrow keys | Move into the table and navigate between cells. |
+| CSV or TSV cell | <kbd>Enter</kbd> | Read or copy the cell value, including lines hidden in the table. Press <kbd>Esc</kbd> to return. |
 | Preview | <kbd>F11</kbd> | Toggle full screen. |
 | Explorer or preview | <kbd>Esc</kbd> | Leave full screen first, then close the preview. |
 
