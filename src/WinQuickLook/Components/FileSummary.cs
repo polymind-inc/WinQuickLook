@@ -6,7 +6,6 @@ using System.Linq;
 using Microsoft.UI.Reactor;
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 
 using WinQuickLook.Preview;
@@ -21,8 +20,7 @@ internal static class FileSummary
     {
         Element thumbnail = image is null
             ? Icon(FontIcon(context.IsDirectory ? "\uE8B7" : "\uE7C3", fontSize: 64))
-            : XamlHost(() => new Image(), control => ((Image)control).Source = image)
-                .Size(96, 96);
+            : PreviewImageElement.Image(image).AccessibilityHidden().Size(96, 96);
 
         // The text gives way in a window that is narrower than the summary.
         return Grid([GridSize.Auto, GridSize.Star()], [GridSize.Auto],
@@ -43,7 +41,7 @@ internal static class FileSummary
         var details = Path.GetDirectoryName(context.Path) is { Length: > 0 } folder ? $"{modified} · {folder}" : modified;
         Element thumbnail = image is null
             ? Icon(FontIcon(context.IsDirectory ? "\uE8B7" : FileList.Glyph(context.Name), fontSize: 32))
-            : XamlHost(() => new Image(), control => ((Image)control).Source = image);
+            : PreviewImageElement.Image(image).AccessibilityHidden();
 
         return Grid([GridSize.Auto, GridSize.Star()], [GridSize.Auto],
             thumbnail.Size(40, 40).VerticalAlignment(VerticalAlignment.Center),

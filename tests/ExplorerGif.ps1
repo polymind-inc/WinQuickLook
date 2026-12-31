@@ -85,7 +85,20 @@ foreach ($name in 'First.txt', 'Loop.gif', 'Second.txt', 'Wide.gif', 'First.txt'
 Assert-Preview 'First.txt'
 Select-ExplorerItem 'Loop.gif'
 Assert-GifFrames 'Loop.gif' $true
-Send-ExplorerKey '{ESC}'
+# After several replacements, only the current viewer should handle zoom shortcuts.
+$preview = $app.MainWindowHandle
+$width = (Get-PreviewImageBounds 'Loop.gif').Width
+[void][PreviewTestWindow]::SetForegroundWindow($preview)
+$null = Wait-ExplorerCondition 'preview focus' { [PreviewTestWindow]::GetForegroundWindow() -eq $preview }
+Send-PreviewKey '^{+}'
+$null = Wait-ExplorerCondition 'one zoom step' {
+    [Math]::Abs((Get-PreviewImageBounds 'Loop.gif').Width - $width * 1.25) -le 2
+}
+Send-PreviewKey '^0'
+$null = Wait-ExplorerCondition 'fit image' {
+    [Math]::Abs((Get-PreviewImageBounds 'Loop.gif').Width - $width) -le 2
+}
+Send-PreviewKey '{ESC}'
 Assert-Preview
 foreach ($name in $files) {
     Assert-FileReleased (Join-Path $folder.FullName $name)

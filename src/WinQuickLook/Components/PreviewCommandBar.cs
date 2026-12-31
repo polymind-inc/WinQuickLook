@@ -14,9 +14,27 @@ namespace WinQuickLook.Components;
 
 internal static class PreviewCommandBar
 {
-    public static Element Divider() =>
-        Border(null).Size(1, 16).Background(Theme.DividerStroke)
-            .VerticalAlignment(VerticalAlignment.Center);
+    // Share immutable descriptions. Controls, transitions and callbacks belong to each mount.
+    private static readonly BorderElement s_frame = Border(null)
+        .Background(Theme.Ref("AcrylicInAppFillColorDefaultBrush"))
+        .WithBorder(Theme.Ref("SurfaceStrokeColorFlyoutBrush"))
+        .CornerRadius(8).Padding(4).Margin(bottom: 16)
+        .HorizontalAlignment(HorizontalAlignment.Center)
+        .VerticalAlignment(VerticalAlignment.Bottom)
+        .OnMountAdd(element => element.Shadow = new ThemeShadow())
+        .OnUnmountAdd(element => element.Shadow = null)
+        .Translation(0, 0, 32);
+
+    private static readonly ButtonElement s_button = Button(string.Empty).SubtleButton().Padding(0).Size(34, 32);
+
+    public static Element Divider { get; } = Border(null).Size(1, 16).Background(Theme.DividerStroke)
+        .VerticalAlignment(VerticalAlignment.Center);
+
+    public static ButtonElement IconButton(string glyph, string key, Action click)
+    {
+        var button = s_button with { ContentElement = Icon(FontIcon(glyph, fontSize: 14)), OnClick = click };
+        return button.AutomationName(Strings.Get(key)).ToolTip(PreviewShortcuts.ToolTip(key));
+    }
 
     public static Element Overlay(Element content, Func<RenderContext, Element> commands) =>
         Memo(context =>
@@ -59,15 +77,7 @@ internal static class PreviewCommandBar
                 };
             });
 
-            var bar = Border(Memo(commands))
-                .Background(Theme.Ref("AcrylicInAppFillColorDefaultBrush"))
-                .WithBorder(Theme.Ref("SurfaceStrokeColorFlyoutBrush"))
-                .CornerRadius(8).Padding(4).Margin(bottom: 16)
-                .HorizontalAlignment(HorizontalAlignment.Center)
-                .VerticalAlignment(VerticalAlignment.Bottom)
-                .OnMountAdd(element => element.Shadow = new ThemeShadow())
-                .OnUnmountAdd(element => element.Shadow = null)
-                .Translation(0, 0, 32)
+            var bar = (s_frame with { Child = Memo(commands) })
                 .OpacityTransition(TimeSpan.FromMilliseconds(167))
                 .Opacity(visible ? 1 : 0)
                 .IsHitTestVisible(visible)

@@ -25,6 +25,7 @@ internal partial class WebPreview(WebPreviewHost host)
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task _initialization = Task.CompletedTask;
     private CancellationTokenSource? _loading;
+    private Grid? _staging;
     private WebView2? _view;
     private CoreWebView2? _core;
     private HtmlAssets? _assets;
@@ -36,6 +37,7 @@ internal partial class WebPreview(WebPreviewHost host)
     public bool IsInvalidated { get; private set; }
     public event Action? Invalidated;
 
+    // Keep the controller initialized in the staging grid, including across code previews.
     public Element Render() => XamlHost(() => _view!);
 
     // The 800 px column of a Markdown document with its padding, and the tallest text that gets a smaller window.
@@ -215,7 +217,7 @@ internal partial class WebPreview(WebPreviewHost host)
             _loading = null;
             if (_view is { } view)
             {
-                host.Staging.Children.Remove(view);
+                _staging?.Children.Remove(view);
             }
         }
     }
@@ -236,7 +238,8 @@ internal partial class WebPreview(WebPreviewHost host)
             (view.Width, view.Height) = (MarkdownWidth, MarkdownHeight);
         }
 
-        host.Staging.Children.Add(view);
+        _staging = host.Staging.Current ?? throw new InvalidOperationException("Web preview host is not mounted.");
+        _staging.Children.Add(view);
         Exception? error = null;
         void OnInitialized(WebView2 sender, CoreWebView2InitializedEventArgs args) => error = args.Exception;
 
@@ -332,7 +335,7 @@ internal partial class WebPreview(WebPreviewHost host)
         token.ThrowIfCancellationRequested();
         view.IsTabStop = true;
         // Elements that move to another parent do not raise Loaded again.
-        host.Staging.ActualThemeChanged += ApplyTheme;
+        _staging!.ActualThemeChanged += ApplyTheme;
         return size;
     }
 
@@ -445,7 +448,12 @@ internal partial class WebPreview(WebPreviewHost host)
 
         try
         {
-            host.Staging.ActualThemeChanged -= ApplyTheme;
+            if (_staging is { } staging)
+            {
+                staging.ActualThemeChanged -= ApplyTheme;
+                _staging = null;
+            }
+
             view.Loaded -= OnLoaded;
             view.CoreProcessFailed -= OnProcessFailed;
             if (_core is { } core)

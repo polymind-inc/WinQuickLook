@@ -4,6 +4,9 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.UI.Reactor;
+
+using WinQuickLook.Components;
 using WinQuickLook.Preview;
 using WinQuickLook.Preview.Handlers;
 
@@ -13,6 +16,20 @@ namespace WinQuickLook.Tests;
 
 public sealed class PreviewResourceTests
 {
+    [Fact]
+    public void ZoomViewersShareLayoutButKeepTheirOwnContent()
+    {
+        var first = Factories.Empty().WithKey("first");
+        var second = Factories.Empty().WithKey("second");
+        var a = PreviewHost.ZoomViewer(first);
+        var b = PreviewHost.ZoomViewer(second);
+
+        Assert.Same(first, a.Child);
+        Assert.Same(second, b.Child);
+        Assert.NotNull(a.Modifiers);
+        Assert.Same(a.Modifiers, b.Modifiers);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(513)]
