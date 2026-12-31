@@ -42,18 +42,13 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
         cover ??= await GetCoverAsync(file, audio ? ThumbnailMode.MusicView : ThumbnailMode.VideosView, cancellationToken);
         var source = MediaSource.CreateFromStorageFile(file);
         var player = new MediaPlayer { AutoPlay = false };
-        var view = new MediaPlayerElement
-        {
-            AreTransportControlsEnabled = true,
-            PosterSource = audio ? null : cover,
-            TransportControls = audio ? new AudioTransportControls() : new MediaTransportControls()
-        };
+        MediaPlayerElement? view = null;
 
         void Release()
         {
             try
             {
-                view.SetMediaPlayer(null);
+                view?.SetMediaPlayer(null);
             }
             finally
             {
@@ -64,7 +59,6 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
 
         try
         {
-            view.SetMediaPlayer(player);
             var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             void Opened(MediaPlayer sender, object args) => ready.TrySetResult();
             void Failed(MediaPlayer sender, MediaPlayerFailedEventArgs args) =>
@@ -94,7 +88,13 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
 
             Element Render()
             {
-                var media = XamlHost(() => view);
+                var media = MediaPlayerElement().OnMountAdd(element =>
+                {
+                    view = (MediaPlayerElement)element;
+                    view.TransportControls = audio ? new AudioTransportControls() : new MediaTransportControls();
+                    view.PosterSource = audio ? null : cover;
+                    view.SetMediaPlayer(player);
+                });
                 if (!audio)
                 {
                     return media;
@@ -103,7 +103,7 @@ internal sealed class MediaPreviewHandler : IPreviewHandler
                 Element art = cover is null
                     ? Border(Icon(FontIcon("\uE8D6", fontSize: 80)).Center())
                         .Background(Theme.ControlFill).WithBorder(Theme.Ref("CardStrokeColorDefaultBrush")).CornerRadius(8)
-                    : Border(XamlHost(() => new Image { Source = cover })).CornerRadius(8);
+                    : Border(PreviewImageElement.Image(cover).AccessibilityHidden()).CornerRadius(8);
                 return FlexColumn(
                     PreviewHost.Center([
                         art.Size(256, 256).Flex(shrink: 1),

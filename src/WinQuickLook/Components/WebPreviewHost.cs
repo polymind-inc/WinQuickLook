@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Microsoft.UI.Reactor.Input;
 using Microsoft.UI.Xaml.Controls;
 
 using WinQuickLook.Preview;
@@ -54,14 +55,8 @@ internal sealed class WebPreviewHost(Func<WebPreviewHost, WebPreview>? create = 
     // One visible preview and one replacement, including abandoned initializations.
     private readonly SemaphoreSlim _slots = new(2, 2);
     private Task? _shutdown;
-    private Grid? _staging;
 
-    public Grid Staging => _staging ??= new Grid
-    {
-        IsHitTestVisible = false,
-        Opacity = 0,
-        AllowFocusOnInteraction = false
-    };
+    public ElementRef<Grid> Staging { get; } = TypedElementRef.Create<Grid>();
 
     public async ValueTask<PreviewSession> LoadAsync(WebDocument document, CancellationToken token, PreviewSession? current = null)
     {

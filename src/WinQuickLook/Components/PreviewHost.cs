@@ -2,6 +2,7 @@
 using Microsoft.UI.Reactor.Core;
 using Microsoft.UI.Reactor.Layout;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 
 using WinQuickLook.Preview;
 
@@ -31,6 +32,15 @@ internal static class PreviewHost
 
         return Border(content).Background(Theme.LayerFill);
     }
+
+    private static readonly ScrollViewerElement s_zoomViewer = ScrollViewer(Empty())
+        .HorizontalScrollMode(ScrollMode.Enabled)
+        .ZoomMode(ZoomMode.Enabled)
+        .HorizontalContentAlignment(HorizontalAlignment.Center)
+        .VerticalContentAlignment(VerticalAlignment.Center)
+        .OnUnmountAdd(element => element.KeyboardAccelerators.Clear());
+
+    internal static ScrollViewerElement ZoomViewer(Element content) => s_zoomViewer with { Child = content };
 
     internal static Element Center(params Element[] children) =>
         FlexColumn(children) with

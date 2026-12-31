@@ -121,8 +121,12 @@ internal sealed class PreviewWindow(WindowService preview) : Component
             When(session is not null && session.RenderKey == failedLaunch,
                 () => InfoBar(Strings.Get("Error"), Strings.Get("LaunchError"))
                     .Error().Closed(() => setFailedLaunch(null)).Flex(shrink: 0)));
-        return Grid([GridSize.Star()], [GridSize.Star()],
-            XamlHost(() => preview.WebPreviews.Staging).Size(1, 1), layout)
+        // WebPreview temporarily adds its own children while loading. Keep this grid stable.
+        var staging = Memo(_ => Grid([GridSize.Star()], [GridSize.Star()])
+            .Size(1, 1).Opacity(0).IsHitTestVisible(false)
+            .Set(grid => grid.AllowFocusOnInteraction = false)
+            .Ref(preview.WebPreviews.Staging));
+        return Grid([GridSize.Star()], [GridSize.Star()], staging, layout)
             .RequestedTheme(theme).Backdrop(BackdropKind.Mica);
     }
 

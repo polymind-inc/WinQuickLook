@@ -33,13 +33,14 @@ function Get-RenameText {
     }
 }
 
-function Assert-PreviewTitleBar([IntPtr]$Preview, [string]$Name) {
-    function Send-PreviewKey([string]$Key) {
-        if ([PreviewTestWindow]::GetForegroundWindow() -ne $Preview) { throw 'Preview lost focus' }
-        $keyboard.SendKeys($Key)
-        Start-Sleep -Milliseconds 400
-    }
+function Send-PreviewKey([string]$Key) {
+    if ($app.MainWindowHandle -eq [IntPtr]::Zero -or
+        [PreviewTestWindow]::GetForegroundWindow() -ne $app.MainWindowHandle) { throw 'Preview lost focus' }
+    $keyboard.SendKeys($Key)
+    Start-Sleep -Milliseconds 400
+}
 
+function Assert-PreviewTitleBar([IntPtr]$Preview, [string]$Name) {
     # WS_MINIMIZEBOX and WS_MAXIMIZEBOX must both be absent.
     if ([PreviewTestWindow]::GetWindowLong($Preview, -16) -band 0x30000) { throw 'Unexpected caption buttons' }
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($Preview)

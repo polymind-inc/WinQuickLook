@@ -6,6 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.UI.Reactor;
+using Microsoft.UI.Reactor.Core;
+using Microsoft.UI.Reactor.Input;
 using Microsoft.UI.Xaml.Controls;
 
 using Windows.Foundation;
@@ -37,7 +39,7 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         try
         {
             await host.OpenAsync(context.Path, clsid, cancellationToken);
-            return new PreviewSession(context, () => XamlHost(() => host.Surface), host.CloseAsync)
+            return new PreviewSession(context, host.Render, host.CloseAsync)
             {
                 Detail = context.Extension.TrimStart('.').ToUpperInvariant()
             };
@@ -66,18 +68,20 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
         // stay on one dedicated dispatcher thread with its own message pump.
         private readonly ShellDispatcher _dispatcher = new();
         private readonly ShellPreviewSource _source = new();
+        private readonly ElementRef<Grid> _surface = TypedElementRef.Create<Grid>();
         private NativeHandler? _handler;
         private HWND _child;
         private RECT _bounds;
 
-        public Grid Surface { get; } = new();
+        public Element Render() => Grid([GridSize.Star()], [GridSize.Star()]).Ref(_surface)
+            .OnMountAdd(element => element.LayoutUpdated += UpdateBounds)
+            .OnUnmountAdd(element => element.LayoutUpdated -= UpdateBounds);
 
         public async Task OpenAsync(string path, Guid clsid, CancellationToken token)
         {
             CreateChild();
             await OpenWithTimeoutAsync(workToken => _dispatcher.InvokeAsync(() => Open(path, clsid, workToken)),
                 TimeSpan.FromSeconds(15), token);
-            Surface.LayoutUpdated += UpdateBounds;
         }
 
         private unsafe void CreateChild()
@@ -114,19 +118,19 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
 
         private void UpdateBounds(object? sender, object args)
         {
-            if (Surface.XamlRoot is not { } root || Surface.ActualWidth <= 0 || Surface.ActualHeight <= 0)
+            if (_surface.Current is not { XamlRoot: { } root, ActualWidth: > 0, ActualHeight: > 0 } surface)
             {
                 return;
             }
 
-            var origin = Surface.TransformToVisual(null).TransformPoint(new Point());
+            var origin = surface.TransformToVisual(null).TransformPoint(new Point());
             var scale = root.RasterizationScale;
             var bounds = new RECT
             {
                 left = (int)Math.Round(origin.X * scale),
                 top = (int)Math.Round(origin.Y * scale),
-                right = (int)Math.Round(Surface.ActualWidth * scale),
-                bottom = (int)Math.Round(Surface.ActualHeight * scale)
+                right = (int)Math.Round(surface.ActualWidth * scale),
+                bottom = (int)Math.Round(surface.ActualHeight * scale)
             };
 
             if (_bounds.Equals(bounds))
@@ -165,7 +169,6 @@ internal sealed class ShellPreviewHandler : IPreviewHandler
 
         public async ValueTask CloseAsync()
         {
-            Surface.LayoutUpdated -= UpdateBounds;
             if (!_child.IsNull)
             {
                 PInvoke.SetWindowPos(_child, default, 0, 0, 0, 0,
