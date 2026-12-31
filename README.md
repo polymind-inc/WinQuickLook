@@ -53,6 +53,8 @@ To try it with a sample, save [sunrise.svg](docs/sunrise.svg) to your PC and sel
 | Image or PDF preview | <kbd>Ctrl</kbd> + <kbd>+</kbd> / <kbd>Ctrl</kbd> + <kbd>−</kbd> | Zoom in or out. |
 | Image or PDF preview | <kbd>Ctrl</kbd> + <kbd>0</kbd> | Fit to the window. |
 | PDF preview | <kbd>Page Up</kbd> / <kbd>Page Down</kbd> | Go to the previous or next page. |
+| CSV or TSV preview | <kbd>Tab</kbd>, then arrow keys | Move into the table and navigate between cells. |
+| CSV or TSV cell | <kbd>Enter</kbd> | Read or copy the cell value, including lines hidden in the table. Press <kbd>Esc</kbd> to return. |
 | Preview | <kbd>F11</kbd> | Toggle full screen. |
 | Explorer or preview | <kbd>Esc</kbd> | Leave full screen first, then close the preview. |
 
@@ -65,6 +67,8 @@ right-click the tray icon and open **Settings**.
 - **Images and PDFs** — Browse photos, animated GIFs, SVGs and PDF pages.
 - **Text and code** — Read plain text, Markdown and HTML. Supported source files
   show syntax highlighting and line numbers. Text previews read up to 256 KiB.
+- **CSV and TSV** — Read up to 40 rows and 12 columns as a table. Only complete
+  rows within the first 256 KiB are shown. If parsing fails, you can read the original text.
 - **Audio and video** — Playback starts when the preview appears. Use the controls to pause or seek.
 - **ZIP archives** — Browse up to 64 files and folders as a tree with file sizes, without extracting anything.
 - **Fonts and folders** — See sample text in a font or check a folder's item count

@@ -81,7 +81,7 @@ internal sealed class PreviewSession(PreviewContext context, Func<Element> rende
 
     public void Refresh() => Updated?.Invoke();
 
-    public PreviewSize? PreferredSize { get; init; }
+    public PreviewSize? PreferredSize { get; set; }
 
     public Func<RenderContext, Element>? Commands { get; init; }
 

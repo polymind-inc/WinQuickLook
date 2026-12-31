@@ -33,16 +33,40 @@ internal sealed class TextPreviewHandler(bool fallback = false) : IPreviewHandle
         : !context.IsDirectory && IsKnownText(context);
 
     private static bool IsKnownText(PreviewContext context) =>
-        (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".tsv" or ".ini" or ".cfg" or
+        (context.Extension.ToLowerInvariant() is "" or ".txt" or ".log" or ".csv" or ".tsv" or ".ini" or ".cfg" or
             ".conf" or ".yml" or ".yaml" or ".gitignore" or ".gitattributes" or ".sh" or ".bat" or ".cmd" or
             ".patch" or ".diff" or ".boo" or ".atg" or ".tex" || DocumentPreviewHandler.Supports(context.Extension));
 
     public async ValueTask<PreviewSession> CreateAsync(PreviewContext context, CancellationToken cancellationToken)
     {
-        var (text, encoding, truncated) = await Task.Run(() => ReadAsync(context.Path, cancellationToken), cancellationToken);
+        var (source, table) = await Task.Run(async () =>
+        {
+            var input = await ReadAsync(context.Path, cancellationToken);
+            var parsed = context.Extension.ToLowerInvariant() switch
+            {
+                ".csv" => DelimitedTable.Parse(input.Text, ',', input.Truncated, cancellationToken),
+                ".tsv" => DelimitedTable.Parse(input.Text, '\t', input.Truncated, cancellationToken),
+                _ => null
+            };
+            return (input, parsed);
+        }, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        var detail = truncated ? $"{encoding} · {Strings.Get("Truncated")}" : encoding;
+        var detail = source.EncodingName;
+        if (table?.Truncated ?? source.Truncated)
+        {
+            detail += $" · {Strings.Get("Truncated")}";
+        }
 
+        if (table is null)
+        {
+            return CreateText(context, source.Text, detail);
+        }
+
+        return TablePreview.Create(context, table, $"{context.Extension[1..].ToUpperInvariant()} · {detail}");
+    }
+
+    private static PreviewSession CreateText(PreviewContext context, string text, string detail)
+    {
         return new PreviewSession(context, () => text.Length == 0
             ? PreviewHost.Center(TextBlock(Strings.Get("EmptyText")))
             : ScrollViewer(TextBlock(text)
